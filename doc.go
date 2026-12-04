@@ -4,6 +4,12 @@
 // [NewTypedBuffer] and [NewTypedBufferFrom] (fixed-size element types), filled with [Device.WriteBuffer], moved with an
 // [Encoder] handed to [Device.Submit], and read back with [Device.ReadBuffer] or, without blocking, [Device.ReadBufferAsync].
 //
+// Rendering records on an [Encoder] too: [Encoder.BeginRenderPass] takes color and depth-stencil attachments with load and
+// store operations and MSAA resolve, a [*RenderPass] binds a [*GraphicsPipeline] (built by [Device.NewGraphicsPipeline] from a
+// vertex and a pixel shader, with [VertexLayoutOf] reading the vertex layout from reflection), vertex and index buffers,
+// bind groups and push constants, and draws directly, indexed or indirectly. Clip-space +Y is up and the framebuffer origin
+// is the top left on every backend. [Encoder.ClearTexture] clears one level of a render target without a pass.
+//
 // Errors are values. Test them with errors.Is against [ErrUnsupported], [ErrLimit], [ErrMisuse], [ErrDeviceLost],
 // [ErrOutOfMemory] and [ErrCommandFailed], and with errors.As for [*UnsupportedError], [*ShapeError], [*DeviceLostError],
 // [*OutOfMemoryError] and [*CommandFailedError]. A lost device never hangs a call: every call after the loss returns

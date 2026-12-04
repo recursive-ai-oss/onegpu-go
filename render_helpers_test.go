@@ -97,3 +97,9 @@ func rdFloats(v ...float32) []byte {
 	}
 	return b
 }
+
+// exampleShaders compiles rdColorSrc's vertex and pixel entry points for the examples.
+func exampleShaders() (vs, ps *shader.Entry) {
+	t := &testing.T{}
+	return rdShader(t, rdColorSrc, "vs", oneshader.StageVertex), rdShader(t, rdColorSrc, "ps", oneshader.StagePixel)
+}
