@@ -163,7 +163,9 @@ copied:
 	RET
 
 // C ABI: VkBool32 cb(severity, types, const CallbackData *d, void *user).
-// Appends severity and pMessage (offset 40 of the callback data) to the ring.
+// Appends severity, the first named object's handle (objectCount at offset 80,
+// pObjects at 88, handle at offset 24 of each object) and pMessage (offset 40)
+// to the ring. Slot: seq 0, severity 8, length 12, object 16, text 24.
 TEXT ffiDebug<>(SB),NOSPLIT|NOFRAME,$0
 	MOVQ $1, AX
 	LOCK
@@ -174,6 +176,16 @@ TEXT ffiDebug<>(SB),NOSPLIT|NOFRAME,$0
 	LEAQ ·ffiDbgRing(SB), R8
 	ADDQ R9, R8
 	MOVL DI, 8(R8)
+	MOVQ $0, 16(R8)
+	MOVL 80(DX), R10
+	TESTL R10, R10
+	JZ dbgnoobj
+	MOVQ 88(DX), R10
+	TESTQ R10, R10
+	JZ dbgnoobj
+	MOVQ 24(R10), R10
+	MOVQ R10, 16(R8)
+dbgnoobj:
 	MOVQ 40(DX), SI
 	XORQ CX, CX
 	TESTQ SI, SI
@@ -184,7 +196,7 @@ dbgloop:
 	MOVBLZX 0(SI)(CX*1), R10
 	TESTL R10, R10
 	JZ dbgdone
-	MOVB R10, 16(R8)(CX*1)
+	MOVB R10, 24(R8)(CX*1)
 	INCQ CX
 	JMP dbgloop
 dbgdone:

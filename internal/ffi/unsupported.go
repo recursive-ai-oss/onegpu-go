@@ -12,7 +12,7 @@ func Open(names ...string) (uintptr, error) { return 0, ErrUnsupported }
 func Sym(lib uintptr, name string) (uintptr, error) { return 0, ErrUnsupported }
 
 // DrainDebug does nothing on this platform.
-func DrainDebug(f func(severity uint32, msg string)) {}
+func DrainDebug(f func(severity uint32, object uint64, msg string)) {}
 
 // DebugCallback returns 0 on this platform.
 func DebugCallback() uintptr { return 0 }

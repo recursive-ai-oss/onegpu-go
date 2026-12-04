@@ -153,6 +153,7 @@ copied:
 	RET
 
 // C ABI: VkBool32 cb(severity, types, const CallbackData *d, void *user)
+// Slot: seq 0, severity 8, length 12, object 16, text 24 (see the amd64 file).
 TEXT ffiDebug<>(SB),NOSPLIT|NOFRAME,$0
 	MOVD $·ffiDbgHead(SB), R9
 retry:
@@ -165,10 +166,18 @@ retry:
 	LSL $10, R14
 	ADD R14, R13
 	MOVW R0, 8(R13)
+	MOVD $0, R7
+	MOVWU 80(R2), R8
+	CBZ R8, dbgnoobj
+	MOVD 88(R2), R8
+	CBZ R8, dbgnoobj
+	MOVD 24(R8), R7
+dbgnoobj:
+	MOVD R7, 16(R13)
 	MOVD 40(R2), R3
 	MOVD $0, R4
 	CBZ R3, dbgdone
-	ADD $16, R13, R6
+	ADD $24, R13, R6
 dbgloop:
 	CMP $1000, R4
 	BHS dbgdone

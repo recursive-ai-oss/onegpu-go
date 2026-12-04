@@ -25,7 +25,7 @@ var wantExtensions = []string{
 	"VK_KHR_win32_surface", "VK_EXT_debug_utils", "VK_KHR_cooperative_matrix", "VK_EXT_memory_budget",
 	"VK_KHR_shader_bfloat16", "VK_KHR_portability_enumeration", "VK_KHR_portability_subset",
 	"VK_EXT_shader_atomic_float", "VK_EXT_layer_settings", "VK_KHR_present_id", "VK_KHR_present_wait",
-	"VK_EXT_device_fault", "VK_KHR_calibrated_timestamps", "VK_EXT_calibrated_timestamps",
+	"VK_EXT_device_fault", "VK_EXT_validation_features", "VK_KHR_calibrated_timestamps", "VK_EXT_calibrated_timestamps",
 }
 
 type xmlRegistry struct {
@@ -65,16 +65,16 @@ type xEnums struct {
 }
 
 type xEnum struct {
-	Name     string `xml:"name,attr"`
-	Value    string `xml:"value,attr"`
-	BitPos   string `xml:"bitpos,attr"`
-	Offset   string `xml:"offset,attr"`
-	ExtNum   string `xml:"extnumber,attr"`
-	Dir      string `xml:"dir,attr"`
-	Extends  string `xml:"extends,attr"`
-	Alias    string `xml:"alias,attr"`
-	API      string `xml:"api,attr"`
-	Deprec   string `xml:"deprecated,attr"`
+	Name    string `xml:"name,attr"`
+	Value   string `xml:"value,attr"`
+	BitPos  string `xml:"bitpos,attr"`
+	Offset  string `xml:"offset,attr"`
+	ExtNum  string `xml:"extnumber,attr"`
+	Dir     string `xml:"dir,attr"`
+	Extends string `xml:"extends,attr"`
+	Alias   string `xml:"alias,attr"`
+	API     string `xml:"api,attr"`
+	Deprec  string `xml:"deprecated,attr"`
 }
 
 type xCommand struct {
@@ -170,7 +170,7 @@ func parseDecl(inner string) (field, error) {
 type gen struct {
 	reg       *xmlRegistry
 	structs   map[string]*xType
-	handles   map[string]bool // true: dispatchable
+	handles   map[string]bool   // true: dispatchable
 	bitmasks  map[string]string // Flags type -> bits type ("" if none)
 	bitsFlags map[string]string // bits type -> flags type
 	wide      map[string]bool   // 64-bit flag types (both names)

@@ -56,6 +56,7 @@ var (
 
 type winMsg struct {
 	sev uint32
+	obj uint64
 	msg string
 }
 
@@ -68,8 +69,14 @@ func DebugCallback() uintptr {
 			// pMessage is at offset 40 of the callback data.
 			p := *(*uintptr)(Ptr(data + 40))
 			m := GoString(p, 1000)
+			var obj uint64
+			if n := *(*uint32)(Ptr(data + 80)); n > 0 {
+				if po := *(*uintptr)(Ptr(data + 88)); po != 0 {
+					obj = *(*uint64)(Ptr(po + 24))
+				}
+			}
 			winMu.Lock()
-			winMsgs = append(winMsgs, winMsg{sev, m})
+			winMsgs = append(winMsgs, winMsg{sev, obj, m})
 			winMu.Unlock()
 			return 0
 		})
@@ -78,12 +85,12 @@ func DebugCallback() uintptr {
 }
 
 // DrainDebug passes every queued message to f in arrival order.
-func DrainDebug(f func(severity uint32, msg string)) {
+func DrainDebug(f func(severity uint32, object uint64, msg string)) {
 	winMu.Lock()
 	m := winMsgs
 	winMsgs = nil
 	winMu.Unlock()
 	for _, x := range m {
-		f(x.sev, x.msg)
+		f(x.sev, x.obj, x.msg)
 	}
 }

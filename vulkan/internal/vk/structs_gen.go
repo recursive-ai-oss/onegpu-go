@@ -4386,6 +4386,21 @@ func NewTimelineSemaphoreSubmitInfo() TimelineSemaphoreSubmitInfo {
 	return TimelineSemaphoreSubmitInfo{SType: StructureTypeTimelineSemaphoreSubmitInfo}
 }
 
+// ValidationFeaturesEXT mirrors the C struct of the same name.
+type ValidationFeaturesEXT struct {
+	SType                          StructureType
+	PNext                          unsafe.Pointer
+	EnabledValidationFeatureCount  uint32
+	PEnabledValidationFeatures     *ValidationFeatureEnableEXT
+	DisabledValidationFeatureCount uint32
+	PDisabledValidationFeatures    *ValidationFeatureDisableEXT
+}
+
+// NewValidationFeaturesEXT returns the struct with its SType set.
+func NewValidationFeaturesEXT() ValidationFeaturesEXT {
+	return ValidationFeaturesEXT{SType: StructureTypeValidationFeaturesEXT}
+}
+
 // VertexInputAttributeDescription mirrors the C struct of the same name.
 type VertexInputAttributeDescription struct {
 	Location uint32

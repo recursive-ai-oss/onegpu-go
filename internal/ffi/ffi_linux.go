@@ -121,14 +121,14 @@ var (
 )
 
 // DebugCallback is the address of a C-ABI function with the signature of the
-// Vulkan debug-utils messenger callback; it queues (severity, message) for
+// Vulkan debug-utils messenger callback; it queues (severity, first object handle, message) for
 // DrainDebug.
 func DebugCallback() uintptr { return ffiDebugAddr() }
 
 // DrainDebug passes every queued message to f in arrival order. Messages
 // longer than 1000 bytes are cut; if more than 1024 arrive between drains the
 // oldest are lost. Call from one goroutine at a time.
-func DrainDebug(f func(severity uint32, msg string)) {
+func DrainDebug(f func(severity uint32, object uint64, msg string)) {
 	head := atomic.LoadUint64(&ffiDbgHead)
 	tail := ffiDbgTail
 	if head-tail > ffiSlotCount {
@@ -147,10 +147,11 @@ func DrainDebug(f func(severity uint32, msg string)) {
 		}
 		sev := *(*uint32)(unsafe.Pointer(&slot[8]))
 		n := int(*(*uint32)(unsafe.Pointer(&slot[12])))
-		if n > ffiSlotSize-16 {
-			n = ffiSlotSize - 16
+		obj := *(*uint64)(unsafe.Pointer(&slot[16]))
+		if n > ffiSlotSize-24 {
+			n = ffiSlotSize - 24
 		}
-		f(sev, string(slot[16:16+n]))
+		f(sev, obj, string(slot[24:24+n]))
 	}
 	ffiDbgTail = tail
 }

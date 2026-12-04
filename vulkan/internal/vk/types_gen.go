@@ -366,6 +366,8 @@ type SubpassContents int32
 type SystemAllocationScope int32
 type TessellationDomainOrigin int32
 type TimeDomainKHR int32
+type ValidationFeatureDisableEXT int32
+type ValidationFeatureEnableEXT int32
 type VendorId int32
 type VertexInputRate int32
 
@@ -1863,6 +1865,7 @@ const (
 	StructureTypePhysicalDeviceShaderBFLOAT16FeaturesKHR              StructureType = 1000141000
 	StructureTypeCalibratedTimestampInfoEXT                           StructureType = StructureTypeCalibratedTimestampInfoKHR
 	StructureTypePhysicalDeviceMemoryBudgetPropertiesEXT              StructureType = 1000237000
+	StructureTypeValidationFeaturesEXT                                StructureType = 1000247000
 	StructureTypePhysicalDevicePresentWaitFeaturesKHR                 StructureType = 1000248000
 	StructureTypePhysicalDeviceShaderAtomicFloatFeaturesEXT           StructureType = 1000260000
 	StructureTypePresentIdKHR                                         StructureType = 1000294000
@@ -1946,6 +1949,25 @@ const (
 	ToolPurposeTracingBit            ToolPurposeFlags = 1 << 2
 	ToolPurposeAdditionalFeaturesBit ToolPurposeFlags = 1 << 3
 	ToolPurposeModifyingFeaturesBit  ToolPurposeFlags = 1 << 4
+)
+
+const (
+	ValidationFeatureDisableAllEXT                   ValidationFeatureDisableEXT = 0
+	ValidationFeatureDisableShadersEXT               ValidationFeatureDisableEXT = 1
+	ValidationFeatureDisableThreadSafetyEXT          ValidationFeatureDisableEXT = 2
+	ValidationFeatureDisableApiParametersEXT         ValidationFeatureDisableEXT = 3
+	ValidationFeatureDisableObjectLifetimesEXT       ValidationFeatureDisableEXT = 4
+	ValidationFeatureDisableCoreChecksEXT            ValidationFeatureDisableEXT = 5
+	ValidationFeatureDisableUniqueHandlesEXT         ValidationFeatureDisableEXT = 6
+	ValidationFeatureDisableShaderValidationCacheEXT ValidationFeatureDisableEXT = 7
+)
+
+const (
+	ValidationFeatureEnableGpuAssistedEXT                   ValidationFeatureEnableEXT = 0
+	ValidationFeatureEnableGpuAssistedReserveBindingSlotEXT ValidationFeatureEnableEXT = 1
+	ValidationFeatureEnableBestPracticesEXT                 ValidationFeatureEnableEXT = 2
+	ValidationFeatureEnableDebugPrintfEXT                   ValidationFeatureEnableEXT = 3
+	ValidationFeatureEnableSynchronizationValidationEXT     ValidationFeatureEnableEXT = 4
 )
 
 const (
