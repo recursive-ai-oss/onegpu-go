@@ -154,7 +154,7 @@ func (p *prim) edgeOf(i int, ax, ay, bx, by int64) {
 func (p *prim) e(i int, x, y int64) int64 { return p.ea[i]*x + p.eb[i]*y + p.ec[i] }
 
 // covers reports whether the sample at grid position (x, y) is inside the polygon, with the top-left rule on its edges
-// (Vulkan 1.3 27.? Basic Polygon Rasterization).
+// (Vulkan 1.3, Basic Polygon Rasterization).
 func (p *prim) covers(x, y int64) bool {
 	for i := 0; i < int(p.n); i++ {
 		e := p.ea[i]*x + p.eb[i]*y + p.ec[i]
@@ -235,7 +235,7 @@ func (p *prim) gradients() (dzdx, dzdy float64) {
 	return float64(gx * f), float64(gy * f)
 }
 
-// depthBias is the offset added to the depth of a triangle (Vulkan 1.3 27.? Depth Bias): m*slope + r*constant, limited by the
+// depthBias is the offset added to the depth of a triangle (Vulkan 1.3, Depth Bias): m*slope + r*constant, limited by the
 // clamp.
 func (s *drawSetup) depthBias(p *prim) float64 {
 	b := s.bias
@@ -398,7 +398,7 @@ func (p *prim) rect(xs, ys [4]int64) bool {
 	return true
 }
 
-// line sets up a one-pixel-wide rectangular line from vertex a to b (Vulkan 1.3 27.? Line Segments, strict rectangular rasterization).
+// line sets up a one-pixel-wide rectangular line from vertex a to b (Vulkan 1.3, Line Segments, strict rectangular rasterization).
 func (s *drawSetup) line(a, b int32, primID uint32, prov int32, front bool) {
 	va, vb := &s.verts[a], &s.verts[b]
 	ca := clipVert{p: va.clip, b: [3]float64{1, 0, 0}}
@@ -442,7 +442,7 @@ func (s *drawSetup) line(a, b int32, primID uint32, prov int32, front bool) {
 // snapG rounds a value already in grid units.
 func snapG(f float64) int64 { return int64(math.RoundToEven(f)) }
 
-// point sets up a point as the square of its size around the vertex (Vulkan 1.3 27.? Points).
+// point sets up a point as the square of its size around the vertex (Vulkan 1.3, Points).
 func (s *drawSetup) point(id int32, primID uint32, prov int32, front bool) {
 	v := &s.verts[id]
 	c := clipVert{p: v.clip, b: [3]float64{1, 0, 0}}

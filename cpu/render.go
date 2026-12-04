@@ -391,7 +391,7 @@ func fixedPoint(f driver.Format) bool {
 	return false
 }
 
-// resolve averages the samples of src into the single-sampled view dst (Vulkan 1.3 8.? Resolve Operations: the mean of the
+// resolve averages the samples of src into the single-sampled view dst (Vulkan 1.3, Resolve Operations: the mean of the
 // samples, rounded to the format; integer formats take the first sample).
 func resolve(src *colorTarget, dst *driver.TextureView) {
 	di := dst.Texture.(*texture).img

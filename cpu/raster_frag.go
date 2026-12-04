@@ -8,7 +8,7 @@ import (
 	"recursiveai.org/go/onegpu/internal/texel"
 )
 
-// Standard sample locations (Vulkan 1.3 27.? Multisampling), in 1/16 pixel, y down; index by sample count.
+// Standard sample locations (Vulkan 1.3, Multisampling), in 1/16 pixel, y down; index by sample count.
 var sampleLocations = map[int][][2]int64{
 	1: {{8, 8}},
 	2: {{12, 12}, {4, 4}},
@@ -253,7 +253,7 @@ func (w *fragWorker) shadeQuad(p *prim, qx, qy int32, cov *[4]uint8) {
 	}
 }
 
-// alphaCoverage is the sample mask alpha-to-coverage keeps: the first round(alpha*n) samples (Vulkan 1.3 27.? Multisample
+// alphaCoverage is the sample mask alpha-to-coverage keeps: the first round(alpha*n) samples (Vulkan 1.3, Multisample
 // Coverage leaves the pattern to the implementation).
 func alphaCoverage(a float64, n int) uint8 {
 	a = math.Min(math.Max(a, 0), 1)
@@ -376,7 +376,7 @@ func (w *fragWorker) mergeSample(px, py, s int, z float64, out *laneOut, front b
 		if stencilOn {
 			w.writeStencil(raw, face.PassOp, stored, ref, st.StencilWriteMask)
 		}
-		// Depth writes happen only when the depth test is enabled (Vulkan 1.3 27.? Depth Test).
+		// Depth writes happen only when the depth test is enabled (Vulkan 1.3, Depth Test).
 		if st.DepthWrite && st.DepthCompare != driver.CompareNone {
 			d.img.Put(d.mip, d.layer, px, py, 0, s, texel.Texel{F: [4]float64{zq}})
 		}
