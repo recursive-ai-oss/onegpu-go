@@ -160,8 +160,15 @@ func NewTypedBuffer[T Element](d *Device, length int, opts ...BufferOption) (*Ty
 }
 
 // NewTypedBufferFrom creates a typed buffer holding data and writes it, so the buffer needs copy-destination usage
-// (the default has it; with [WithUsage] add [UsageCopyDst]). data must not be empty.
+// (the default has it; with [WithUsage] add [UsageCopyDst], else a [*ShapeError]). data must not be empty.
 func NewTypedBufferFrom[T Element](d *Device, data []T, opts ...BufferOption) (*TypedBuffer[T], error) {
+	o := bufferOpts{usage: DefaultComputeUsage}
+	for _, f := range opts {
+		f(&o)
+	}
+	if o.usage&UsageCopyDst == 0 {
+		return nil, &ShapeError{Op: "NewTypedBufferFrom", Arg: "usage", Msg: "must include UsageCopyDst, which the initial write needs"}
+	}
 	t, err := NewTypedBuffer[T](d, len(data), opts...)
 	if err != nil {
 		return nil, err
