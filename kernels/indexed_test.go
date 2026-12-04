@@ -545,3 +545,49 @@ func TestWindowExtents(t *testing.T) {
 		t.Errorf("transpose extent %d, want 10", got)
 	}
 }
+
+// Groups wide enough for the matrix kernel (Metal runs them as an implicit GEMM on simdgroup matrices): tile edges in
+// pixels and channels, stride, dilation, padding, groups, bias, residual and an activation, against the float64
+// reference and against the same call with matrix hardware ruled out.
+func TestConvMatrixKernelMatchesReference(t *testing.T) {
+	eachDevice(t, func(t *testing.T, d *onegpu.Device) {
+		p := kernels.ConvProblem{Batch: 2, InChannels: 32, Height: 11, Width: 9, OutChannels: 40, KernelHeight: 3, KernelWidth: 3, StrideH: 2, StrideW: 1, DilationH: 1, DilationW: 2,
+			PadTop: 1, PadBottom: 1, PadLeft: 2, PadRight: 2, Groups: 2, Activation: kernels.Activation{Op: kernels.Relu}}
+		g, err := p.Geometry()
+		if err != nil {
+			t.Fatal(err)
+		}
+		x := randFloats(11, 2*32*11*9, 1)
+		w := randFloats(12, 40*16*3*3, 0.2)
+		bias := randFloats(13, 40, 1)
+		res := randFloats(14, 2*40*g.OutHeight*g.OutWidth, 1)
+		want := refConv(x, w, 2, 32, 11, 9, 40, 3, 3, 2, 1, 1, 2, 1, 2, 2, g.OutHeight, g.OutWidth)
+		for i := range want {
+			want[i] = math.Max(want[i]+float64(bias[i/(g.OutHeight*g.OutWidth)%40])+float64(res[i]), 0)
+		}
+		bx, bw, bb, br := newBuf(t, d, floatBytes(x...)), newBuf(t, d, floatBytes(w...)), newBuf(t, d, floatBytes(bias...)), newBuf(t, d, floatBytes(res...))
+		bs, rs := sp(bb, kernels.Float32, 0), sp(br, kernels.Float32, 0)
+		args := func(y *onegpu.Buffer) kernels.ConvArgs {
+			return kernels.ConvArgs{X: sp(bx, kernels.Float32, 0), W: sp(bw, kernels.Float32, 0), Y: sp(y, kernels.Float32, 0), Bias: &bs, Residual: &rs}
+		}
+		var got [2][]float32
+		for i, opts := range [][]kernels.Option{nil, {kernels.WithoutMatrixHardware()}} {
+			c, err := kernels.NewConv(d, opts...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			by := zeroBuf(t, d, 4*len(want))
+			run(t, d, func(enc *onegpu.Encoder) error { return c.Encode(enc, p, args(by)) })
+			got[i] = readF32(t, d, by, len(want))
+			if e := scaledErr(got[i], want); e > 1e-5 {
+				t.Errorf("options %d: scaled error %g", i, e)
+			}
+			first := readBytes(t, d, by)
+			run(t, d, func(enc *onegpu.Encoder) error { return c.Encode(enc, p, args(by)) })
+			if string(first) != string(readBytes(t, d, by)) {
+				t.Errorf("options %d: two runs differ", i)
+			}
+			c.Close()
+		}
+	})
+}
