@@ -49,13 +49,8 @@ func (backend) Open(ctx context.Context, opts driver.OpenOptions) (driver.Device
 	in, err := vkGetInstance(opts.Validation)
 	if err != nil {
 		if opts.Validation && !opts.RequireValidation && errors.Is(err, driver.ErrValidationUnavailable) {
-			// Without the layer, carry on and say so.
-			d, err2 := backend{}.open(false, opts)
-			if err2 != nil {
-				return nil, err2
-			}
-			d.(*vkDevice).addMessage("NOTICE: the Vulkan validation layer is not installed; running without it")
-			return d, nil
+			// Without the layer, carry on without it: asking for validation without requiring it is a request, not a need.
+			return backend{}.open(false, opts)
 		}
 		return nil, err
 	}

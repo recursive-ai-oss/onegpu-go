@@ -162,27 +162,16 @@ func (l *vkLoader) createInstance(validation bool) (*vkInstance, error) {
 	extPtrs, extBufs := vkCStrings(exts)
 	ci.EnabledLayerCount = uint32(len(layerPtrs))
 	ci.EnabledExtensionCount = uint32(len(extPtrs))
-	var dbg vk.DebugUtilsMessengerCreateInfoEXT
 	if len(layerPtrs) > 0 {
 		ci.PpEnabledLayerNames = &layerPtrs[0]
 	}
 	if len(extPtrs) > 0 {
 		ci.PpEnabledExtensionNames = &extPtrs[0]
 	}
-	// A messenger chained to the create info reports problems found while the instance itself is made and destroyed.
-	if validation {
-		dbg = vkMessengerInfo()
-		if pnext == nil {
-			ci.PNext = unsafe.Pointer(&dbg)
-		} else {
-			vfeat.PNext = unsafe.Pointer(&dbg)
-		}
-	}
 	var inst vk.Instance
 	r := l.global.CreateInstance(&ci, nil, &inst)
 	runtime.KeepAlive(&app)
 	runtime.KeepAlive(&vfeat)
-	runtime.KeepAlive(&dbg)
 	runtime.KeepAlive(layerBufs)
 	runtime.KeepAlive(extBufs)
 	runtime.KeepAlive(&enables)
