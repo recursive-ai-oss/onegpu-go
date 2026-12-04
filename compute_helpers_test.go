@@ -25,7 +25,7 @@ func cmpShader(t testing.TB, src, entry string) *shader.Entry {
 	if ep == nil {
 		t.Fatal("no entry point")
 	}
-	e := &shader.Entry{Name: entry, Stage: shader.Compute, Workgroup: ep.WorkgroupSize, Features: shader.Features(ep.RequiredFeatures), Subgroups: shader.SubgroupOps(ep.SubgroupOperations)}
+	e := &shader.Entry{Name: entry, Stage: shader.Compute, Workgroup: ep.WorkgroupSize, Features: ep.RequiredFeatures, Subgroups: ep.SubgroupOperations}
 	if b, ok := res.Find(entry, oneshader.TargetSPIRV); ok {
 		e.Blobs[shader.SPIRV] = b.Data
 	}
@@ -35,10 +35,10 @@ func cmpShader(t testing.TB, src, entry string) *shader.Entry {
 	for _, used := range ep.UsedResources {
 		for _, r := range res.Reflection.Resources {
 			if r.Name == used {
-				sr := shader.Resource{Name: r.Name, Kind: shader.Kind(r.Kind), Count: r.Count, Stages: shader.StagesCompute}
+				sr := shader.Resource{Name: r.Name, Kind: r.Kind, Count: r.Count, Stages: shader.StagesCompute}
 				for _, sl := range r.Slots {
 					if sl.Target == oneshader.TargetSPIRV {
-						sr.Set, sr.Binding = sl.Set, sl.Binding
+						sr.Slots[shader.SPIRV] = shader.Slot{Valid: true, Set: sl.Set, Binding: sl.Binding}
 					}
 				}
 				e.Used = append(e.Used, sr)
