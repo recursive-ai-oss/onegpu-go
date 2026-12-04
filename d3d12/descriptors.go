@@ -21,8 +21,11 @@ type visibleHeap struct {
 // d.mu is held. The frame owns it until the queue has finished the frame.
 func (d *device) acquireHeap(f *frame, typ int, n uint32) (*visibleHeap, error) {
 	limit := uint32(maxVisibleCbvSrvU)
-	if typ == heapSampler {
+	switch typ {
+	case heapSampler:
 		limit = maxVisibleSampler
+	case heapRTV, heapDSV:
+		limit = 64 // render target and depth views are never shader-visible; a pass uses at most nine
 	}
 	if n > limit {
 		return nil, &driver.UnsupportedError{Capability: "DescriptorHeap", Expected: fmt.Sprintf("at most %d descriptors in one pass", limit), Actual: fmt.Sprintf("%d", n)}
@@ -36,6 +39,9 @@ func (d *device) acquireHeap(f *frame, typ int, n uint32) (*visibleHeap, error) 
 		}
 	}
 	size := uint32(256)
+	if typ == heapRTV || typ == heapDSV {
+		size = 16
+	}
 	for size < n {
 		size *= 2
 	}
@@ -43,7 +49,11 @@ func (d *device) acquireHeap(f *frame, typ int, n uint32) (*visibleHeap, error) 
 	m := newMem(16)
 	m.u32(0, uint32(typ))
 	m.u32(4, size)
-	m.u32(8, heapFlagVisible)
+	if typ == heapRTV || typ == heapDSV {
+		m.u32(8, 0)
+	} else {
+		m.u32(8, heapFlagVisible)
+	}
 	var out uintptr
 	r := d.dev.call(14, m.addr(0), uintptr(unsafe.Pointer(&iidID3D12DescriptorHeap)), uintptr(unsafe.Pointer(&out)))
 	m.free()
@@ -52,12 +62,15 @@ func (d *device) acquireHeap(f *frame, typ int, n uint32) (*visibleHeap, error) 
 	}
 	h := &visibleHeap{heap: com(out), typ: typ, capacity: size}
 	cpu := newMem(8)
-	gpu := newMem(8)
-	h.heap.call(9, cpu.addr(0))  // GetCPUDescriptorHandleForHeapStart(RetVal)
-	h.heap.call(10, gpu.addr(0)) // GetGPUDescriptorHandleForHeapStart(RetVal)
-	h.cpu, h.gpu = cpu.rd64(0), gpu.rd64(0)
+	h.heap.call(9, cpu.addr(0)) // GetCPUDescriptorHandleForHeapStart(RetVal)
+	h.cpu = cpu.rd64(0)
 	cpu.free()
-	gpu.free()
+	if typ != heapRTV && typ != heapDSV {
+		gpu := newMem(8)
+		h.heap.call(10, gpu.addr(0)) // GetGPUDescriptorHandleForHeapStart(RetVal)
+		h.gpu = gpu.rd64(0)
+		gpu.free()
+	}
 	f.heaps = append(f.heaps, h)
 	return h, nil
 }

@@ -42,41 +42,16 @@ func (d *device) CreatePipelineLayout(desc driver.PipelineLayoutDesc) (driver.Pi
 // Close implements driver.PipelineLayout.
 func (l *layout) Close() error { return nil }
 
-// rootEntry is one root parameter of a pipeline's root signature.
-type rootEntry struct {
-	push    bool
-	binding int // index into the layout's bindings
-	class   uint32
-	count   uint32
-}
-
 // pipeline is a compute pipeline: its root signature and pipeline state.
 type pipeline struct {
-	d        *device
-	layout   *layout
-	rootSig  com
-	pso      com
-	root     []rootEntry // in root-parameter order
-	pushN32  uint32
-	nSV, nSm uint32 // shader-visible descriptors one dispatch needs
-	closed   bool
-}
-
-func rangeClass(k driver.BindingKind) uint32 {
-	switch k {
-	case driver.BindConstantBuffer:
-		return rangeCBV
-	case driver.BindReadOnlyStorageBuffer, driver.BindSampledTexture:
-		return rangeSRV
-	case driver.BindSampler:
-		return rangeSampler
-	}
-	return rangeUAV
+	d *device
+	rootState
+	pso    com
+	closed bool
 }
 
 // CreateComputePipeline implements driver.ComputeDevice. The root signature is made from the layout and the module's
-// register table: a descriptor table per binding the module declares (one range of the binding's class at its register
-// space and register) and the push block as root constants.
+// register table (buildRoot).
 func (d *device) CreateComputePipeline(desc driver.ComputePipelineDesc) (driver.ComputePipeline, error) {
 	if err := d.lostError("CreateComputePipeline"); err != nil {
 		return nil, err
@@ -86,75 +61,11 @@ func (d *device) CreateComputePipeline(desc driver.ComputePipelineDesc) (driver.
 		return nil, &driver.UnsupportedError{Capability: "ShaderCode", Expected: "DXIL", Actual: "no DXIL code"}
 	}
 	l := desc.Layout.(*layout)
-	p := &pipeline{d: d, layout: l}
-	regs := map[[2]uint32][2]uint32{}
-	for _, b := range desc.DXIL.Bindings {
-		regs[[2]uint32{b.Set, b.Binding}] = [2]uint32{b.Space, b.Register}
+	rs, err := d.buildRoot(l, 0, []stageRegs{{vis: visAll, dx: desc.DXIL}})
+	if err != nil {
+		return nil, err
 	}
-	if desc.DXIL.HasPush && l.desc.PushSize > 0 {
-		p.root = append(p.root, rootEntry{push: true})
-		p.pushN32 = l.desc.PushSize / 4
-	}
-	for i, b := range l.desc.Bindings {
-		if _, ok := regs[[2]uint32{b.Set, b.Binding}]; !ok {
-			continue // the module does not use it
-		}
-		c := rangeClass(b.Kind)
-		p.root = append(p.root, rootEntry{binding: i, class: c, count: b.Count})
-		if c == rangeSampler {
-			p.nSm += b.Count
-		} else {
-			p.nSV += b.Count
-		}
-	}
-	// D3D12_ROOT_SIGNATURE_DESC: parameters of 32 bytes, ranges of 20.
-	n := len(p.root)
-	params := newMem(32*max(n, 1) + 20*max(n, 1))
-	rangesOff := 32 * max(n, 1)
-	for i, e := range p.root {
-		o := 32 * i
-		if e.push {
-			params.u32(o, rootConstants)
-			params.u32(o+8, desc.DXIL.PushRegister)
-			params.u32(o+12, desc.DXIL.PushSpace)
-			params.u32(o+16, p.pushN32)
-			continue
-		}
-		b := l.desc.Bindings[e.binding]
-		reg := regs[[2]uint32{b.Set, b.Binding}]
-		ro := rangesOff + 20*i
-		params.u32(ro, e.class)
-		params.u32(ro+4, e.count)
-		params.u32(ro+8, reg[1])
-		params.u32(ro+12, reg[0])
-		params.u32(ro+16, 0)
-		params.u32(o, rootTable)
-		params.u32(o+8, 1)
-		params.ptr(o+16, params.addr(ro))
-	}
-	rs := newMem(40)
-	rs.u32(0, uint32(n))
-	rs.ptr(8, params.addr(0))
-	var blob, errBlob uintptr
-	r := ffi.Call(d.s.serializeRoot, rs.addr(0), rootSignatureVersion1, uintptr(unsafe.Pointer(&blob)), uintptr(unsafe.Pointer(&errBlob)))
-	params.free()
-	rs.free()
-	if err := check(r); err != nil {
-		msg := ""
-		if errBlob != 0 {
-			msg = ": " + blobText(com(errBlob))
-			com(errBlob).release()
-		}
-		return nil, &driver.InvalidError{Arg: "layout", Msg: "the root signature could not be built" + msg + " (" + err.Error() + ")"}
-	}
-	bp, bs := com(blob).call(3), com(blob).call(4) // GetBufferPointer, GetBufferSize
-	var sig uintptr
-	r = d.dev.call(16, 0, bp, bs, uintptr(unsafe.Pointer(&iidID3D12RootSignature)), uintptr(unsafe.Pointer(&sig)))
-	com(blob).release()
-	if err := check(r); err != nil {
-		return nil, &driver.InvalidError{Arg: "layout", Msg: "the runtime refused the root signature: " + err.Error()}
-	}
-	p.rootSig = com(sig)
+	p := &pipeline{d: d, rootState: rs}
 
 	cp, unpin := pinBytes(code)
 	pd := newMem(56)
@@ -162,13 +73,11 @@ func (d *device) CreateComputePipeline(desc driver.ComputePipelineDesc) (driver.
 	pd.ptr(8, cp)
 	pd.u64(16, uint64(len(code)))
 	var pso uintptr
-	r = d.dev.call(11, pd.addr(0), uintptr(unsafe.Pointer(&iidID3D12PipelineState)), uintptr(unsafe.Pointer(&pso)))
+	r := d.dev.call(11, pd.addr(0), uintptr(unsafe.Pointer(&iidID3D12PipelineState)), uintptr(unsafe.Pointer(&pso)))
 	pd.free()
 	unpin()
 	if err := check(r); err != nil {
 		p.rootSig.release()
-		var h hres
-		_ = h
 		return nil, &driver.InvalidError{Arg: "shader", Msg: "the runtime refused the DXIL module: " + err.Error()}
 	}
 	p.pso = com(pso)
@@ -233,17 +142,6 @@ func (d *device) CreateBindGroup(desc driver.BindGroupDesc) (driver.BindGroup, e
 // Close implements driver.BindGroup.
 func (g *bindGroup) Close() error { return nil }
 
-// bufferState is the resource state a binding of the kind needs.
-func bufferState(k driver.BindingKind) uint32 {
-	switch k {
-	case driver.BindConstantBuffer:
-		return stateConstant
-	case driver.BindReadOnlyStorageBuffer:
-		return stateNonPixelSRV
-	}
-	return stateUAV
-}
-
 // encodeCompute records a compute pass; d.mu is held.
 func (d *device) encodeCompute(f *frame, cp driver.ComputePass) error {
 	var sv, sm uint32
@@ -252,36 +150,13 @@ func (d *device) encodeCompute(f *frame, cp driver.ComputePass) error {
 		sv += p.nSV
 		sm += p.nSm
 	}
-	var hSV, hSm *visibleHeap
-	var err error
-	if sv > 0 {
-		if hSV, err = d.acquireHeap(f, heapCbvSrvUav, sv); err != nil {
-			return err
-		}
-	}
-	if sm > 0 {
-		if hSm, err = d.acquireHeap(f, heapSampler, sm); err != nil {
-			return err
-		}
+	h, err := d.passHeaps(f, sv, sm)
+	if err != nil {
+		return err
 	}
 	if len(cp.Dispatches) > 0 {
-		hs := newMem(16)
-		n := 0
-		if hSV != nil {
-			hs.ptr(8*n, uintptr(hSV.heap))
-			n++
-		}
-		if hSm != nil {
-			hs.ptr(8*n, uintptr(hSm.heap))
-			n++
-		}
-		if n > 0 {
-			f.flushBarriers(d)
-			f.list.call(28, uintptr(n), hs.addr(0)) // SetDescriptorHeaps
-		}
-		hs.free()
+		d.setHeaps(f, h)
 	}
-	var usedSV, usedSm uint32
 	timed := cp.Timing != nil
 	if timed {
 		q := cp.Timing.Set.(*querySet)
@@ -290,26 +165,28 @@ func (d *device) encodeCompute(f *frame, cp driver.ComputePass) error {
 	var lastPipe *pipeline
 	for _, dp := range cp.Dispatches {
 		p := dp.Pipeline.(*pipeline)
+		// Transitions first: they are queued with the pipeline's resources merged by role, then flushed once.
+		var u useList
+		collectUses(&u, &p.rootState, dp.Groups, false)
+		if dp.Indirect != nil {
+			u.buffer(dp.Indirect.(*buffer), stateIndirect)
+		}
+		u.apply(f)
+		f.flushBarriers(d)
 		if p != lastPipe {
-			f.flushBarriers(d)
 			f.list.call(29, uintptr(p.rootSig)) // SetComputeRootSignature
 			f.list.call(25, uintptr(p.pso))     // SetPipelineState
 			lastPipe = p
 		}
-		if err := d.bindDispatch(f, p, dp, hSV, hSm, &usedSV, &usedSm); err != nil {
-			return err
-		}
+		d.bindResources(f, &p.rootState, computeSlots, dp.Groups, dp.Push, h)
 		if dp.Indirect != nil {
 			ib := dp.Indirect.(*buffer)
-			f.transition(ib.res, &ib.state, stateIndirect)
-			f.flushBarriers(d)
 			sig, err := d.dispatchSignature()
 			if err != nil {
 				return err
 			}
 			f.list.call(59, uintptr(sig), 1, uintptr(ib.res), uintptr(dp.IndirectOffset), 0, 0) // ExecuteIndirect
 		} else if dp.Count[0] > 0 && dp.Count[1] > 0 && dp.Count[2] > 0 { // an empty grid runs nothing, and the runtime warns about one
-			f.flushBarriers(d)
 			f.list.call(14, uintptr(dp.Count[0]), uintptr(dp.Count[1]), uintptr(dp.Count[2])) // Dispatch
 		}
 		// A dispatch sees every write of the ones before it.
@@ -318,87 +195,6 @@ func (d *device) encodeCompute(f *frame, cp driver.ComputePass) error {
 	if timed {
 		q := cp.Timing.Set.(*querySet)
 		d.timestamp(f, q, cp.Timing.Slot+1)
-	}
-	return nil
-}
-
-// bindDispatch writes the descriptors of one dispatch into the pass's heaps and sets the root parameters.
-func (d *device) bindDispatch(f *frame, p *pipeline, dp driver.Dispatch, hSV, hSm *visibleHeap, usedSV, usedSm *uint32) error {
-	groups := map[uint32]driver.BoundGroup{}
-	for _, g := range dp.Groups {
-		groups[g.Set] = g
-	}
-	// Transitions first: they are queued, then flushed once before the dispatch.
-	for i, e := range p.root {
-		if e.push {
-			continue
-		}
-		b := p.layout.desc.Bindings[e.binding]
-		g := groups[b.Set]
-		ent := g.Group.(*bindGroup).entries[b.Binding]
-		switch b.Kind {
-		case driver.BindSampler:
-		case driver.BindSampledTexture, driver.BindStorageTexture:
-			for _, tv := range ent.textures {
-				d.transitionView(f, tv, b.Kind)
-			}
-		default:
-			for _, r := range ent.bufs {
-				bf := r.Buffer.(*buffer)
-				f.transition(bf.res, &bf.state, bufferState(b.Kind))
-			}
-		}
-		_ = i
-	}
-	f.flushBarriers(d)
-	for i, e := range p.root {
-		if e.push {
-			if p.pushN32 > 0 {
-				pm := newMem(max(len(dp.Push), 4))
-				copy(pm.bytes(), dp.Push)
-				f.list.call(35, uintptr(i), uintptr(p.pushN32), pm.addr(0), 0) // SetComputeRoot32BitConstants
-				pm.free()
-			}
-			continue
-		}
-		b := p.layout.desc.Bindings[e.binding]
-		g := groups[b.Set]
-		ent := g.Group.(*bindGroup).entries[b.Binding]
-		var dyn uint64
-		if o := p.layout.dynamic[e.binding]; o >= 0 && o < len(g.Offsets) {
-			dyn = uint64(g.Offsets[o])
-		}
-		if e.class == rangeSampler {
-			start := *usedSm
-			for j, s := range ent.samplers {
-				d.writeSampler(s.(*sampler), hSm.cpu+uint64(start+uint32(j))*uint64(d.incSm))
-			}
-			*usedSm += e.count
-			f.list.call(31, uintptr(i), uintptr(hSm.gpu+uint64(start)*uint64(d.incSm))) // SetComputeRootDescriptorTable
-			continue
-		}
-		start := *usedSV
-		switch b.Kind {
-		case driver.BindSampledTexture, driver.BindStorageTexture:
-			for j, tv := range ent.textures {
-				d.writeTextureView(tv, b.Kind, hSV.cpu+uint64(start+uint32(j))*uint64(d.incSV))
-			}
-		default:
-			for j, r := range ent.bufs {
-				v := bufferView{b: r.Buffer.(*buffer), offset: r.Offset + dyn, size: r.Size}
-				dst := hSV.cpu + uint64(start+uint32(j))*uint64(d.incSV)
-				switch b.Kind {
-				case driver.BindConstantBuffer:
-					d.writeCBV(v, dst)
-				case driver.BindReadOnlyStorageBuffer:
-					d.writeBufferSRV(v, dst)
-				default:
-					d.writeBufferUAV(v, dst)
-				}
-			}
-		}
-		*usedSV += e.count
-		f.list.call(31, uintptr(i), uintptr(hSV.gpu+uint64(start)*uint64(d.incSV)))
 	}
 	return nil
 }
