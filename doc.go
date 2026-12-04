@@ -10,9 +10,14 @@
 // bind groups and push constants, and draws directly, indexed or indirectly. Clip-space +Y is up and the framebuffer origin
 // is the top left on every backend. [Encoder.ClearTexture] clears one level of a render target without a pass.
 //
+// To show frames in a window, build a [SurfaceSource] from the window's native handles ([SurfaceFromX11], [SurfaceFromWayland]
+// and the other SurfaceFrom functions; no windowing library is imported), make a [*Swapchain] with [Device.CreateSwapchain], and
+// per frame call [Swapchain.Acquire], render into the returned backbuffer and call [Swapchain.Present]. A window that is gone is
+// a [*SurfaceLostError]. The Vulkan backend presents to X11 and Wayland windows on Linux.
+//
 // Errors are values. Test them with errors.Is against [ErrUnsupported], [ErrLimit], [ErrMisuse], [ErrDeviceLost],
-// [ErrOutOfMemory] and [ErrCommandFailed], and with errors.As for [*UnsupportedError], [*ShapeError], [*DeviceLostError],
-// [*OutOfMemoryError] and [*CommandFailedError]. A lost device never hangs a call: every call after the loss returns
+// [ErrOutOfMemory], [ErrCommandFailed] and [ErrSurfaceLost], and with errors.As for [*UnsupportedError], [*ShapeError],
+// [*DeviceLostError], [*OutOfMemoryError], [*CommandFailedError] and [*SurfaceLostError]. A lost device never hangs a call: every call after the loss returns
 // the same [*DeviceLostError], and [Device.Done] is closed.
 //
 // Every argument is checked in Go before a backend sees it, with unsigned arithmetic that cannot wrap.
