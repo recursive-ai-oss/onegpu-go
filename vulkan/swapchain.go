@@ -323,6 +323,21 @@ func (s *vkSwapchain) rebuild() error {
 	return nil
 }
 
+// checkWindow asks the surface for its current state at every acquire: a window that was destroyed answers
+// VK_ERROR_SURFACE_LOST_KHR here even where the driver keeps accepting acquire and present calls (NVIDIA on X11 does), and
+// a window whose size changed marks the swapchain for a rebuild even where the driver reports no out-of-date result. d.mu is held.
+func (s *vkSwapchain) checkWindow() error {
+	d := s.d
+	var caps vk.SurfaceCapabilitiesKHR
+	if r := d.in.fns.GetPhysicalDeviceSurfaceCapabilitiesKHR(d.ad.pd, s.surface, &caps); r != vk.Success {
+		return d.surfaceErr("vkGetPhysicalDeviceSurfaceCapabilitiesKHR", r)
+	}
+	if w := caps.CurrentExtent; w.Width != 0xFFFFFFFF && (w.Width != s.width || w.Height != s.height) {
+		s.dirty = true
+	}
+	return nil
+}
+
 // dropImages forgets the images and destroys the semaphores of the current swapchain; the queue is idle or the
 // swapchain is being replaced after a wait. d.mu is held.
 func (s *vkSwapchain) dropImages() {
@@ -388,6 +403,12 @@ func (s *vkSwapchain) Acquire(timeout time.Duration) (driver.Texture, driver.Acq
 		if err := d.lostError("Swapchain.Acquire"); err != nil {
 			d.mu.Unlock()
 			return nil, 0, err
+		}
+		if !s.dirty {
+			if err := s.checkWindow(); err != nil {
+				d.mu.Unlock()
+				return nil, 0, err
+			}
 		}
 		if s.dirty {
 			if err := s.rebuild(); err != nil {
