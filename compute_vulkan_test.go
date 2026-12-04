@@ -295,7 +295,7 @@ func cvIns(op uint32, rest ...uint32) []uint32 {
 // cvCoopModule is a module with one entry point "main" that declares a 7x7 float16 accumulator cooperative matrix, a
 // shape no device lists, so a device refuses it by name before the driver sees it.
 func cvCoopModule() *shader.Entry {
-	w := []uint32{0x07230203, 0x10500, 0, 12, 0}
+	w := []uint32{0x07230203, 0x10500, 0, 14, 0}
 	w = append(w, cvIns(17, 1)...)    // OpCapability Shader
 	w = append(w, cvIns(17, 6022)...) // OpCapability CooperativeMatrixKHR
 	w = append(w, cvIns(17, 9)...)    // OpCapability Float16
@@ -309,7 +309,12 @@ func cvCoopModule() *shader.Entry {
 	w = append(w, cvIns(43, 6, 9, 7)...)  // %9 = 7 columns
 	w = append(w, cvIns(43, 6, 10, 2)...) // %10 = use accumulator
 	w = append(w, cvIns(4456, 11, 5, 7, 8, 9, 10)...)
+	w = append(w, cvIns(19, 2)...)          // %2 = OpTypeVoid
+	w = append(w, cvIns(33, 3, 2)...)       // %3 = OpTypeFunction %2
 	w = append(w, cvIns(54, 2, 4, 0, 3)...) // OpFunction
+	w = append(w, cvIns(248, 12)...)        // OpLabel
+	w = append(w, cvIns(253)...)            // OpReturn
+	w = append(w, cvIns(56)...)             // OpFunctionEnd
 	b := make([]byte, 0, 4*len(w))
 	for _, x := range w {
 		b = binary.LittleEndian.AppendUint32(b, x)

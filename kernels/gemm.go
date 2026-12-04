@@ -80,12 +80,17 @@ func (p GemmProblem) Flops() float64 {
 // float32, with no atomics and no subgroup arithmetic, so two runs on one device and driver give the same bits; it is the
 // kernel of Deterministic mode and of Float32 off Metal. In Fast mode Float16 and BFloat16 products (and Float32 on Metal) run on the device's matrix
 // hardware where it lists a 16 x 16 x 16 shape (see [Gemm.Variant]); the hardware's summation order differs from the
-// portable kernel's, and two runs on one device still agree.
+// portable kernel's, and two runs on one device still agree. On Vulkan the matrix kernel works on 128 x 128 tiles of C when the
+// product has at least 96 of them and on 64 x 64 tiles otherwise; both sum k in the same order, so the choice never
+// changes what a product means, only how fast it runs.
 type Gemm struct {
 	e    *engine
 	elem Type
 	mode Mode
 	coop *shader.Entry // the matrix-hardware kernel when this family uses it, else nil
+	// coopWide is the 128 x 128 tile form of coop (Vulkan only), used when the product has enough tiles to fill the
+	// device; nil where the device cannot run it.
+	coopWide *shader.Entry
 }
 
 // NewGemm creates the family. elem is Float32, Float16 or BFloat16.
@@ -103,6 +108,9 @@ func NewGemm(dev *onegpu.Device, elem Type, mode Mode, opts ...Option) (*Gemm, e
 	g := &Gemm{e: e, elem: elem, mode: mode}
 	if mode == Fast && !e.cfg.noMatrixHW {
 		g.coop = e.probeCoop(elem)
+		if g.coop != nil && e.dev.Backend() == "vulkan" {
+			g.coopWide = e.probeWide(elem)
+		}
 	}
 	return g, nil
 }
@@ -117,8 +125,14 @@ func (e *engine) probeCoop(elem Type) *shader.Entry {
 	switch elem {
 	case Float16:
 		entry, scalar = shaders.CoopGemmF16GemmCoopF16, driver.ScalarF16
+		if e.dev.Backend() == "vulkan" {
+			entry = shaders.CvkGemmF16GemmVk64
+		}
 	case BFloat16:
 		entry, scalar = shaders.CoopGemmBf16GemmCoopBF16, driver.ScalarBF
+		if e.dev.Backend() == "vulkan" {
+			entry = shaders.CvkGemmBf16GemmVk64
+		}
 	case Float32:
 		// Float32 products run on simdgroup matrices on Metal only; Vulkan's matrix units take 16-bit inputs here.
 		if e.dev.Backend() != "metal" {
@@ -143,6 +157,26 @@ func (e *engine) probeCoop(elem Type) *shader.Entry {
 	}
 	e.pinned[entry] = 32
 	if _, err := e.kernel(entry); err != nil {
+		return nil
+	}
+	return entry
+}
+
+// wideTileMinGroups is the number of 128 x 128 tiles from which the wide kernel is used: below it the grid cannot keep
+// every compute unit of a large GPU busy with two resident workgroups each, and the 64 x 64 kernel's four times as
+// many workgroups win.
+const wideTileMinGroups = 96
+
+// probeWide builds the 128 x 128 tile kernel for elem (eight 32-wide subgroups, about 46 KB of workgroup memory) and
+// returns nil when the device's limits or features refuse it.
+func (e *engine) probeWide(elem Type) *shader.Entry {
+	entry := shaders.CvkGemm128F16GemmVk128
+	if elem == BFloat16 {
+		entry = shaders.CvkGemm128Bf16GemmVk128
+	}
+	e.pinned[entry] = 32
+	if _, err := e.kernel(entry); err != nil {
+		delete(e.pinned, entry)
 		return nil
 	}
 	return entry
@@ -342,7 +376,11 @@ func splitGemm(p GemmProblem, lda, ldc int, budget uint64) []GemmProblem {
 }
 
 func (g *Gemm) step(name string, q GemmProblem, lda, ldb, ldc int, a, b, c, bias *onegpu.Buffer, biasOff int, epi GemmEpilogue) (step, error) {
-	tilesM, tilesN := (q.M+63)/64, (q.N+63)/64
+	tile := 64
+	if g.coopWide != nil && ((q.M+127)/128)*((q.N+127)/128)*q.Batch >= wideTileMinGroups {
+		tile = 128
+	}
+	tilesM, tilesN := (q.M+tile-1)/tile, (q.N+tile-1)/tile
 	groups := tilesM * tilesN * q.Batch
 	if tilesM > 0 && tilesN > 0 && groups/tilesM/tilesN != q.Batch {
 		return step{}, shapeErr(name, "problem", "too many tiles")
@@ -387,6 +425,9 @@ func (g *Gemm) step(name string, q GemmProblem, lda, ldb, ldc int, a, b, c, bias
 	entry := shaders.GmTileGemmTile
 	if g.coop != nil {
 		entry = g.coop
+		if tile == 128 {
+			entry = g.coopWide
+		}
 	}
 	return step{entry: entry, bufs: [8]*onegpu.Buffer{a, b, c, bias}, push: w.b, gx: gx, gy: gy}, nil
 }

@@ -62,6 +62,32 @@ func timeRuns(b *testing.B, d *onegpu.Device, flops float64, record func(enc *on
 	}
 }
 
+// noiseBuf returns a buffer of n elements of type elem with pseudo-random finite values of magnitude near a quarter, so
+// timing sees realistic operand bit patterns (matrix units draw less power on zeros).
+func noiseBuf(b testing.TB, d *onegpu.Device, elem kernels.Type, n int, seed uint32) *onegpu.Buffer {
+	b.Helper()
+	data := make([]byte, elem.Size()*n)
+	x := seed*2654435761 + 1
+	next := func() uint32 {
+		x ^= x << 13
+		x ^= x >> 17
+		x ^= x << 5
+		return x
+	}
+	for i := 0; i < n; i++ {
+		r := next()
+		switch elem {
+		case kernels.Float16:
+			binary.LittleEndian.PutUint16(data[2*i:], uint16(r&0x83FF|0x3400))
+		case kernels.BFloat16:
+			binary.LittleEndian.PutUint16(data[2*i:], uint16(r&0x807F|0x3E80))
+		default:
+			binary.LittleEndian.PutUint32(data[4*i:], r&0x807FFFFF|0x3E800000)
+		}
+	}
+	return newBuf(b, d, data)
+}
+
 func benchGemm(b *testing.B, elem kernels.Type, size int, mode kernels.Mode, opts ...kernels.Option) {
 	d := benchDevice(b)
 	// Correctness first: a small product against the float64 reference with the family the benchmark times.
@@ -76,17 +102,20 @@ func benchGemm(b *testing.B, elem kernels.Type, size int, mode kernels.Mode, opt
 		b.Fatal(err)
 	}
 	defer g.Close()
-	sz := elem.Size()
-	a, bb, c := zeroBuf(b, d, sz*size*size), zeroBuf(b, d, sz*size*size), zeroBuf(b, d, 4*size*size)
+	a, bb, c := noiseBuf(b, d, elem, size*size, 1), noiseBuf(b, d, elem, size*size, 2), zeroBuf(b, d, 4*size*size)
 	p := kernels.NewGemmProblem(size, size, size)
 	b.Logf("variant %s on %s", g.Variant(), d.Adapter().Name)
 	timeRuns(b, d, p.Flops(), func(enc *onegpu.Encoder) error { return g.Encode(enc, p, a, bb, c, kernels.GemmEpilogue{}) })
 }
 
-func BenchmarkGemmF32_1024(b *testing.B) { benchGemm(b, kernels.Float32, 1024, kernels.Fast) }
-func BenchmarkGemmF32_4096(b *testing.B) { benchGemm(b, kernels.Float32, 4096, kernels.Fast) }
-func BenchmarkGemmF16_1024(b *testing.B) { benchGemm(b, kernels.Float16, 1024, kernels.Fast) }
-func BenchmarkGemmF16_4096(b *testing.B) { benchGemm(b, kernels.Float16, 4096, kernels.Fast) }
+func BenchmarkGemmF32_1024(b *testing.B)  { benchGemm(b, kernels.Float32, 1024, kernels.Fast) }
+func BenchmarkGemmF32_4096(b *testing.B)  { benchGemm(b, kernels.Float32, 4096, kernels.Fast) }
+func BenchmarkGemmF16_1024(b *testing.B)  { benchGemm(b, kernels.Float16, 1024, kernels.Fast) }
+func BenchmarkGemmF16_2048(b *testing.B)  { benchGemm(b, kernels.Float16, 2048, kernels.Fast) }
+func BenchmarkGemmF16_4096(b *testing.B)  { benchGemm(b, kernels.Float16, 4096, kernels.Fast) }
+func BenchmarkGemmBF16_1024(b *testing.B) { benchGemm(b, kernels.BFloat16, 1024, kernels.Fast) }
+func BenchmarkGemmBF16_2048(b *testing.B) { benchGemm(b, kernels.BFloat16, 2048, kernels.Fast) }
+func BenchmarkGemmBF16_4096(b *testing.B) { benchGemm(b, kernels.BFloat16, 4096, kernels.Fast) }
 func BenchmarkGemmF16Portable_1024(b *testing.B) {
 	benchGemm(b, kernels.Float16, 1024, kernels.Fast, kernels.WithoutMatrixHardware())
 }

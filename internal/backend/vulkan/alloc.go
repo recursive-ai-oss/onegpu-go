@@ -124,6 +124,13 @@ func (a *vkAllocator) alloc(req vk.MemoryRequirements, w vkMemWant, optimal, ded
 		return nil, fmt.Errorf("no memory type has the required properties: %w", driver.ErrCommandFailed)
 	}
 	size := uint64(req.Size)
+	// Vulkan 1.3 vkAllocateMemory (VUID-vkAllocateMemory-pAllocateInfo-01713, and maxMemoryAllocationSize in
+	// VkPhysicalDeviceMaintenance3Properties): a request over the heap or the allocation limit is refused here, as out
+	// of memory, instead of being handed to the driver.
+	heap := uint64(a.d.mem.MemoryHeaps[a.d.mem.MemoryTypes[idx].HeapIndex&15].Size)
+	if limit := a.d.caps.Compute.MaxBufferBytes; size > heap || (limit != 0 && size > limit) {
+		return nil, fmt.Errorf("an allocation of %d bytes is larger than the device's memory (heap %d bytes, allocation limit %d): %w", size, heap, limit, driver.ErrOutOfMemory)
+	}
 	align := max(uint64(req.Alignment), 1)
 	if a.hostVisible(idx) && !a.coherent(idx) {
 		align = max(align, uint64(a.d.props.Limits.NonCoherentAtomSize))

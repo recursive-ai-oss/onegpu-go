@@ -202,6 +202,12 @@ func (p *Pending) Poll() (done bool, err error) {
 		select {
 		case <-p.be.Done():
 		default:
+			// A loss the library itself declared (SimulateLoss) ends the read; the backend may not know of it.
+			select {
+			case <-p.dev.done:
+				return true, p.dev.Err()
+			default:
+			}
 			return false, nil
 		}
 	}
@@ -214,6 +220,13 @@ func (p *Pending) Wait(ctx context.Context) error {
 	if p.be != nil {
 		select {
 		case <-p.be.Done():
+		case <-p.dev.done:
+			// The device was lost (a backend loss also ends the read through be.Done; a simulated one only closes done).
+			select {
+			case <-p.be.Done():
+			default:
+				return p.dev.Err()
+			}
 		case <-ctx.Done():
 			return ctx.Err()
 		}
