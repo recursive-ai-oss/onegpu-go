@@ -15,8 +15,12 @@ import (
 // ErrUnsupported is returned on platforms without libX11 support.
 var ErrUnsupported = errors.New("x11: not supported on this platform")
 
+// noopHandler is an Xlib error handler that ignores the error (handler_*.s); handlerAddr returns its address.
+func noopHandler()
+func handlerAddr() uintptr
+
 type api struct {
-	open, defaultScreen, rootWindow, blackPixel, createSimple, mapWindow, resize, destroy, sync, closeDisplay uintptr
+	open, setErrorHandler, defaultScreen, rootWindow, blackPixel, createSimple, mapWindow, resize, destroy, sync, closeDisplay uintptr
 }
 
 var (
@@ -35,7 +39,7 @@ func load() (*api, error) {
 		for _, e := range []struct {
 			name string
 			to   *uintptr
-		}{{"XOpenDisplay", &fns.open}, {"XDefaultScreen", &fns.defaultScreen}, {"XRootWindow", &fns.rootWindow}, {"XBlackPixel", &fns.blackPixel},
+		}{{"XOpenDisplay", &fns.open}, {"XSetErrorHandler", &fns.setErrorHandler}, {"XDefaultScreen", &fns.defaultScreen}, {"XRootWindow", &fns.rootWindow}, {"XBlackPixel", &fns.blackPixel},
 			{"XCreateSimpleWindow", &fns.createSimple}, {"XMapWindow", &fns.mapWindow}, {"XResizeWindow", &fns.resize},
 			{"XDestroyWindow", &fns.destroy}, {"XSync", &fns.sync}, {"XCloseDisplay", &fns.closeDisplay}} {
 			if *e.to, err = ffi.Sym(lib, e.name); err != nil {
@@ -43,6 +47,10 @@ func load() (*api, error) {
 				return
 			}
 		}
+		// Xlib's default error handler ends the process. A Vulkan driver talks to the X server over its own connection
+		// in this process, and some (NVIDIA) provoke an error when a window they present to is destroyed; the error must
+		// reach the driver as a result code, not end the program.
+		ffi.Call(fns.setErrorHandler, handlerAddr())
 	})
 	return &fns, fnsErr
 }
