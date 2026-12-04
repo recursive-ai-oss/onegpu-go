@@ -206,6 +206,9 @@ type gemmCase struct {
 	alpha, beta    float32
 	bias           bool
 	act            kernels.GemmActivation
+	// padA and padB widen the stored rows beyond the matrix, offA and offB start the first matrix late (both in
+	// elements); an odd value takes the kernels' element-by-element staging.
+	padA, padB, offA, offB int
 }
 
 func (c gemmCase) reference(a, b, c0, bias []float64) []float64 {
@@ -262,8 +265,31 @@ func runGemm(t testing.TB, d *onegpu.Device, elem kernels.Type, mode kernels.Mod
 		return f
 	}
 	fa, fb, fc, fbias := mk(c.batch*c.m*c.k, 0.5), mk(c.batch*c.k*c.n, 0.5), mk(c.batch*c.m*c.n, 1), mk(c.n, 1)
-	ab, av := encode(fa, elem)
-	bb, bv := encode(fb, elem)
+	// Rounded to the element type first, then laid out with the padding and offset of the case.
+	_, av := encode(fa, elem)
+	_, bv := encode(fb, elem)
+	aRows, aCols, bRows, bCols := c.m, c.k, c.k, c.n
+	if c.ta {
+		aRows, aCols = c.k, c.m
+	}
+	if c.tb {
+		bRows, bCols = c.n, c.k
+	}
+	lda, ldb := aCols+c.padA, bCols+c.padB
+	strideA, strideB := aRows*lda, bRows*ldb
+	lay := func(vals []float64, rows, cols, ld, off, stride int) []float32 {
+		st := make([]float32, off+c.batch*stride)
+		for bt := 0; bt < c.batch; bt++ {
+			for i := 0; i < rows; i++ {
+				for j := 0; j < cols; j++ {
+					st[off+bt*stride+i*ld+j] = float32(vals[bt*rows*cols+i*cols+j])
+				}
+			}
+		}
+		return st
+	}
+	ab, _ := encode(lay(av, aRows, aCols, lda, c.offA, strideA), elem)
+	bb, _ := encode(lay(bv, bRows, bCols, ldb, c.offB, strideB), elem)
 	cb, cv := encode(fc, kernels.Float32)
 	if c.beta == 0 {
 		cb = make([]byte, len(cb))
@@ -277,7 +303,8 @@ func runGemm(t testing.TB, d *onegpu.Device, elem kernels.Type, mode kernels.Mod
 	a, b, cbuf, biasBuf := newBuf(t, d, ab), newBuf(t, d, bb), newBuf(t, d, cb), newBuf(t, d, biasB)
 	p := kernels.NewGemmProblem(c.m, c.n, c.k)
 	p.Batch, p.TransposeA, p.TransposeB, p.Alpha, p.Beta = c.batch, c.ta, c.tb, c.alpha, c.beta
-	p.StrideA, p.StrideB, p.StrideC = c.m*c.k, c.k*c.n, c.m*c.n
+	p.Lda, p.Ldb, p.OffsetA, p.OffsetB = lda, ldb, c.offA, c.offB
+	p.StrideA, p.StrideB, p.StrideC = strideA, strideB, c.m*c.n
 	var epi kernels.GemmEpilogue
 	if c.bias {
 		epi.Bias = &kernels.Span{Buffer: biasBuf, Type: kernels.Float32}
@@ -294,6 +321,11 @@ func TestGemmMatchesReference(t *testing.T) {
 		{m: 70, n: 65, k: 130, batch: 2, ta: true, tb: true, alpha: 0.5, beta: 0.25},
 		{m: 64, n: 64, k: 64, batch: 1, alpha: 1, bias: true, act: kernels.GemmGeluTanh},
 		{m: 17, n: 130, k: 70, batch: 1, tb: true, alpha: 1, bias: true, act: kernels.GemmRelu},
+		// Odd leading dimensions and offsets, with and without transposes.
+		{m: 45, n: 51, k: 37, batch: 2, alpha: 1, padA: 1, padB: 3, offA: 1, offB: 5},
+		{m: 45, n: 51, k: 37, batch: 1, ta: true, tb: true, alpha: 1, padA: 1, padB: 1, offA: 3, offB: 1},
+		{m: 40, n: 52, k: 38, batch: 1, ta: true, alpha: 1, padA: 2, padB: 4, offA: 2, offB: 2},
+		{m: 40, n: 52, k: 38, batch: 1, tb: true, alpha: 1, padA: 2, padB: 4, offA: 2, offB: 2},
 	}
 	tol := map[kernels.Type]float64{kernels.Float32: 1e-5, kernels.Float16: 2e-3, kernels.BFloat16: 8e-3}
 	eachDevice(t, func(t *testing.T, d *onegpu.Device) {

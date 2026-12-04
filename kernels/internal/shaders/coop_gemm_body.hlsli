@@ -49,19 +49,80 @@ void GemmCoopMain(uint3 gid, uint t) {
     MatC acc10 = MatC::Zero();
     MatC acc11 = MatC::Zero();
 
+    // Operands are staged word by word when every row starts on a word boundary (even leading dimension and offset,
+    // the usual case), element by element otherwise; both orders put the same values in the tiles.
+    bool aFast = ((gp.lda | abase) & 1u) == 0;
+    bool bFast = ((gp.ldb | bbase) & 1u) == 0;
+
     for (uint k0 = 0; k0 < gp.k; k0 += 32) {
-        [unroll] for (uint i = 0; i < 16; i++) {
-            uint idx = t + i * 128;
-            uint row = idx / 32, kk = idx % 32;
-            uint gm = mt * 64 + row, gk = k0 + kk;
-            float v = 0.0f;
-            if (gm < gp.m && gk < gp.k) v = LoadF(GA, gp.ty, abase + (ta ? gk * gp.lda + gm : gm * gp.lda + gk));
-            As[row * AS_LD + kk] = (ET)v;
-            uint kb = idx / 64, col = idx % 64;
-            uint gk2 = k0 + kb, gn = nt * 64 + col;
-            float w = 0.0f;
-            if (gk2 < gp.k && gn < gp.n) w = LoadF(GB, gp.ty, bbase + (tb ? gn * gp.ldb + gk2 : gk2 * gp.ldb + gn));
-            Bs[kb * BS_LD + col] = (ET)w;
+        [unroll] for (uint i = 0; i < 8; i++) {
+            uint w = t + i * 128;
+            if (aFast) {
+                uint lo = 0, hi = 0;
+                if (!ta) {
+                    uint row = w / 16, kk = (w % 16) * 2;
+                    uint gm = mt * 64 + row, gk = k0 + kk;
+                    if (gm < gp.m && gk < gp.k) {
+                        uint word = GA.Load((abase + gm * gp.lda + gk) * 2);
+                        lo = word & 0xFFFFu;
+                        hi = (gk + 1 < gp.k) ? (word >> 16) : 0;
+                    }
+                    As[row * AS_LD + kk] = FROMBITS(lo);
+                    As[row * AS_LD + kk + 1] = FROMBITS(hi);
+                } else {
+                    uint kk = w / 32, row = (w % 32) * 2;
+                    uint gk = k0 + kk, gm = mt * 64 + row;
+                    if (gk < gp.k && gm < gp.m) {
+                        uint word = GA.Load((abase + gk * gp.lda + gm) * 2);
+                        lo = word & 0xFFFFu;
+                        hi = (gm + 1 < gp.m) ? (word >> 16) : 0;
+                    }
+                    As[row * AS_LD + kk] = FROMBITS(lo);
+                    As[(row + 1) * AS_LD + kk] = FROMBITS(hi);
+                }
+            } else {
+                [unroll] for (uint h = 0; h < 2; h++) {
+                    uint idx = t + (i * 2 + h) * 128;
+                    uint row = idx / 32, kk = idx % 32;
+                    uint gm = mt * 64 + row, gk = k0 + kk;
+                    uint bits = 0;
+                    if (gm < gp.m && gk < gp.k) bits = LoadBits(GA, 2, abase + (ta ? gk * gp.lda + gm : gm * gp.lda + gk));
+                    As[row * AS_LD + kk] = FROMBITS(bits);
+                }
+            }
+            if (bFast) {
+                uint lo = 0, hi = 0;
+                if (!tb) {
+                    uint kb = w / 32, col = (w % 32) * 2;
+                    uint gk = k0 + kb, gn = nt * 64 + col;
+                    if (gk < gp.k && gn < gp.n) {
+                        uint word = GB.Load((bbase + gk * gp.ldb + gn) * 2);
+                        lo = word & 0xFFFFu;
+                        hi = (gn + 1 < gp.n) ? (word >> 16) : 0;
+                    }
+                    Bs[kb * BS_LD + col] = FROMBITS(lo);
+                    Bs[kb * BS_LD + col + 1] = FROMBITS(hi);
+                } else {
+                    uint col = w / 16, kk = (w % 16) * 2;
+                    uint gn = nt * 64 + col, gk = k0 + kk;
+                    if (gn < gp.n && gk < gp.k) {
+                        uint word = GB.Load((bbase + gn * gp.ldb + gk) * 2);
+                        lo = word & 0xFFFFu;
+                        hi = (gk + 1 < gp.k) ? (word >> 16) : 0;
+                    }
+                    Bs[kk * BS_LD + col] = FROMBITS(lo);
+                    Bs[(kk + 1) * BS_LD + col] = FROMBITS(hi);
+                }
+            } else {
+                [unroll] for (uint h = 0; h < 2; h++) {
+                    uint idx = t + (i * 2 + h) * 128;
+                    uint kb = idx / 64, col = idx % 64;
+                    uint gk = k0 + kb, gn = nt * 64 + col;
+                    uint bits = 0;
+                    if (gk < gp.k && gn < gp.n) bits = LoadBits(GB, 2, bbase + (tb ? gn * gp.ldb + gk : gk * gp.ldb + gn));
+                    Bs[kb * BS_LD + col] = FROMBITS(bits);
+                }
+            }
         }
         GroupMemoryBarrierWithGroupSync();
         [unroll] for (uint s = 0; s < 2; s++) {
