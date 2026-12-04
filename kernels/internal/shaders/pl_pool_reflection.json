@@ -1,0 +1,350 @@
+{
+  "schemaVersion": 1,
+  "source": "pl_pool.hlsl",
+  "targets": ["SpirV", "Msl", "Wgsl", "Ir", "Dxil"],
+  "resources": [
+    {
+      "name": "PX",
+      "kind": "StorageBuffer",
+      "hlslType": "RWByteAddressBuffer",
+      "resourceType": "RWByteAddressBuffer",
+      "count": 1,
+      "stages": ["Compute"],
+      "slots": [
+        {
+          "target": "SpirV",
+          "set": 0,
+          "binding": 0
+        },
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 1
+        },
+        {
+          "target": "Wgsl",
+          "set": 0,
+          "binding": 0
+        },
+        {
+          "target": "Ir",
+          "set": 0,
+          "binding": 0
+        },
+        {
+          "target": "Dxil",
+          "set": 0,
+          "binding": 0
+        }
+      ]
+    },
+    {
+      "name": "PO",
+      "kind": "StorageBuffer",
+      "hlslType": "RWByteAddressBuffer",
+      "resourceType": "RWByteAddressBuffer",
+      "count": 1,
+      "stages": ["Compute"],
+      "slots": [
+        {
+          "target": "SpirV",
+          "set": 0,
+          "binding": 1
+        },
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 2
+        },
+        {
+          "target": "Wgsl",
+          "set": 0,
+          "binding": 1
+        },
+        {
+          "target": "Ir",
+          "set": 0,
+          "binding": 0
+        },
+        {
+          "target": "Dxil",
+          "set": 0,
+          "binding": 1
+        }
+      ]
+    }
+  ],
+  "pushConstants": [
+    {
+      "name": "pp",
+      "stages": ["Compute"],
+      "slots": [
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 0
+        },
+        {
+          "target": "Wgsl",
+          "set": 0,
+          "binding": 2
+        },
+        {
+          "target": "Dxil",
+          "set": 4294967264,
+          "binding": 0
+        }
+      ],
+      "layout": {
+        "kind": "Struct",
+        "size": 84,
+        "alignment": 4,
+        "name": "PoolParams",
+        "members": [
+          {
+            "name": "n",
+            "offset": 0,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "t",
+            "offset": 4,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "kind",
+            "offset": 8,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "gridX",
+            "offset": 12,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "c",
+            "offset": 16,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "h",
+            "offset": 20,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "w",
+            "offset": 24,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "kh",
+            "offset": 28,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "kw",
+            "offset": 32,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "sh",
+            "offset": 36,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "sw",
+            "offset": 40,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "dh",
+            "offset": 44,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "dw",
+            "offset": 48,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "pt",
+            "offset": 52,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "pl",
+            "offset": 56,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "pb",
+            "offset": 60,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "pr",
+            "offset": 64,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "oh",
+            "offset": 68,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "ow",
+            "offset": 72,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "xoff",
+            "offset": 76,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "ooff",
+            "offset": 80,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "entryPoints": [
+    {
+      "name": "PlPool",
+      "stage": "Compute",
+      "workgroupSize": [256, 1, 1],
+      "inputs": [
+        {
+          "name": "gid",
+          "semantic": "SV_GroupID",
+          "semanticIndex": 0,
+          "builtIn": "WorkgroupId",
+          "scalar": "UInt",
+          "components": 3,
+          "offset": 0,
+          "interpolation": "Default"
+        },
+        {
+          "name": "tid",
+          "semantic": "SV_GroupThreadID",
+          "semanticIndex": 0,
+          "builtIn": "LocalInvocationId",
+          "scalar": "UInt",
+          "components": 3,
+          "offset": 0,
+          "interpolation": "Default"
+        }
+      ],
+      "outputs": [],
+      "usedResources": ["PX", "PO"],
+      "pushConstant": "pp"
+    }
+  ]
+}

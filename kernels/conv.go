@@ -1,0 +1,407 @@
+package kernels
+
+import (
+	"recursiveai.org/go/onegpu"
+	"recursiveai.org/go/onegpu/kernels/internal/shaders"
+)
+
+// ConvProblem describes a 2-D convolution over NCHW tensors with OIHW weights [OutChannels, InChannels/Groups,
+// KernelHeight, KernelWidth]. Stride, Dilation and Groups must be at least 1 ([NewConvProblem] sets them); a zero is
+// refused. With an AutoPad rule other than [PadExplicit] the Pad fields are ignored and derived. A 1-D convolution is
+// the problem of height 1 that [Conv1D] builds.
+type ConvProblem struct {
+	Batch, InChannels, Height, Width, OutChannels int
+	KernelHeight, KernelWidth                     int
+	StrideH, StrideW                              int
+	DilationH, DilationW                          int
+	PadTop, PadLeft, PadBottom, PadRight          int
+	AutoPad                                       AutoPad
+	Groups                                        int
+	// Activation is fused after the sum, bias and residual; the zero value is the identity.
+	Activation Activation
+}
+
+// NewConvProblem returns a problem with unit stride, dilation and groups, no padding and no activation.
+func NewConvProblem(batch, inChannels, height, width, outChannels, kernelHeight, kernelWidth int) ConvProblem {
+	return ConvProblem{Batch: batch, InChannels: inChannels, Height: height, Width: width, OutChannels: outChannels, KernelHeight: kernelHeight, KernelWidth: kernelWidth,
+		StrideH: 1, StrideW: 1, DilationH: 1, DilationW: 1, Groups: 1}
+}
+
+// Conv1D returns the problem of a 1-D convolution over [batch, inChannels, length] tensors with kernel taps, stride,
+// dilation and padding along the length.
+func Conv1D(batch, inChannels, length, outChannels, kernel, stride, dilation, padBegin, padEnd, groups int) ConvProblem {
+	return ConvProblem{Batch: batch, InChannels: inChannels, Height: 1, Width: length, OutChannels: outChannels, KernelHeight: 1, KernelWidth: kernel,
+		StrideH: 1, StrideW: stride, DilationH: 1, DilationW: dilation, PadLeft: padBegin, PadRight: padEnd, Groups: groups}
+}
+
+// ConvGeometry is what a problem derives to: the padding in force and the output extent.
+type ConvGeometry struct {
+	PadTop, PadLeft, PadBottom, PadRight int
+	OutHeight, OutWidth                  int
+	// Flops is the number of floating-point operations of the convolution proper: 2 x outputs x taps (bias, residual and
+	// activation excluded).
+	Flops float64
+}
+
+// Geometry validates the problem and derives its padding and output extent. A problem that is not positive anywhere it
+// must be, whose channels do not divide by Groups, or whose kernel does not fit the padded input is a
+// [*onegpu.ShapeError].
+func (p ConvProblem) Geometry() (ConvGeometry, error) { return p.geometry("ConvProblem.Geometry") }
+
+func (p ConvProblem) geometry(name string) (ConvGeometry, error) {
+	var g ConvGeometry
+	if p.Batch < 1 || p.InChannels < 1 || p.OutChannels < 1 || p.Height < 1 || p.Width < 1 || p.KernelHeight < 1 || p.KernelWidth < 1 || p.StrideH < 1 || p.StrideW < 1 || p.DilationH < 1 || p.DilationW < 1 || p.Groups < 1 {
+		return g, shapeErr(name, "problem", "batch, channels, sizes, kernel, stride, dilation and groups must be positive")
+	}
+	if p.InChannels%p.Groups != 0 || p.OutChannels%p.Groups != 0 {
+		return g, shapeErr(name, "problem", "groups "+itoa(p.Groups)+" must divide the input channels "+itoa(p.InChannels)+" and the output channels "+itoa(p.OutChannels))
+	}
+	if p.PadTop < 0 || p.PadLeft < 0 || p.PadBottom < 0 || p.PadRight < 0 {
+		return g, shapeErr(name, "problem", "padding must not be negative")
+	}
+	g.PadTop, g.PadBottom = autoPads(p.AutoPad, p.Height, p.KernelHeight, p.StrideH, p.DilationH, p.PadTop, p.PadBottom)
+	g.PadLeft, g.PadRight = autoPads(p.AutoPad, p.Width, p.KernelWidth, p.StrideW, p.DilationW, p.PadLeft, p.PadRight)
+	g.OutHeight = windowExtent(p.Height, p.KernelHeight, p.StrideH, p.DilationH, g.PadTop, g.PadBottom, false)
+	g.OutWidth = windowExtent(p.Width, p.KernelWidth, p.StrideW, p.DilationW, g.PadLeft, g.PadRight, false)
+	if g.OutHeight < 1 || g.OutWidth < 1 {
+		return g, shapeErr(name, "problem", "the "+itoa(p.KernelHeight)+"x"+itoa(p.KernelWidth)+" kernel does not fit the padded input")
+	}
+	g.Flops = 2 * float64(p.Batch) * float64(p.OutChannels) * float64(g.OutHeight) * float64(g.OutWidth) * float64(p.InChannels/p.Groups) * float64(p.KernelHeight) * float64(p.KernelWidth)
+	return g, nil
+}
+
+// ConvTransposeProblem describes a transposed convolution over NCHW tensors with weights [InChannels, OutChannels/Groups,
+// KernelHeight, KernelWidth]: the output is the full scattered result with the pads removed from its edges. Stride,
+// Dilation and Groups must be at least 1 ([NewConvTransposeProblem] sets them). OutputPadding (below the stride or
+// dilation) extends the output at the end.
+type ConvTransposeProblem struct {
+	Batch, InChannels, Height, Width, OutChannels int
+	KernelHeight, KernelWidth                     int
+	StrideH, StrideW                              int
+	DilationH, DilationW                          int
+	PadTop, PadLeft, PadBottom, PadRight          int
+	OutputPaddingH, OutputPaddingW                int
+	Groups                                        int
+	Activation                                    Activation
+}
+
+// NewConvTransposeProblem returns a problem with unit stride, dilation and groups, no padding and no activation.
+func NewConvTransposeProblem(batch, inChannels, height, width, outChannels, kernelHeight, kernelWidth int) ConvTransposeProblem {
+	return ConvTransposeProblem{Batch: batch, InChannels: inChannels, Height: height, Width: width, OutChannels: outChannels, KernelHeight: kernelHeight, KernelWidth: kernelWidth,
+		StrideH: 1, StrideW: 1, DilationH: 1, DilationW: 1, Groups: 1}
+}
+
+// Geometry validates the problem and derives its output extent; the padding fields are returned as given.
+func (p ConvTransposeProblem) Geometry() (ConvGeometry, error) {
+	return p.geometry("ConvTransposeProblem.Geometry")
+}
+
+func (p ConvTransposeProblem) geometry(name string) (ConvGeometry, error) {
+	var g ConvGeometry
+	if p.Batch < 1 || p.InChannels < 1 || p.OutChannels < 1 || p.Height < 1 || p.Width < 1 || p.KernelHeight < 1 || p.KernelWidth < 1 || p.StrideH < 1 || p.StrideW < 1 || p.DilationH < 1 || p.DilationW < 1 || p.Groups < 1 {
+		return g, shapeErr(name, "problem", "batch, channels, sizes, kernel, stride, dilation and groups must be positive")
+	}
+	if p.InChannels%p.Groups != 0 || p.OutChannels%p.Groups != 0 {
+		return g, shapeErr(name, "problem", "groups "+itoa(p.Groups)+" must divide the input channels "+itoa(p.InChannels)+" and the output channels "+itoa(p.OutChannels))
+	}
+	if p.PadTop < 0 || p.PadLeft < 0 || p.PadBottom < 0 || p.PadRight < 0 || p.OutputPaddingH < 0 || p.OutputPaddingW < 0 {
+		return g, shapeErr(name, "problem", "padding must not be negative")
+	}
+	if p.OutputPaddingH >= max(p.StrideH, p.DilationH) || p.OutputPaddingW >= max(p.StrideW, p.DilationW) {
+		return g, shapeErr(name, "problem", "output padding must be smaller than the stride or the dilation")
+	}
+	g.PadTop, g.PadLeft, g.PadBottom, g.PadRight = p.PadTop, p.PadLeft, p.PadBottom, p.PadRight
+	g.OutHeight = TransposeOutputExtent(p.Height, p.KernelHeight, p.StrideH, p.DilationH, p.PadTop, p.PadBottom, p.OutputPaddingH)
+	g.OutWidth = TransposeOutputExtent(p.Width, p.KernelWidth, p.StrideW, p.DilationW, p.PadLeft, p.PadRight, p.OutputPaddingW)
+	if g.OutHeight < 1 || g.OutWidth < 1 {
+		return g, shapeErr(name, "problem", "the padding removes the whole output")
+	}
+	g.Flops = 2 * float64(p.Batch) * float64(p.InChannels) * float64(p.OutChannels/p.Groups) * float64(p.KernelHeight) * float64(p.KernelWidth) * float64(p.Height) * float64(p.Width)
+	return g, nil
+}
+
+// ConvVariant classifies a convolution by the way a matrix-product based implementation would run it. It decides the
+// scratch a problem is documented to need (see [ScratchStatic]); this package runs every class with its direct kernel.
+type ConvVariant uint8
+
+// The classes.
+const (
+	// VariantUnfolded unfolds the input windows into a column matrix, then multiplies.
+	VariantUnfolded ConvVariant = iota
+	// VariantMatrixProduct is a 1x1 convolution with unit stride and no padding: a plain matrix product.
+	VariantMatrixProduct
+	// VariantDepthwise has one input channel per group; it needs no scratch.
+	VariantDepthwise
+)
+
+// String returns the class's name.
+func (v ConvVariant) String() string {
+	switch v {
+	case VariantUnfolded:
+		return "unfolded"
+	case VariantMatrixProduct:
+		return "matrix-product"
+	case VariantDepthwise:
+		return "depthwise"
+	}
+	return "ConvVariant(invalid)"
+}
+
+// ConvArgs are the operands of a convolution call. X, W and Y are float32 or float16 ranges of one type; Bias (one
+// value per output channel) and Residual (the output's shape) are optional and of the same type. Columns and
+// Accumulators are optional caller scratch: this package's kernels need none (see [Conv.Scratch]), so they are only
+// checked to be usable and left untouched.
+type ConvArgs struct {
+	X, W, Y               Span
+	Bias, Residual        *Span
+	Columns, Accumulators *Span
+}
+
+// ScratchNeed is the scratch a device needs to run a problem, in elements.
+type ScratchNeed struct {
+	Columns, Accumulators                 int // for the whole batch
+	ColumnsPerImage, AccumulatorsPerImage int // for one image, the least a batch can be cut to
+}
+
+// Conv is the convolution family: [Conv.Encode] and [Conv.EncodeTranspose] over float32 and float16 NCHW tensors, with
+// fused bias, residual and activation. Half operands are widened exactly, sums run in float32 in blocks of 32 terms
+// added in order, and the result is rounded once. Both modes give the same bits.
+type Conv struct{ e *engine }
+
+// NewConv creates the family for a device.
+func NewConv(dev *onegpu.Device, opts ...Option) (*Conv, error) {
+	e, err := newEngine(dev, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &Conv{e}, nil
+}
+
+// Bindings returns the family's bind-group cache report.
+func (c *Conv) Bindings() Bindings { return c.e.bindings() }
+
+// ReleaseBindings drops the cached bind groups now; the pipelines stay.
+func (c *Conv) ReleaseBindings() { c.e.releaseBindings() }
+
+// Close releases the family's pipelines and bind groups. Close it after submitting the encoders that use it.
+func (c *Conv) Close() error { return c.e.close() }
+
+// ChooseVariant returns the class of a problem: depthwise when each group has one input channel, a matrix product for a
+// 1x1 kernel with unit stride and no padding, otherwise unfolded.
+func (c *Conv) ChooseVariant(p ConvProblem) (ConvVariant, error) {
+	g, err := p.geometry("Conv.ChooseVariant")
+	if err != nil {
+		return 0, err
+	}
+	return classify(p, g), nil
+}
+
+func classify(p ConvProblem, g ConvGeometry) ConvVariant {
+	if p.InChannels/p.Groups == 1 {
+		return VariantDepthwise
+	}
+	if p.KernelHeight == 1 && p.KernelWidth == 1 && p.StrideH == 1 && p.StrideW == 1 && g.PadTop == 0 && g.PadLeft == 0 && g.PadBottom == 0 && g.PadRight == 0 {
+		return VariantMatrixProduct
+	}
+	return VariantUnfolded
+}
+
+// DescribeVariant returns a sentence naming the algorithm that runs the problem, for logs.
+func (c *Conv) DescribeVariant(p ConvProblem, half bool) (string, error) {
+	v, err := c.ChooseVariant(p)
+	if err != nil {
+		return "", err
+	}
+	typ := "float32"
+	if half {
+		typ = "float16"
+	}
+	return "direct " + typ + " kernel with float32 block sums, one output element per thread (" + v.String() + " problem)", nil
+}
+
+// GemmVariant describes the matrix-product kernel the family's unfolded and 1x1 classes would use; this package has
+// none, so the text says so.
+func (c *Conv) GemmVariant(half bool) string {
+	if half {
+		return "none: float16 convolutions run the direct kernel"
+	}
+	return "none: float32 convolutions run the direct kernel"
+}
+
+// ScratchStatic returns the scratch the problem's class is documented to need: the column matrix of an unfolded
+// problem (batch x InChannels x kernel area x output area elements; none for the other classes) and, for the matrix
+// classes, one accumulator per output element (none for depthwise). Kernels that run the problem directly need less:
+// see [Conv.Scratch].
+func (c *Conv) ScratchStatic(p ConvProblem) (columns, accumulators int, err error) {
+	g, err := p.geometry("Conv.ScratchStatic")
+	if err != nil {
+		return 0, 0, err
+	}
+	v := classify(p, g)
+	out := p.Batch * p.OutChannels * g.OutHeight * g.OutWidth
+	if v == VariantUnfolded {
+		columns = p.Batch * p.InChannels * p.KernelHeight * p.KernelWidth * g.OutHeight * g.OutWidth
+	}
+	if v != VariantDepthwise {
+		accumulators = out
+	}
+	return columns, accumulators, nil
+}
+
+// ScratchStaticTranspose returns the column matrix a transposed convolution is documented to need: batch x OutChannels x
+// kernel area x input area elements.
+func (c *Conv) ScratchStaticTranspose(p ConvTransposeProblem) (columns int, err error) {
+	if _, err := p.geometry("Conv.ScratchStaticTranspose"); err != nil {
+		return 0, err
+	}
+	return p.Batch * p.OutChannels * p.KernelHeight * p.KernelWidth * p.Height * p.Width, nil
+}
+
+// Scratch returns what this device needs to run the problem. This package's direct kernels need none, so every field is
+// zero; the relation Columns = Batch x ColumnsPerImage holds, as does Accumulators = 0 for float32.
+func (c *Conv) Scratch(p ConvProblem, half bool) (ScratchNeed, error) {
+	if _, err := p.geometry("Conv.Scratch"); err != nil {
+		return ScratchNeed{}, err
+	}
+	return ScratchNeed{}, nil
+}
+
+type convOperands struct {
+	name         string
+	mode         uint32
+	batch        int
+	cin, h, w    int
+	cout         int
+	kh, kw       int
+	sh, sw       int
+	dh, dw       int
+	pt, pl       int
+	groups       int
+	oh, ow       int
+	act          Activation
+	xCount       int
+	wCount       int
+	allowResidue bool
+}
+
+// Encode records y = activation(conv(x, w) + bias + residual) for the problem into enc. Each step is rounded to the
+// element type's float32 form before the next. y must not overlap x, w or bias; it may be the residual range itself.
+// Argument errors record nothing.
+func (c *Conv) Encode(enc *onegpu.Encoder, p ConvProblem, a ConvArgs) error {
+	const name = "Conv.Encode"
+	g, err := p.geometry(name)
+	if err != nil {
+		return err
+	}
+	return c.run(enc, convOperands{name: name, mode: 0, batch: p.Batch, cin: p.InChannels, h: p.Height, w: p.Width, cout: p.OutChannels, kh: p.KernelHeight, kw: p.KernelWidth,
+		sh: p.StrideH, sw: p.StrideW, dh: p.DilationH, dw: p.DilationW, pt: g.PadTop, pl: g.PadLeft, groups: p.Groups, oh: g.OutHeight, ow: g.OutWidth, act: p.Activation,
+		xCount: p.Batch * p.InChannels * p.Height * p.Width, wCount: p.OutChannels * (p.InChannels / p.Groups) * p.KernelHeight * p.KernelWidth, allowResidue: true}, a)
+}
+
+// EncodeTranspose records y = activation(convTranspose(x, w) + bias) for the problem into enc. Residual must be nil.
+func (c *Conv) EncodeTranspose(enc *onegpu.Encoder, p ConvTransposeProblem, a ConvArgs) error {
+	const name = "Conv.EncodeTranspose"
+	g, err := p.geometry(name)
+	if err != nil {
+		return err
+	}
+	return c.run(enc, convOperands{name: name, mode: 1, batch: p.Batch, cin: p.InChannels, h: p.Height, w: p.Width, cout: p.OutChannels, kh: p.KernelHeight, kw: p.KernelWidth,
+		sh: p.StrideH, sw: p.StrideW, dh: p.DilationH, dw: p.DilationW, pt: p.PadTop, pl: p.PadLeft, groups: p.Groups, oh: g.OutHeight, ow: g.OutWidth, act: p.Activation,
+		xCount: p.Batch * p.InChannels * p.Height * p.Width, wCount: p.InChannels * (p.OutChannels / p.Groups) * p.KernelHeight * p.KernelWidth}, a)
+}
+
+func (c *Conv) run(enc *onegpu.Encoder, o convOperands, a ConvArgs) error {
+	e, name := c.e, o.name
+	t := a.X.Type
+	if t != Float32 && t != Float16 {
+		return shapeErr(name, "type", "convolution takes float32 or float16 tensors")
+	}
+	if a.W.Type != t || a.Y.Type != t {
+		return shapeErr(name, "type", "x, w and y must hold one element type")
+	}
+	if o.act.Op >= numUnary {
+		return shapeErr(name, "activation", "unknown function")
+	}
+	yCount := o.batch * o.cout
+	yCount64 := int64(yCount) * int64(o.oh) * int64(o.ow)
+	if yCount64 > 1<<31-1 || int64(o.xCount) > 1<<31-1 {
+		return shapeErr(name, "problem", "a tensor holds more than 2^31-1 elements")
+	}
+	yCount = int(yCount64)
+	if err := e.span(name, "x", a.X, o.xCount); err != nil {
+		return err
+	}
+	if err := e.span(name, "w", a.W, o.wCount); err != nil {
+		return err
+	}
+	if err := e.span(name, "y", a.Y, yCount); err != nil {
+		return err
+	}
+	flags := uint32(0)
+	bias, res := a.X, a.X
+	if a.Bias != nil {
+		if a.Bias.Type != t {
+			return shapeErr(name, "bias", "must hold "+t.String()+" elements like x")
+		}
+		if err := e.span(name, "bias", *a.Bias, o.cout); err != nil {
+			return err
+		}
+		bias, flags = *a.Bias, flags|1
+	}
+	if a.Residual != nil {
+		if !o.allowResidue {
+			return shapeErr(name, "residual", "a transposed convolution takes no residual")
+		}
+		if a.Residual.Type != t {
+			return shapeErr(name, "residual", "must hold "+t.String()+" elements like x")
+		}
+		if err := e.span(name, "residual", *a.Residual, yCount); err != nil {
+			return err
+		}
+		res, flags = *a.Residual, flags|2
+	}
+	for _, s := range []struct {
+		arg  string
+		span *Span
+	}{{"columns", a.Columns}, {"accumulators", a.Accumulators}} {
+		if s.span != nil {
+			if err := e.span(name, s.arg, *s.span, 0); err != nil {
+				return err
+			}
+		}
+	}
+	for _, in := range []struct {
+		sp Span
+		n  int
+	}{{a.X, o.xCount}, {a.W, o.wCount}, {bias, o.cout}} {
+		if err := outOverlap(name, a.Y, yCount, in.sp, in.n, false); err != nil {
+			return err
+		}
+	}
+	if a.Residual != nil {
+		if err := outOverlap(name, a.Y, yCount, res, yCount, true); err != nil {
+			return err
+		}
+	}
+	threads := yCount
+	if t == Float16 {
+		threads = wordThreads(a.Y, yCount)
+	}
+	gx, gy, err := e.grid(name, threads)
+	if err != nil {
+		return err
+	}
+	act := uint32(o.act.Op)
+	var w pushWriter
+	w.u32(uint32(yCount), uint32(t), o.mode, gx)
+	w.u32(uint32(o.cin), uint32(o.h), uint32(o.w), uint32(o.cout))
+	w.u32(uint32(o.kh), uint32(o.kw), uint32(o.sh), uint32(o.sw))
+	w.u32(uint32(o.dh), uint32(o.dw), uint32(o.pt), uint32(o.pl))
+	w.u32(uint32(o.groups), uint32(o.oh), uint32(o.ow), uint32(o.batch))
+	w.u32(uint32(a.X.Offset), uint32(a.W.Offset), uint32(bias.Offset), uint32(res.Offset), uint32(a.Y.Offset))
+	w.u32(act)
+	w.f32(o.act.P0)
+	w.f32(o.act.P1)
+	w.u32(flags)
+	return e.record(enc, step{entry: shaders.NnConvCvDirect, bufs: [8]*onegpu.Buffer{a.X.Buffer, a.W.Buffer, bias.Buffer, res.Buffer, a.Y.Buffer}, push: w.b, gx: gx, gy: gy})
+}

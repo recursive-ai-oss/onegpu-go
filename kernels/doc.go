@@ -1,6 +1,6 @@
 // Package kernels holds the compute kernels that machine-learning inference needs, as families created from a
-// [onegpu.Device]: [Gemm], [Int8Gemm], [Elementwise], [Integer], [Reduce], [Softmax], [Norm], [Transpose] and
-// [Layout]. The shaders are HLSL compiled by oneshader when the package is generated (go generate ./kernels/...);
+// [onegpu.Device]: [Gemm], [Int8Gemm], [Elementwise], [Integer], [Reduce], [Softmax], [Norm], [Transpose],
+// [Layout], [Gather], [Scatter] (with [IndexStatus]), [Conv], [ConvInteger], [Pool], [Resize] and [Quant]. The shaders are HLSL compiled by oneshader when the package is generated (go generate ./kernels/...);
 // SPIR-V, the CPU backend's IR, MSL, WGSL and DXIL are embedded, so every backend finds its code.
 //
 // # Shape shared by every family
