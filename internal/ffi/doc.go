@@ -5,9 +5,11 @@
 // (so that thread-local storage of C code on every Go thread is valid), loads
 // libraries with dlopen and calls through a small assembly trampoline that
 // runs on the thread's system stack. On Windows it uses the standard library's
-// system-call support. Elsewhere every function reports [ErrUnsupported].
+// system-call support. On darwin/arm64 it needs no runtime hooks (the runtime already starts its threads with libSystem's
+// pthread_create) and enters the C ABI through the runtime's own libc call path. Elsewhere every function reports
+// [ErrUnsupported].
 //
-// The runtime facts the Linux mechanism relies on, with the Go source that states
+// The runtime facts the Linux and darwin mechanisms rely on, with the Go source that states
 // each one and the releases checked, are in RUNTIME.md.
 //
 // The package never makes C code call Go. Driver callbacks that need a Go
