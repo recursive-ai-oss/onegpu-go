@@ -64,6 +64,12 @@ type vkDevice struct {
 	readerOn bool
 	readerWG sync.WaitGroup
 	closed   bool
+	// swapchain is true when VK_KHR_swapchain was enabled on the device.
+	swapchain bool
+	// dynRender is true when dynamic rendering (Vulkan 1.3) is enabled.
+	dynRender bool
+	// waitSem and sigSem are binary semaphores the next flush waits on and signals (set by swapchain acquire and present, d.mu held).
+	waitSem, sigSem vk.Semaphore
 
 	usedBytes   uint64 // live and not yet released buffer bytes (guarded by mu)
 	liveBuffers uint64
@@ -340,18 +346,36 @@ func (d *vkDevice) flush() (uint64, error) {
 	si := vk.NewSubmitInfo()
 	si.CommandBufferCount = 1
 	si.PCommandBuffers = &cb
+	// Signal the timeline, and a binary semaphore too when a swapchain asked for one (see vkSwapchain.Present).
+	sems := [2]vk.Semaphore{d.timeline, d.sigSem}
+	vals := [2]uint64{value, 0}
 	si.SignalSemaphoreCount = 1
-	sem := d.timeline
-	si.PSignalSemaphores = &sem
+	if d.sigSem != 0 {
+		si.SignalSemaphoreCount = 2
+	}
+	si.PSignalSemaphores = &sems[0]
 	ti := vk.NewTimelineSemaphoreSubmitInfo()
-	ti.SignalSemaphoreValueCount = 1
-	ti.PSignalSemaphoreValues = &value
+	ti.SignalSemaphoreValueCount = si.SignalSemaphoreCount
+	ti.PSignalSemaphoreValues = &vals[0]
+	waitSem, waitVal := d.waitSem, uint64(0)
+	stage := vk.PipelineStageAllCommandsBit
+	if waitSem != 0 {
+		si.WaitSemaphoreCount = 1
+		si.PWaitSemaphores = &waitSem
+		si.PWaitDstStageMask = &stage
+		ti.WaitSemaphoreValueCount = 1
+		ti.PWaitSemaphoreValues = &waitVal
+	}
+	d.waitSem, d.sigSem = 0, 0
 	si.PNext = unsafe.Pointer(&ti)
 	r := d.fns.QueueSubmit(d.queue, 1, &si, 0)
 	runtime.KeepAlive(&cb)
-	runtime.KeepAlive(&sem)
+	runtime.KeepAlive(&sems)
+	runtime.KeepAlive(&vals)
 	runtime.KeepAlive(&ti)
-	runtime.KeepAlive(&value)
+	runtime.KeepAlive(&waitSem)
+	runtime.KeepAlive(&waitVal)
+	runtime.KeepAlive(&stage)
 	if r != vk.Success {
 		return 0, d.fail("vkQueueSubmit", r)
 	}
@@ -555,6 +579,10 @@ func (d *vkDevice) Submit(cmds []driver.Command) error {
 			d.fns.CmdCopyBuffer(d.rec, s.buf, t.buf, 1, &region)
 		case driver.ComputePass:
 			d.recordPass(c)
+		case driver.RenderPass:
+			if err := d.recordRender(c); err != nil {
+				return err
+			}
 		case driver.CopyBufferToTexture:
 			if err := d.recordCopyBufferToTexture(c); err != nil {
 				return err

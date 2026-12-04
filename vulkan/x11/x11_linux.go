@@ -1,0 +1,133 @@
+//go:build linux && (amd64 || arm64)
+
+package x11
+
+import (
+	"errors"
+	"fmt"
+	"runtime"
+	"sync"
+	"unsafe"
+
+	"recursiveai.org/go/onegpu/internal/ffi"
+)
+
+// ErrUnsupported is returned on platforms without libX11 support.
+var ErrUnsupported = errors.New("x11: not supported on this platform")
+
+type api struct {
+	open, defaultScreen, rootWindow, blackPixel, createSimple, mapWindow, resize, destroy, sync, closeDisplay uintptr
+}
+
+var (
+	once   sync.Once
+	fns    api
+	fnsErr error
+)
+
+func load() (*api, error) {
+	once.Do(func() {
+		lib, err := ffi.Open("libX11.so.6", "libX11.so")
+		if err != nil {
+			fnsErr = fmt.Errorf("x11: libX11 not found: %w", err)
+			return
+		}
+		for _, e := range []struct {
+			name string
+			to   *uintptr
+		}{{"XOpenDisplay", &fns.open}, {"XDefaultScreen", &fns.defaultScreen}, {"XRootWindow", &fns.rootWindow}, {"XBlackPixel", &fns.blackPixel},
+			{"XCreateSimpleWindow", &fns.createSimple}, {"XMapWindow", &fns.mapWindow}, {"XResizeWindow", &fns.resize},
+			{"XDestroyWindow", &fns.destroy}, {"XSync", &fns.sync}, {"XCloseDisplay", &fns.closeDisplay}} {
+			if *e.to, err = ffi.Sym(lib, e.name); err != nil {
+				fnsErr = fmt.Errorf("x11: %w", err)
+				return
+			}
+		}
+	})
+	return &fns, fnsErr
+}
+
+// Display is an X11 connection. Methods are safe for concurrent use.
+type Display struct {
+	mu     sync.Mutex
+	ptr    uintptr
+	screen uintptr
+}
+
+// Open connects to the X server called name; an empty name is the DISPLAY environment variable's.
+func Open(name string) (*Display, error) {
+	f, err := load()
+	if err != nil {
+		return nil, err
+	}
+	var p uintptr
+	if name != "" {
+		c := ffi.CString(name)
+		p = ffi.Call(f.open, uintptr(unsafe.Pointer(c)))
+		runtime.KeepAlive(c)
+	} else {
+		p = ffi.Call(f.open, 0)
+	}
+	if p == 0 {
+		return nil, fmt.Errorf("x11: cannot open display %q", name)
+	}
+	return &Display{ptr: p, screen: ffi.Call(f.defaultScreen, p) & 0xffffffff}, nil
+}
+
+// Handle returns the Display* for [onegpu.SurfaceSource] values. It is valid until Close.
+func (d *Display) Handle() uintptr { return d.ptr }
+
+// CreateWindow creates and maps a window of the size on the default screen and waits for the server to have it. It
+// returns the window id.
+func (d *Display) CreateWindow(width, height uint32) (uint64, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.ptr == 0 {
+		return 0, errors.New("x11: display closed")
+	}
+	f := &fns
+	root := ffi.Call(f.rootWindow, d.ptr, d.screen)
+	black := ffi.Call(f.blackPixel, d.ptr, d.screen)
+	w := ffi.Call(f.createSimple, d.ptr, root, 0, 0, uintptr(width), uintptr(height), 0, black, black)
+	if w == 0 {
+		return 0, errors.New("x11: XCreateSimpleWindow failed")
+	}
+	ffi.Call(f.mapWindow, d.ptr, w)
+	ffi.Call(f.sync, d.ptr, 0)
+	return uint64(w), nil
+}
+
+// Resize changes a window's size and waits for the server to have done it.
+func (d *Display) Resize(window uint64, width, height uint32) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.ptr == 0 {
+		return errors.New("x11: display closed")
+	}
+	ffi.Call(fns.resize, d.ptr, uintptr(window), uintptr(width), uintptr(height))
+	ffi.Call(fns.sync, d.ptr, 0)
+	return nil
+}
+
+// Destroy destroys a window and waits for the server to have done it.
+func (d *Display) Destroy(window uint64) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.ptr == 0 {
+		return errors.New("x11: display closed")
+	}
+	ffi.Call(fns.destroy, d.ptr, uintptr(window))
+	ffi.Call(fns.sync, d.ptr, 0)
+	return nil
+}
+
+// Close ends the connection; its windows are destroyed by the server. Closing twice does nothing.
+func (d *Display) Close() error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.ptr != 0 {
+		ffi.Call(fns.closeDisplay, d.ptr)
+		d.ptr = 0
+	}
+	return nil
+}

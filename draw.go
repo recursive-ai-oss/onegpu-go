@@ -353,9 +353,6 @@ func (p *RenderPass) indirect(op string, indexed bool, buf *Buffer, offset uint6
 	if stride%4 != 0 || (drawCount > 1 && uint64(stride) < size) {
 		return &ShapeError{Op: op, Arg: "stride", Msg: fmt.Sprintf("must be a multiple of 4 and at least %d bytes for several draws", size)}
 	}
-	if drawCount > 1 && !p.enc.dev.caps.MultiDrawIndirect {
-		return &UnsupportedError{Capability: "MultiDrawIndirect", Expected: "several draws per indirect call", Actual: "the device lacks it"}
-	}
 	if drawCount == 0 {
 		p.enc.drawCalls++
 		return nil
@@ -375,7 +372,7 @@ func (p *RenderPass) indirect(op string, indexed bool, buf *Buffer, offset uint6
 // DrawIndirect records drawCount draws whose vertex counts, instance counts and first vertices and instances are read when
 // the draw runs from 16-byte records (four little-endian 32-bit words: vertexCount, instanceCount, firstVertex,
 // firstInstance) starting at offset of buf, stride bytes apart (0 means tightly packed). buf needs [UsageIndirect]; offset
-// is a multiple of 4. More than one draw needs Capabilities.MultiDrawIndirect ([*UnsupportedError]). A record with a
+// is a multiple of 4. With Capabilities.MultiDrawIndirect several draws are one GPU command; without it the backend issues them one by one with the same result. A record with a
 // non-zero firstInstance needs Capabilities.IndirectFirstInstance; the library cannot check records, and on a device
 // without it the result is undefined. A record with a zero count draws nothing.
 func (p *RenderPass) DrawIndirect(buf *Buffer, offset uint64, drawCount, stride uint32) error {
