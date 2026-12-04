@@ -2,7 +2,9 @@ package irexec_test
 
 import (
 	"encoding/binary"
+	"errors"
 	"math"
+	"strings"
 	"testing"
 
 	"recursiveai.org/go/oneshader"
@@ -210,4 +212,80 @@ void main(uint3 id : SV_DispatchThreadID)
 			t.Fatalf("v.x[%d] = %v", i, v)
 		}
 	}
+}
+
+func TestSpinningShaderFails(t *testing.T) {
+	p := irCompile(t, `
+[[vk::binding(0, 0)]] RWStructuredBuffer<uint> Out;
+[numthreads(1, 1, 1)]
+void main(uint3 id : SV_DispatchThreadID)
+{
+    uint i = 0;
+    while (Out[0] == 0) { i++; }
+    Out[1] = i;
+}`, "main")
+	out := newBuf(4)
+	err := p.Run(&irexec.Job{Groups: [3]uint32{1, 1, 1}, MaxBranches: 1000, Workers: 1, Resource: func(set, binding, i uint32) (irexec.Resource, bool) { return out.res(), true }})
+	if err == nil || !strings.Contains(err.Error(), "branches") {
+		t.Fatalf("err = %v, want the branch bound", err)
+	}
+}
+
+func TestUnsupportedAndLimits(t *testing.T) {
+	res, err := oneshader.Compile([]byte(`
+Texture2D<float4> T; SamplerState S;
+[[vk::binding(0, 0)]] RWStructuredBuffer<float4> Out;
+[numthreads(8, 1, 1)]
+void main(uint3 id : SV_DispatchThreadID) { Out[id.x] = T.SampleLevel(S, float2(0.5, 0.5), 0); }`), oneshader.WithTargets(oneshader.TargetIR),
+		oneshader.WithEntryPoints(oneshader.EntryRequest{Name: "main", Stage: oneshader.StageCompute}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := res.Find("main", oneshader.TargetIR)
+	m, err := ir.Decode(b.Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := irexec.Compile(m, "main", irexec.Limits{}); !errors.Is(err, irexec.ErrUnsupported) {
+		t.Fatalf("texture shader: err = %v, want ErrUnsupported", err)
+	}
+	if _, err := irexec.Compile(m, "nope", irexec.Limits{}); err == nil {
+		t.Fatal("a missing entry point compiled")
+	}
+}
+
+func FuzzCompileRun(f *testing.F) {
+	for _, src := range []string{
+		`[[vk::binding(0, 0)]] RWStructuredBuffer<uint> O; [numthreads(8, 1, 1)] void main(uint3 id : SV_DispatchThreadID) { O[id.x] = id.x * 3 + 1; }`,
+		`[[vk::binding(0, 0)]] RWStructuredBuffer<float> O; groupshared float t[16]; [numthreads(16, 1, 1)] void main(uint3 id : SV_DispatchThreadID, uint3 g : SV_GroupThreadID) { t[g.x] = sqrt((float)id.x); GroupMemoryBarrierWithGroupSync(); O[id.x] = t[15 - g.x] + WaveActiveSum(1.0); }`,
+		`[[vk::binding(0, 0)]] RWStructuredBuffer<uint> O; [numthreads(4, 1, 1)] void main(uint3 id : SV_DispatchThreadID) { uint s = 0; for (uint i = 0; i < 10; i++) { InterlockedAdd(O[i % 3], i, s); } }`,
+	} {
+		res, err := oneshader.Compile([]byte(src), oneshader.WithTargets(oneshader.TargetIR), oneshader.WithEntryPoints(oneshader.EntryRequest{Name: "main", Stage: oneshader.StageCompute}))
+		if err != nil {
+			f.Fatal(err)
+		}
+		b, _ := res.Find("main", oneshader.TargetIR)
+		f.Add(b.Data)
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		m, err := ir.DecodeWith(data, ir.Limits{})
+		if err != nil {
+			return
+		}
+		for _, e := range m.Entries {
+			if e.Stage != ir.StageCompute {
+				continue
+			}
+			p, err := irexec.Compile(m, e.Name, irexec.Limits{MaxInsts: 1 << 14, MaxSlots: 1 << 10, MaxInvocations: 64, MaxResources: 16})
+			if err != nil {
+				continue
+			}
+			buf := newBuf(64)
+			err = p.Run(&irexec.Job{Groups: [3]uint32{2, 1, 1}, Workers: 1, MaxBranches: 2000, Push: make([]byte, 16),
+				Resource: func(set, binding, i uint32) (irexec.Resource, bool) { return buf.res(), true }})
+			if err != nil && strings.Contains(err.Error(), "internal error") {
+				t.Fatal(err)
+			}
+		}
+	})
 }

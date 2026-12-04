@@ -30,10 +30,12 @@ func unsup(f string, a ...any) error { return &unsupportedError{fmt.Sprintf(f, a
 type Limits struct {
 	MaxInsts int // instructions over all functions
 	MaxSlots int // value slots in one frame, and leaf scalars of one type
+	// MaxInvocations bounds the workgroup size (x*y*z) and MaxResources the descriptors of all bindings.
+	MaxInvocations, MaxResources int
 }
 
 // DefaultLimits are used when a Limits field is zero.
-var DefaultLimits = Limits{MaxInsts: 1 << 20, MaxSlots: 1 << 16}
+var DefaultLimits = Limits{MaxInsts: 1 << 20, MaxSlots: 1 << 16, MaxInvocations: 1 << 14, MaxResources: 1 << 12}
 
 // Region kinds of a pointer value.
 const (
@@ -229,6 +231,12 @@ func Compile(mod *ir.Module, entry string, lim Limits) (*Program, error) {
 	if lim.MaxSlots == 0 {
 		lim.MaxSlots = DefaultLimits.MaxSlots
 	}
+	if lim.MaxInvocations == 0 {
+		lim.MaxInvocations = DefaultLimits.MaxInvocations
+	}
+	if lim.MaxResources == 0 {
+		lim.MaxResources = DefaultLimits.MaxResources
+	}
 	var ep *ir.EntryPoint
 	for _, e := range mod.Entries {
 		if e.Name == entry && e.Stage == ir.StageCompute {
@@ -246,7 +254,13 @@ func Compile(mod *ir.Module, entry string, lim Limits) (*Program, error) {
 		if w < 1 {
 			w = 1
 		}
+		if w > lim.MaxInvocations {
+			return nil, unsup("a workgroup of %d invocations on one axis (limit %d)", w, lim.MaxInvocations)
+		}
 		p.wg[i] = uint32(w)
+	}
+	if n := uint64(p.wg[0]) * uint64(p.wg[1]) * uint64(p.wg[2]); n > uint64(lim.MaxInvocations) {
+		return nil, unsup("a workgroup of %d invocations (limit %d)", n, lim.MaxInvocations)
 	}
 	if err := c.layoutGlobals(); err != nil {
 		return nil, err
@@ -338,6 +352,9 @@ func (c *compiler) layoutGlobals() error {
 			base := 0
 			for _, r := range p.resources {
 				base += int(r.Count)
+			}
+			if base+count > c.lim.MaxResources {
+				return unsup("more than %d descriptors", c.lim.MaxResources)
 			}
 			p.resBase[g] = base
 			p.resources = append(p.resources, ResourceInfo{Name: g.Name, Set: uint32(g.Set), Binding: uint32(g.Binding), Count: uint32(count),

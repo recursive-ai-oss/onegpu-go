@@ -479,7 +479,11 @@ func (d *Device) checkShader(op string, sh Shader, size uint32) error {
 		causes = append(causes, "SubgroupOperations")
 	}
 	if len(causes) > 1 || (len(causes) == 1 && size != 0 && subgroupSizeProblem(c, size)) {
-		return &UnsupportedError{Capability: causes[0], Expected: strings.Join(causes, ", "), Actual: "the device lacks them"}
+		limit := true
+		for _, c := range causes {
+			limit = limit && strings.HasPrefix(c, "MaxWorkgroup")
+		}
+		return &UnsupportedError{Capability: causes[0], Expected: strings.Join(causes, ", "), Actual: "the device lacks them", Limit: limit}
 	}
 	if len(causes) == 1 {
 		return &UnsupportedError{Capability: causes[0], Expected: "the shader's declared needs", Actual: "the device lacks it", Limit: strings.HasPrefix(causes[0], "MaxWorkgroup")}

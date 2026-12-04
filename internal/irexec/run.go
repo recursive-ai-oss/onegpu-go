@@ -30,6 +30,9 @@ type Job struct {
 	SubgroupSize int
 	// Workers bounds the goroutines used; 0 means GOMAXPROCS.
 	Workers int
+	// MaxBranches bounds the branches one invocation may take; a shader that exceeds it fails the dispatch instead of
+	// spinning forever. 0 means no bound.
+	MaxBranches uint64
 }
 
 const (
@@ -65,20 +68,22 @@ type thread struct {
 	status uint8
 	err    error
 	lid    int
+	steps  uint64
 }
 
 type group struct {
-	p       *Program
-	res     []Resource
-	push    []byte
-	smem    []uint64
-	threads []thread
-	gid     [3]uint32
-	counts  [3]uint32
-	wg      [3]int
-	n       int
-	S       int
-	ps      []*thread
+	p        *Program
+	res      []Resource
+	push     []byte
+	smem     []uint64
+	threads  []thread
+	gid      [3]uint32
+	counts   [3]uint32
+	wg       [3]int
+	n        int
+	S        int
+	ps       []*thread
+	maxSteps uint64
 }
 
 func newThread(p *Program) thread {
@@ -92,7 +97,7 @@ func newThread(p *Program) thread {
 func (t *thread) reset(g *group, lid int) {
 	p := g.p
 	t.fn, t.code, t.regs = p.entry, p.entry.code, t.entry
-	t.pc, t.fp, t.status, t.err, t.lid = 0, 0, stRun, nil, lid
+	t.pc, t.fp, t.status, t.err, t.lid, t.steps = 0, 0, stRun, nil, lid, 0
 	t.frames = t.frames[:0]
 	clear(t.fmem[:p.entry.fslots])
 	copy(t.pmem, p.pmemInit)
@@ -199,7 +204,7 @@ func (p *Program) Run(job *Job) error {
 }
 
 func (p *Program) newGroup(res []Resource, job *Job, S int) *group {
-	g := &group{p: p, res: res, push: job.Push, S: S, counts: job.Groups}
+	g := &group{p: p, res: res, push: job.Push, S: S, counts: job.Groups, maxSteps: job.MaxBranches}
 	for i := 0; i < 3; i++ {
 		g.wg[i] = int(p.wg[i])
 	}
@@ -391,6 +396,7 @@ func (t *thread) fail(in *inst, f string, a ...any) {
 // ---- the interpreter ----
 
 func (t *thread) take(e *edge) {
+	t.steps++
 	t.pc = int(e.pc)
 	switch len(e.moves) {
 	case 0:
@@ -651,6 +657,10 @@ func (t *thread) run(g *group) uint8 {
 			t.pc, t.regs = pc, regs
 			t.take(in.e[0])
 			pc = t.pc
+			if g.maxSteps != 0 && t.steps > g.maxSteps {
+				t.fail(in, "more than %d branches in one invocation", g.maxSteps)
+				return stDone
+			}
 			continue
 		case xCondBr:
 			e := in.e[1]
@@ -660,6 +670,10 @@ func (t *thread) run(g *group) uint8 {
 			t.pc, t.regs = pc, regs
 			t.take(e)
 			pc = t.pc
+			if g.maxSteps != 0 && t.steps > g.maxSteps {
+				t.fail(in, "more than %d branches in one invocation", g.maxSteps)
+				return stDone
+			}
 			continue
 		case xSwitch:
 			v := regs[in.a]
@@ -673,6 +687,10 @@ func (t *thread) run(g *group) uint8 {
 			t.pc, t.regs = pc, regs
 			t.take(e)
 			pc = t.pc
+			if g.maxSteps != 0 && t.steps > g.maxSteps {
+				t.fail(in, "more than %d branches in one invocation", g.maxSteps)
+				return stDone
+			}
 			continue
 		case xEnd:
 			t.pc, t.regs, t.code = pc, regs, code

@@ -37,6 +37,10 @@ type bindGroup struct {
 
 func (g *bindGroup) Close() error { return nil }
 
+// maxBranches bounds the branches one invocation takes (about a minute of looping); a shader that spins ends the
+// submission with a command failure instead of hanging it.
+const maxBranches = 1 << 31
+
 // irLimits bound the module a pipeline decodes: a shader is untrusted input.
 var irLimits = ir.Limits{}
 
@@ -76,9 +80,7 @@ func (d *device) CreateComputePipeline(desc driver.ComputePipelineDesc) (driver.
 			return nil, &driver.InvalidError{Arg: "layout", Msg: fmt.Sprintf("has no matching binding at set %d binding %d for %s", r.Set, r.Binding, r.Name)}
 		}
 	}
-	if desc.Workgroup != [3]uint32{} && prog.Workgroup() != desc.Workgroup {
-		return nil, &driver.InvalidError{Arg: "shader", Msg: fmt.Sprintf("declares workgroup %v but the code has %v", desc.Workgroup, prog.Workgroup())}
-	}
+	// The code's own workgroup size is what runs; desc.Workgroup is the reflection's copy and may be edited by the caller.
 	return &computePipeline{prog: prog, layout: lay}, nil
 }
 
@@ -157,6 +159,7 @@ func (d *device) runDispatch(dp *driver.Dispatch) error {
 		Groups:       counts,
 		Push:         dp.Push,
 		SubgroupSize: subgroupSize,
+		MaxBranches:  maxBranches,
 		Resource: func(set, binding, index uint32) (irexec.Resource, bool) {
 			rs := table[key{set, binding}]
 			if int(index) >= len(rs) {
