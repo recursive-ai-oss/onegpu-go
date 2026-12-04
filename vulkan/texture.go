@@ -56,6 +56,8 @@ type vkTexture struct {
 	features         vk.FormatFeatureFlags // optimal-tiling features of the format
 	key              uint64
 	closed           bool
+	// external marks a swapchain image: the swapchain owns it and closing the texture does nothing.
+	external bool
 }
 
 func vkAspects(f driver.Format) (all, sampled vk.ImageAspectFlags) {
@@ -275,6 +277,9 @@ func (t *vkTexture) destroy() {
 
 // Close implements driver.Texture. The memory is released once the submissions that may use the texture have finished.
 func (t *vkTexture) Close() error {
+	if t.external {
+		return nil
+	}
 	d := t.d
 	d.mu.Lock()
 	defer d.mu.Unlock()

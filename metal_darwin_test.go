@@ -62,7 +62,7 @@ func mtShader(t testing.TB, src, entry string) *shader.Entry {
 		t.Fatalf("no kernel function in the MSL:\n%s", blob.Data)
 	}
 	e := &shader.Entry{Name: entry, Stage: shader.Compute, Workgroup: ep.WorkgroupSize, MSLFunction: string(m[1]),
-		Features: shader.Features(ep.RequiredFeatures), Subgroups: shader.SubgroupOps(ep.SubgroupOperations)}
+		Features: ep.RequiredFeatures, Subgroups: ep.SubgroupOperations}
 	e.Blobs[shader.MSL] = blob.Data
 	if b, ok := res.Find(entry, oneshader.TargetSPIRV); ok {
 		e.Blobs[shader.SPIRV] = b.Data
@@ -72,13 +72,11 @@ func mtShader(t testing.TB, src, entry string) *shader.Entry {
 			if r.Name != used {
 				continue
 			}
-			sr := shader.Resource{Name: r.Name, Kind: shader.Kind(r.Kind), Count: r.Count, Stages: shader.StagesCompute}
+			sr := shader.Resource{Name: r.Name, Kind: r.Kind, Count: r.Count, Stages: shader.StagesCompute}
 			for _, sl := range r.Slots {
 				switch sl.Target {
-				case oneshader.TargetSPIRV:
-					sr.Set, sr.Binding = sl.Set, sl.Binding
-				case oneshader.TargetMSL:
-					sr.HasMSL, sr.MSLIndex = true, sl.Binding
+				case oneshader.TargetSPIRV, oneshader.TargetMSL:
+					sr.Slots[sl.Target] = shader.Slot{Valid: true, Set: sl.Set, Binding: sl.Binding}
 				}
 			}
 			e.Used = append(e.Used, sr)
@@ -92,7 +90,7 @@ func mtShader(t testing.TB, src, entry string) *shader.Entry {
 			e.Push = &shader.PushBlock{Name: p.Name, Size: p.Layout.Size, Stages: shader.StagesCompute}
 			for _, sl := range p.Slots {
 				if sl.Target == oneshader.TargetMSL {
-					e.Push.HasMSL, e.Push.MSLIndex = true, sl.Binding
+					e.Push.Slots[shader.MSL] = shader.Slot{Valid: true, Binding: sl.Binding}
 				}
 			}
 		}

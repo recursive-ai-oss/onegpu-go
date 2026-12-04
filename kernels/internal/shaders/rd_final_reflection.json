@@ -1,0 +1,328 @@
+{
+  "schemaVersion": 1,
+  "source": "rd_final.hlsl",
+  "targets": ["SpirV", "Msl", "Wgsl", "Ir", "Dxil"],
+  "resources": [
+    {
+      "name": "FP",
+      "kind": "StorageBuffer",
+      "hlslType": "RWByteAddressBuffer",
+      "resourceType": "RWByteAddressBuffer",
+      "count": 1,
+      "stages": ["Compute"],
+      "slots": [
+        {
+          "target": "SpirV",
+          "set": 0,
+          "binding": 1
+        },
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 1
+        },
+        {
+          "target": "Wgsl",
+          "set": 0,
+          "binding": 1
+        },
+        {
+          "target": "Ir",
+          "set": 0,
+          "binding": 0
+        },
+        {
+          "target": "Dxil",
+          "set": 0,
+          "binding": 1
+        }
+      ]
+    },
+    {
+      "name": "FO",
+      "kind": "StorageBuffer",
+      "hlslType": "RWByteAddressBuffer",
+      "resourceType": "RWByteAddressBuffer",
+      "count": 1,
+      "stages": ["Compute"],
+      "slots": [
+        {
+          "target": "SpirV",
+          "set": 0,
+          "binding": 2
+        },
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 2
+        },
+        {
+          "target": "Wgsl",
+          "set": 0,
+          "binding": 2
+        },
+        {
+          "target": "Ir",
+          "set": 0,
+          "binding": 0
+        },
+        {
+          "target": "Dxil",
+          "set": 0,
+          "binding": 2
+        }
+      ]
+    }
+  ],
+  "pushConstants": [
+    {
+      "name": "rp",
+      "stages": ["Compute"],
+      "slots": [
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 0
+        },
+        {
+          "target": "Wgsl",
+          "set": 0,
+          "binding": 3
+        },
+        {
+          "target": "Dxil",
+          "set": 4294967264,
+          "binding": 0
+        }
+      ],
+      "layout": {
+        "kind": "Struct",
+        "size": 112,
+        "alignment": 4,
+        "name": "ReduceParams",
+        "members": [
+          {
+            "name": "op",
+            "offset": 0,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "ty",
+            "offset": 4,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "xoff",
+            "offset": 8,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "ooff",
+            "offset": 12,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "outputs",
+            "offset": 16,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "rlen",
+            "offset": 20,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "chunks",
+            "offset": 24,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "chunkLen",
+            "offset": 28,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "scoff",
+            "offset": 32,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "gridX",
+            "offset": 36,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "pad0",
+            "offset": 40,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "pad1",
+            "offset": 44,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "kdims",
+            "offset": 48,
+            "type": {
+              "kind": "Array",
+              "size": 16,
+              "alignment": 4,
+              "length": 4,
+              "stride": 4,
+              "element": {
+                "kind": "Scalar",
+                "size": 4,
+                "alignment": 4,
+                "scalar": "UInt"
+              }
+            }
+          },
+          {
+            "name": "kstr",
+            "offset": 64,
+            "type": {
+              "kind": "Array",
+              "size": 16,
+              "alignment": 4,
+              "length": 4,
+              "stride": 4,
+              "element": {
+                "kind": "Scalar",
+                "size": 4,
+                "alignment": 4,
+                "scalar": "UInt"
+              }
+            }
+          },
+          {
+            "name": "rdims",
+            "offset": 80,
+            "type": {
+              "kind": "Array",
+              "size": 16,
+              "alignment": 4,
+              "length": 4,
+              "stride": 4,
+              "element": {
+                "kind": "Scalar",
+                "size": 4,
+                "alignment": 4,
+                "scalar": "UInt"
+              }
+            }
+          },
+          {
+            "name": "rstr",
+            "offset": 96,
+            "type": {
+              "kind": "Array",
+              "size": 16,
+              "alignment": 4,
+              "length": 4,
+              "stride": 4,
+              "element": {
+                "kind": "Scalar",
+                "size": 4,
+                "alignment": 4,
+                "scalar": "UInt"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "entryPoints": [
+    {
+      "name": "RdFinal",
+      "stage": "Compute",
+      "workgroupSize": [256, 1, 1],
+      "inputs": [
+        {
+          "name": "gid",
+          "semantic": "SV_GroupID",
+          "semanticIndex": 0,
+          "builtIn": "WorkgroupId",
+          "scalar": "UInt",
+          "components": 3,
+          "offset": 0,
+          "interpolation": "Default"
+        },
+        {
+          "name": "tid",
+          "semantic": "SV_GroupThreadID",
+          "semanticIndex": 0,
+          "builtIn": "LocalInvocationId",
+          "scalar": "UInt",
+          "components": 3,
+          "offset": 0,
+          "interpolation": "Default"
+        }
+      ],
+      "outputs": [],
+      "usedResources": ["FP", "FO"],
+      "pushConstant": "rp"
+    }
+  ]
+}

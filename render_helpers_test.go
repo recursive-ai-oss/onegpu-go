@@ -49,10 +49,10 @@ func rdShader(t testing.TB, src, entry string, stage oneshader.Stage) *shader.En
 	for _, used := range ep.UsedResources {
 		for _, r := range res.Reflection.Resources {
 			if r.Name == used {
-				sr := shader.Resource{Name: r.Name, Kind: shader.Kind(r.Kind), Count: r.Count, Stages: shader.Stages(1) << st}
+				sr := shader.Resource{Name: r.Name, Kind: r.Kind, Count: r.Count, Stages: shader.StageSet(1) << st}
 				for _, sl := range r.Slots {
 					if sl.Target == oneshader.TargetSPIRV {
-						sr.Set, sr.Binding = sl.Set, sl.Binding
+						sr.Slots[shader.SPIRV] = shader.Slot{Valid: true, Set: sl.Set, Binding: sl.Binding}
 					}
 				}
 				e.Used = append(e.Used, sr)
@@ -62,7 +62,7 @@ func rdShader(t testing.TB, src, entry string, stage oneshader.Stage) *shader.En
 	if ep.PushConstant != "" {
 		for _, p := range res.Reflection.PushConstants {
 			if p.Name == ep.PushConstant {
-				e.Push = &shader.PushBlock{Name: p.Name, Size: p.Layout.Size, Stages: shader.Stages(1) << st}
+				e.Push = &shader.PushBlock{Name: p.Name, Size: p.Layout.Size, Stages: shader.StageSet(1) << st}
 			}
 		}
 	}

@@ -275,6 +275,10 @@ func (c encCopy) lower(op string) (driver.Command, error) {
 	return driver.CopyBuffer{Src: c.src.be, Dst: c.dst.be, SrcOffset: c.srcOffset, DstOffset: c.dstOffset, Size: c.size}, nil
 }
 
+// Submitted reports whether the encoder was handed to [Device.Submit]. Code that owns objects the encoder refers to
+// (a cache of bind groups, say) uses it to know when it may release them.
+func (e *Encoder) Submitted() bool { return e.submitted }
+
 // NewEncoder starts a recording. An encoder that is never submitted costs nothing.
 func (d *Device) NewEncoder() (*Encoder, error) {
 	if err := d.enter("Device.NewEncoder"); err != nil {

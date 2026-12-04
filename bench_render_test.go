@@ -31,7 +31,12 @@ type benchFrame struct {
 // quadsFrame builds w x h targets and n quads of side px pixels laid out on a grid that wraps, with samples per pixel.
 func quadsFrame(b *testing.B, w, h uint32, n int, side float32, samples uint32) *benchFrame {
 	b.Helper()
-	d := openCPU(b)
+	return quadsFrameOn(b, openCPU(b), w, h, n, side, samples)
+}
+
+// quadsFrameOn is quadsFrame on the device d.
+func quadsFrameOn(b *testing.B, d *onegpu.Device, w, h uint32, n int, side float32, samples uint32) *benchFrame {
+	b.Helper()
 	vs, ps := rdShader(b, benchQuadSrc, "vs", oneshader.StageVertex), rdShader(b, benchQuadSrc, "ps", oneshader.StagePixel)
 	ld, err := onegpu.LayoutOf([]onegpu.Shader{vs, ps}, onegpu.LayoutOptions{})
 	if err != nil {

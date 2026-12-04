@@ -89,8 +89,15 @@ func (d *Device) checkSPIRV(op string, sh Shader) (missing []string, err error) 
 	if name == "" {
 		name = sh.EntryName()
 	}
-	if _, ok := m.Entry(name); !ok {
-		return nil, &ShapeError{Op: op, Arg: "shader", Msg: "SPIR-V: the module has no compute entry point called \"" + name + "\""}
+	model, stageName := uint32(spirv.ModelCompute), "compute"
+	switch sh.ShaderStage() {
+	case shader.Vertex:
+		model, stageName = spirv.ModelVertex, "vertex"
+	case shader.Pixel:
+		model, stageName = spirv.ModelFragment, "fragment"
+	}
+	if _, ok := m.EntryFor(name, model); !ok {
+		return nil, &ShapeError{Op: op, Arg: "shader", Msg: "SPIR-V: the module has no " + stageName + " entry point called \"" + name + "\""}
 	}
 	c := &d.caps.Compute
 	seen := map[string]bool{}
