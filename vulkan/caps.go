@@ -13,25 +13,24 @@ import (
 // double as the enabled-feature set: a device enables what it reports, so a shader checked against the capabilities
 // can use it.
 type vkProbe struct {
-	in       *vkInstance
-	a        vkAdapter
-	exts     map[string]bool
-	f2       vk.PhysicalDeviceFeatures2
-	f11      vk.PhysicalDeviceVulkan11Features
-	f12      vk.PhysicalDeviceVulkan12Features
-	f13      vk.PhysicalDeviceVulkan13Features
-	coopF    vk.PhysicalDeviceCooperativeMatrixFeaturesKHR
-	bf16F    vk.PhysicalDeviceShaderBfloat16FeaturesKHR
-	p2       vk.PhysicalDeviceProperties2
-	p11      vk.PhysicalDeviceVulkan11Properties
-	p13      vk.PhysicalDeviceVulkan13Properties
-	mem      vk.PhysicalDeviceMemoryProperties
-	tsBits   uint32
-	shapes   []driver.CooperativeMatrixShape
-	hasCoop  bool
-	hasBF16  bool
-	hasV13   bool
-	budgetOK bool
+	in      *vkInstance
+	a       vkAdapter
+	exts    map[string]bool
+	f2      vk.PhysicalDeviceFeatures2
+	f11     vk.PhysicalDeviceVulkan11Features
+	f12     vk.PhysicalDeviceVulkan12Features
+	f13     vk.PhysicalDeviceVulkan13Features
+	coopF   vk.PhysicalDeviceCooperativeMatrixFeaturesKHR
+	bf16F   vk.PhysicalDeviceShaderBfloat16FeaturesKHR
+	p2      vk.PhysicalDeviceProperties2
+	p11     vk.PhysicalDeviceVulkan11Properties
+	p13     vk.PhysicalDeviceVulkan13Properties
+	mem     vk.PhysicalDeviceMemoryProperties
+	tsBits  uint32
+	shapes  []driver.CooperativeMatrixShape
+	hasCoop bool
+	hasBF16 bool
+	hasV13  bool
 }
 
 func (in *vkInstance) deviceExtensions(pd vk.PhysicalDevice) map[string]bool {

@@ -219,10 +219,8 @@ func (d *vkDevice) waitValue(ctx context.Context, value uint64, op string, timeo
 		if err := d.lostError(op); err != nil {
 			return err
 		}
-		if ctx != nil {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
+		if err := ctx.Err(); err != nil {
+			return err
 		}
 		sem, val := d.timeline, value
 		wi := vk.NewSemaphoreWaitInfo()
@@ -465,7 +463,7 @@ func (d *vkDevice) stageAlloc(n uint64) (*vkStageChunk, uint64, error) {
 		for _, c := range d.chunks {
 			oldest = min(oldest, c.busyUntil)
 		}
-		if err := d.waitValue(nil, oldest, "staging", d.opts.LostTimeout); err != nil {
+		if err := d.waitValue(context.Background(), oldest, "staging", d.opts.LostTimeout); err != nil {
 			return nil, 0, err
 		}
 		if err := d.ensureRec(); err != nil {
@@ -669,7 +667,7 @@ func (d *vkDevice) readLoop() {
 		r := d.readers[0]
 		d.mu.Unlock()
 
-		err := d.waitValue(nil, r.value, "ReadBuffer", d.opts.LostTimeout)
+		err := d.waitValue(context.Background(), r.value, "ReadBuffer", d.opts.LostTimeout)
 		if err == nil {
 			d.alloc.invalidateRange(r.al, 0, r.size)
 			copy(r.into, ffi.Bytes(r.al.ptr(), int(r.size)))

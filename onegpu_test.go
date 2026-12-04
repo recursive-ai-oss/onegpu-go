@@ -34,7 +34,7 @@ func TestOpenSelection(t *testing.T) {
 		t.Fatalf("env backend: %v", err)
 	}
 	t.Setenv("ONEGPU_BACKEND", "nonsense")
-	if d3, err := onegpu.Open(context.Background(), onegpu.WithAdapter("go cpu")); err != nil {
+	if d3, err := onegpu.Open(context.Background()); err != nil {
 		t.Fatalf("unknown env backend falls back to the platform choice: %v", err)
 	} else {
 		_ = d3.Close()

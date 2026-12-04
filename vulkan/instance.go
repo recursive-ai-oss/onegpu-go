@@ -5,7 +5,6 @@ package vulkan
 import (
 	"fmt"
 	"runtime"
-	"sort"
 	"sync"
 	"unsafe"
 
@@ -288,14 +287,4 @@ func (in *vkInstance) pickQueueFamily(pd vk.PhysicalDevice) (uint32, bool) {
 		}
 	}
 	return best, bestScore > 0
-}
-
-// vkSortedExtensionNames lists the names in a set in order, for stable behaviour.
-func vkSortedExtensionNames(set map[string]bool) []string {
-	out := make([]string, 0, len(set))
-	for k := range set {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }

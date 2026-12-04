@@ -44,7 +44,7 @@ func vkLoaderNames() []string {
 func vkLoad() (*vkLoader, error) {
 	vkLoaderOnce.Do(func() {
 		if !ffi.Available {
-			vkLoaderErr = errors.New("Vulkan is not supported on this platform")
+			vkLoaderErr = errors.New("vulkan is not supported on this platform")
 			return
 		}
 		lib, err := ffi.Open(vkLoaderNames()...)

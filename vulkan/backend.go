@@ -75,9 +75,7 @@ func (in *vkInstance) openDevice(a vkAdapter, opts driver.OpenOptions) (*vkDevic
 	d.alloc = newVkAllocator(d)
 	vkOwnMu.Lock()
 	vkLive[d] = struct{}{}
-	for _, m := range vkOrphans {
-		d.msgs = append(d.msgs, m)
-	}
+	d.msgs = append(d.msgs, vkOrphans...)
 	vkOrphans = nil
 	vkOwnMu.Unlock()
 	ok := false
@@ -250,7 +248,7 @@ func (d *vkDevice) Close(lost bool) error {
 			werr = d.waitPlain(last, limit)
 		}
 	} else {
-		werr = d.waitValue(nil, last, "Close", wait)
+		werr = d.waitValue(context.Background(), last, "Close", wait)
 	}
 	d.readerWG.Wait()
 	if werr != nil {
@@ -264,7 +262,7 @@ func (d *vkDevice) Close(lost bool) error {
 				if r != vk.Success || v >= last {
 					break
 				}
-				var sem, val = d.timeline, last
+				sem, val := d.timeline, last
 				wi := vk.NewSemaphoreWaitInfo()
 				wi.SemaphoreCount = 1
 				wi.PSemaphores = &sem
