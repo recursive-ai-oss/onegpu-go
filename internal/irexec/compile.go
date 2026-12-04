@@ -45,6 +45,7 @@ const (
 	rInput   = 3
 	rRes     = 4
 	rPush    = 5
+	rOutput  = 6
 	rInvalid = 15
 
 	ptrKindShift = 60
@@ -100,6 +101,8 @@ const (
 	xUnpack
 	xDot4
 	xTex
+	xDeriv
+	xKill
 )
 
 type move struct{ dst, src, n int32 }
@@ -131,7 +134,6 @@ type memAcc struct {
 	// Access chain.
 	steps              []chainStep
 	slot0, byte0, res0 int64
-	resultKind         kind
 	last               int64 // BufferLength: byte offset of the runtime array's first element
 	stride             int64
 	atomicWidth        int
@@ -205,6 +207,11 @@ type Program struct {
 	// WorkgroupMemoryBytes is the declared size of the workgroup variables, at four bytes per scalar.
 	workgroupBytes int
 	usesWave       bool
+	// Graphics entry points: the stage, the stage variables and the slots of the output memory.
+	stage ir.Stage
+	omemN int
+	ioIn  []IO
+	ioOut []IO
 }
 
 // Workgroup returns the workgroup size of the entry point.
@@ -217,6 +224,7 @@ func (p *Program) Resources() []ResourceInfo { return p.resources }
 func (p *Program) WorkgroupMemoryBytes() int { return p.workgroupBytes }
 
 type compiler struct {
+	stage  ir.Stage
 	p      *Program
 	mod    *ir.Module
 	lim    Limits
@@ -231,6 +239,10 @@ type compiler struct {
 // names the first construct the interpreter does not run (textures, derivatives, cooperative matrices, bfloat16,
 // 64-bit atomics, counters, matrix inverse and determinant).
 func Compile(mod *ir.Module, entry string, lim Limits) (*Program, error) {
+	return compileEntry(mod, entry, ir.StageCompute, lim)
+}
+
+func compileEntry(mod *ir.Module, entry string, stage ir.Stage, lim Limits) (*Program, error) {
 	if lim.MaxInsts == 0 {
 		lim.MaxInsts = DefaultLimits.MaxInsts
 	}
@@ -245,17 +257,17 @@ func Compile(mod *ir.Module, entry string, lim Limits) (*Program, error) {
 	}
 	var ep *ir.EntryPoint
 	for _, e := range mod.Entries {
-		if e.Name == entry && e.Stage == ir.StageCompute {
+		if e.Name == entry && e.Stage == stage {
 			ep = e
 			break
 		}
 	}
 	if ep == nil {
-		return nil, fmt.Errorf("irexec: the module has no compute entry point %q", entry)
+		return nil, fmt.Errorf("irexec: the module has no %s entry point %q", stage, entry)
 	}
-	c := &compiler{p: &Program{funcs: map[*ir.Func]*fn{}, resBase: map[*ir.Global]int{}}, mod: mod, lim: lim, slotsC: map[*ir.Type]int{}, gptr: map[*ir.Global]uint64{}}
+	c := &compiler{stage: stage, p: &Program{funcs: map[*ir.Func]*fn{}, resBase: map[*ir.Global]int{}, stage: stage}, mod: mod, lim: lim, slotsC: map[*ir.Type]int{}, gptr: map[*ir.Global]uint64{}}
 	p := c.p
-	for i := 0; i < 3; i++ {
+	for i := 0; i < 3 && stage == ir.StageCompute; i++ {
 		w := ep.WorkgroupSize[i]
 		if w < 1 {
 			w = 1
@@ -265,7 +277,7 @@ func Compile(mod *ir.Module, entry string, lim Limits) (*Program, error) {
 		}
 		p.wg[i] = uint32(w)
 	}
-	if n := uint64(p.wg[0]) * uint64(p.wg[1]) * uint64(p.wg[2]); n > uint64(lim.MaxInvocations) {
+	if n := uint64(p.wg[0]) * uint64(p.wg[1]) * uint64(p.wg[2]); stage == ir.StageCompute && n > uint64(lim.MaxInvocations) {
 		return nil, unsup("a workgroup of %d invocations (limit %d)", n, lim.MaxInvocations)
 	}
 	if err := c.layoutGlobals(); err != nil {
@@ -377,7 +389,7 @@ func (c *compiler) mustSlots(t *ir.Type) int {
 // layoutGlobals assigns resources, workgroup, private and input memory and builds the pointer constant of every global.
 func (c *compiler) layoutGlobals() error {
 	p := c.p
-	var shared, priv, in int
+	var shared, priv, in, out int
 	for _, g := range c.mod.Globals {
 		pt := g.Pointee
 		switch g.Space {
@@ -440,13 +452,25 @@ func (c *compiler) layoutGlobals() error {
 			if g.BuiltIn != ir.BuiltInNone {
 				p.builtins = append(p.builtins, builtinInit{off: in, n: n, b: g.BuiltIn})
 			}
+			if c.stage != ir.StageCompute {
+				p.ioIn = append(p.ioIn, c.ioOf(g, in, n))
+			}
 			in += n
 		case ir.SpaceUniformConstant:
 			if err := c.layoutImage(g); err != nil {
 				return err
 			}
 		case ir.SpaceOutput:
-			return unsup("stage outputs in a compute shader")
+			if c.stage == ir.StageCompute {
+				return unsup("stage outputs in a compute shader")
+			}
+			n, err := c.slots(pt)
+			if err != nil {
+				return err
+			}
+			c.gptr[g] = mkPtr(rOutput, 0, int64(out))
+			p.ioOut = append(p.ioOut, c.ioOf(g, out, n))
+			out += n
 		default:
 			return unsup("address space %s", g.Space)
 		}
@@ -454,7 +478,7 @@ func (c *compiler) layoutGlobals() error {
 			return unsup("memory beyond the limits")
 		}
 	}
-	p.smemN, p.imemN = shared, in
+	p.smemN, p.imemN, p.omemN = shared, in, out
 	if len(p.pmemInit) < priv {
 		p.pmemInit = append(p.pmemInit, make([]uint64, priv-len(p.pmemInit))...)
 	}
@@ -510,20 +534,18 @@ func (c *compiler) flattenConst(k *ir.Const, out []uint64) (int, error) {
 }
 
 type fcomp struct {
-	c        *compiler
-	f        *fn
-	src      *ir.Func
-	consts   []uint64
-	constAt  map[*ir.Const]int32
-	specAt   map[*ir.SpecConst]int32
-	globAt   map[*ir.Global]int32
-	paramAt  map[*ir.Param]int32
-	instAt   map[*ir.Inst]int32
-	next     int32 // next free value slot after constants and params; assigned after constants are known
-	blockPC  map[*ir.Block]int32
-	pending  []*edge
-	fslots   int
-	valueTop int32
+	c       *compiler
+	f       *fn
+	src     *ir.Func
+	consts  []uint64
+	constAt map[*ir.Const]int32
+	specAt  map[*ir.SpecConst]int32
+	globAt  map[*ir.Global]int32
+	paramAt map[*ir.Param]int32
+	instAt  map[*ir.Inst]int32
+	blockPC map[*ir.Block]int32
+	pending []*edge
+	fslots  int
 }
 
 // compileFunc compiles f and everything it calls (memoised).
@@ -935,8 +957,26 @@ func (fc *fcomp) emit(in *ir.Inst) error {
 			r.a, r.n = arg(0), int32(c.mustSlots(in.Args[0].Type()))
 		}
 		fc.add(r)
-	case ir.OpKill, ir.OpUnreachable:
+	case ir.OpKill:
+		if c.stage != ir.StageFragment {
+			return unsup("discard outside a pixel shader")
+		}
+		fc.add(inst{op: xKill})
+	case ir.OpUnreachable:
 		fc.add(inst{op: xEnd})
+	case ir.OpDerivative:
+		if c.stage != ir.StageFragment {
+			return unsup("derivatives outside a pixel shader")
+		}
+		k, err := laneKind(in.Args[0].Type())
+		if err != nil {
+			return err
+		}
+		if k != kF32 && k != kF16 {
+			return unsup("derivative of %s", in.Args[0].Type())
+		}
+		fc.add(inst{op: xDeriv, k: k, sub: in.Kind, n: ncomp(in.Ty), dst: dst, a: arg(0), pos: in.Pos})
+		fc.c.p.usesWave = true
 	default:
 		return unsup("instruction %s", in.Op)
 	}

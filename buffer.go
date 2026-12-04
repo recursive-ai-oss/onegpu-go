@@ -249,7 +249,10 @@ type Encoder struct {
 	submitted bool
 	// pass is the open compute pass, nil between passes; passes and dispatches count what was recorded.
 	pass       *ComputePass
+	rpass      *RenderPass
 	passes     int
+	rpasses    int
+	drawCalls  int
 	dispatches int
 	timing     *passTiming
 }
@@ -289,8 +292,8 @@ func (e *Encoder) CopyBuffer(src *Buffer, srcOffset uint64, dst *Buffer, dstOffs
 	if e.submitted {
 		return &MisuseError{Op: op, Msg: "the encoder was already submitted"}
 	}
-	if e.pass != nil {
-		return &MisuseError{Op: op, Msg: "a compute pass is open; end it first"}
+	if e.passOpen() {
+		return &MisuseError{Op: op, Msg: "a pass is open; end it first"}
 	}
 	if err := d.checkRange(op, src, srcOffset, size, UsageCopySrc, "source"); err != nil {
 		return err
@@ -324,8 +327,8 @@ func (d *Device) Submit(e *Encoder) error {
 	if e.submitted {
 		return &MisuseError{Op: op, Msg: "the encoder was already submitted"}
 	}
-	if e.pass != nil {
-		return &MisuseError{Op: op, Msg: "a compute pass is still open; end it before submitting"}
+	if e.passOpen() {
+		return &MisuseError{Op: op, Msg: "a pass is still open; end it before submitting"}
 	}
 	cmds := make([]driver.Command, 0, len(e.cmds))
 	for _, c := range e.cmds {

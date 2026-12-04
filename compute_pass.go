@@ -50,8 +50,8 @@ func (e *Encoder) BeginComputePass() (*ComputePass, error) {
 	if e.submitted {
 		return nil, &MisuseError{Op: op, Msg: "the encoder was already submitted"}
 	}
-	if e.pass != nil {
-		return nil, &MisuseError{Op: op, Msg: "a compute pass is already open"}
+	if e.passOpen() {
+		return nil, &MisuseError{Op: op, Msg: "a pass is already open"}
 	}
 	if err := e.dev.enter(op); err != nil {
 		return nil, err

@@ -100,3 +100,70 @@ func BenchmarkVulkanAdd1M(b *testing.B) {
 		run()
 	}
 }
+
+// benchTexture1024 uploads (or reads back) a 1024x1024 RGBA8 texture, 4 MiB, per iteration. The round trip is
+// checked once before timing.
+func benchTexture1024(b *testing.B, read bool) {
+	d := cvOpen(b)
+	tx, err := d.NewTexture(onegpu.Texture2D(1024, 1024, onegpu.FormatRgba8Unorm, onegpu.TextureCopySrc|onegpu.TextureCopyDst|onegpu.TextureSampled))
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer tx.Close()
+	data := make([]byte, 4<<20)
+	for i := range data {
+		data[i] = byte(i * 7)
+	}
+	r := tx.Level(0, 0)
+	if err := d.WriteTexture(tx, r, data); err != nil {
+		b.Fatal(err)
+	}
+	got := make([]byte, len(data))
+	ctx := context.Background()
+	if err := d.ReadTexture(ctx, tx, r, got); err != nil {
+		b.Fatal(err)
+	}
+	for i := range got {
+		if got[i] != data[i] {
+			b.Fatalf("round trip differs at byte %d", i)
+		}
+	}
+	b.SetBytes(int64(len(data)))
+	b.ReportAllocs()
+	for b.Loop() {
+		if read {
+			if err := d.ReadTexture(ctx, tx, r, got); err != nil {
+				b.Fatal(err)
+			}
+		} else {
+			if err := d.WriteTexture(tx, r, data); err != nil {
+				b.Fatal(err)
+			}
+			if err := d.WaitIdle(ctx); err != nil {
+				b.Fatal(err)
+			}
+		}
+	}
+}
+
+func BenchmarkVulkanTextureUpload1024(b *testing.B)   { benchTexture1024(b, false) }
+func BenchmarkVulkanTextureReadback1024(b *testing.B) { benchTexture1024(b, true) }
+
+// BenchmarkVulkanSamplerCreate creates and closes one linear, anisotropic, comparing sampler per iteration.
+func BenchmarkVulkanSamplerCreate(b *testing.B) {
+	d := cvOpen(b)
+	desc := onegpu.SamplerDesc{Mag: onegpu.FilterLinear, Min: onegpu.FilterLinear, Mip: onegpu.FilterLinear, MaxAnisotropy: 4, Compare: onegpu.CompareLess}
+	s, err := d.NewSampler(desc)
+	if err != nil {
+		b.Fatal(err)
+	}
+	_ = s.Close()
+	b.ReportAllocs()
+	for b.Loop() {
+		s, err := d.NewSampler(desc)
+		if err != nil {
+			b.Fatal(err)
+		}
+		_ = s.Close()
+	}
+}

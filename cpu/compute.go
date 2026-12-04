@@ -169,15 +169,31 @@ func (d *device) runDispatch(dp *driver.Dispatch) error {
 			}
 		}
 	}
-	// Resolve every bound range, moving dynamic bindings by their offsets.
-	type key struct{ set, binding uint32 }
+	jt := buildTables(pl.layout, dp.Groups)
+	if err := jt.checkImages(pl.prog.Resources()); err != nil {
+		return err
+	}
+	return pl.prog.Run(jt.job(counts, dp.Push))
+}
+
+// jobTables are the buffers, views and samplers of the bound groups, by (set, binding), with dynamic offsets applied.
+type jobTables struct {
+	table     map[tkey][]irexec.Resource
+	viewTable map[tkey][]*texel.View
+	smpTable  map[tkey][]*texel.Sampler
+}
+
+type tkey struct{ set, binding uint32 }
+
+func buildTables(layout *pipelineLayout, groups []driver.BoundGroup) *jobTables {
+	type key = tkey
 	table := map[key][]irexec.Resource{}
 	viewTable := map[key][]*texel.View{}
 	smpTable := map[key][]*texel.Sampler{}
-	for _, g := range dp.Groups {
+	for _, g := range groups {
 		bg := g.Group.(*bindGroup)
 		dyn := 0
-		for _, b := range pl.layout.bindings {
+		for _, b := range layout.bindings {
 			if b.Set != g.Set {
 				continue
 			}
@@ -198,11 +214,16 @@ func (d *device) runDispatch(dp *driver.Dispatch) error {
 			smpTable[key{b.Set, b.Binding}] = bg.samplers[b.Binding]
 		}
 	}
-	for _, ri := range pl.prog.Resources() {
+	return &jobTables{table, viewTable, smpTable}
+}
+
+// checkImages refuses a view whose shape differs from the image type a shader declares.
+func (jt *jobTables) checkImages(res []irexec.ResourceInfo) error {
+	for _, ri := range res {
 		if ri.Kind != irexec.ResImage {
 			continue
 		}
-		for i, v := range viewTable[key{ri.Set, ri.Binding}] {
+		for i, v := range jt.viewTable[tkey{ri.Set, ri.Binding}] {
 			if i < int(ri.Count) {
 				if why := imageFits(ri.Image, v); why != "" {
 					return fmt.Errorf("the texture bound to %s (set %d binding %d) %s", ri.Name, ri.Set, ri.Binding, why)
@@ -210,9 +231,15 @@ func (d *device) runDispatch(dp *driver.Dispatch) error {
 			}
 		}
 	}
-	return pl.prog.Run(&irexec.Job{
+	return nil
+}
+
+func (jt *jobTables) job(counts [3]uint32, push []byte) *irexec.Job {
+	table, viewTable, smpTable := jt.table, jt.viewTable, jt.smpTable
+	type key = tkey
+	return &irexec.Job{
 		Groups:       counts,
-		Push:         dp.Push,
+		Push:         push,
 		SubgroupSize: subgroupSize,
 		MaxBranches:  maxBranches,
 		Image: func(set, binding, index uint32) *texel.View {
@@ -234,5 +261,5 @@ func (d *device) runDispatch(dp *driver.Dispatch) error {
 			}
 			return rs[index], true
 		},
-	})
+	}
 }

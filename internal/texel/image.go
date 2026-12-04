@@ -84,6 +84,10 @@ func (im *Image) at(mip, layer, x, y, z, s int) []byte {
 	return im.subs[mip*im.Layers+layer][off : off+im.BPT]
 }
 
+// Raw returns the bytes of the texel (x, y, z) of sample s, for callers that handle one aspect of a packed format (the
+// stencil byte of Depth32FloatStencil8 is the fifth); the slice aliases the image.
+func (im *Image) Raw(mip, layer, x, y, z, s int) []byte { return im.at(mip, layer, x, y, z, s) }
+
 // Texel decodes the texel (x, y, z) of sample s; coordinates must lie inside the level.
 func (im *Image) Texel(mip, layer, x, y, z, s int) Texel {
 	return Decode(im.Format, im.at(mip, layer, x, y, z, s))
