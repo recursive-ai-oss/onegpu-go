@@ -44,8 +44,8 @@ func sp(b *onegpu.Buffer, t kernels.Type, off int) kernels.Span {
 func TestGatherIndexStatus(t *testing.T) {
 	eachDevice(t, func(t *testing.T, d *onegpu.Device) {
 		data := newBuf(t, d, floatBytes(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)) // 4 x 3
-		idx := newBuf(t, d, int32Bytes(3, -1, 9, 0, -5))
-		out := zeroBuf(t, d, 5*3*4)
+		idx := newBuf(t, d, int32Bytes(3, -1, 9, 0, -5, -4))
+		out := zeroBuf(t, d, 6*3*4)
 		g, err := kernels.NewGather(d)
 		if err != nil {
 			t.Fatal(err)
@@ -61,12 +61,10 @@ func TestGatherIndexStatus(t *testing.T) {
 			if err := st.Reset(enc); err != nil {
 				return err
 			}
-			return g.Axis(enc, kernels.Tensor{Buffer: data, Type: kernels.Float32, Shape: shape}, 0, sp(idx, kernels.Int32, 0), 5, sp(out, kernels.Float32, 0), st)
+			return g.Axis(enc, kernels.Tensor{Buffer: data, Type: kernels.Float32, Shape: shape}, 0, sp(idx, kernels.Int32, 0), 6, sp(out, kernels.Float32, 0), st)
 		})
-		want := []float32{9, 10, 11, 9, 10, 11, 0, 0, 0, 0, 1, 2, 0, 0, 0}
-		want[0], want[1], want[2] = 9, 10, 11
-		want[3], want[4], want[5] = 9, 10, 11
-		got := readF32(t, d, out, 15)
+		want := []float32{9, 10, 11, 9, 10, 11, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 1, 2} // -4 is the first row
+		got := readF32(t, d, out, 18)
 		for i := range want {
 			if got[i] != want[i] {
 				t.Fatalf("out[%d] = %v, want %v (all %v)", i, got[i], want[i], got)
@@ -83,7 +81,7 @@ func TestGatherIndexStatus(t *testing.T) {
 		}
 		// Without a status a bad index is silent.
 		run(t, d, func(enc *onegpu.Encoder) error {
-			return g.Axis(enc, kernels.Tensor{Buffer: data, Type: kernels.Float32, Shape: shape}, 0, sp(idx, kernels.Int32, 0), 5, sp(out, kernels.Float32, 0), nil)
+			return g.Axis(enc, kernels.Tensor{Buffer: data, Type: kernels.Float32, Shape: shape}, 0, sp(idx, kernels.Int32, 0), 6, sp(out, kernels.Float32, 0), nil)
 		})
 		if err := st.Err(context.Background()); err != nil {
 			t.Fatalf("nil status recorded: %v", err)
