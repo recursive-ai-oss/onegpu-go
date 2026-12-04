@@ -142,6 +142,7 @@ type config struct {
 	noMatrixHW  bool
 	noSplitting bool
 	budget      uint64
+	attnVariant AttentionVariant
 }
 
 // WithMaxCachedBindGroups sets the bound of the family's bind-group cache; n below 1 means
@@ -160,6 +161,9 @@ func WithoutSplitting() Option { return func(c *config) { c.noSplitting = true }
 // WithWorkBudget sets the number of operations above which [Gemm] cuts a product into pieces, instead of the device's
 // own submission budget; 0 keeps the device's (no cut where it has none).
 func WithWorkBudget(ops uint64) Option { return func(c *config) { c.budget = ops } }
+
+// WithAttentionVariant forces the kernel an [Attention] family runs; the default is [AttentionAuto].
+func WithAttentionVariant(v AttentionVariant) Option { return func(c *config) { c.attnVariant = v } }
 
 func newConfig(opts []Option) config {
 	c := config{maxCached: DefaultMaxCachedBindGroups}

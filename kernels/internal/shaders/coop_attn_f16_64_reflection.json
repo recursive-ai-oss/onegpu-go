@@ -1,0 +1,522 @@
+{
+  "schemaVersion": 1,
+  "source": "coop_attn_f16_64.hlsl",
+  "targets": ["SpirV", "Msl"],
+  "resources": [
+    {
+      "name": "AQ",
+      "kind": "StorageBuffer",
+      "hlslType": "RWByteAddressBuffer",
+      "resourceType": "RWByteAddressBuffer",
+      "count": 1,
+      "stages": ["Compute"],
+      "slots": [
+        {
+          "target": "SpirV",
+          "set": 0,
+          "binding": 0
+        },
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 1
+        }
+      ]
+    },
+    {
+      "name": "AK",
+      "kind": "StorageBuffer",
+      "hlslType": "RWByteAddressBuffer",
+      "resourceType": "RWByteAddressBuffer",
+      "count": 1,
+      "stages": ["Compute"],
+      "slots": [
+        {
+          "target": "SpirV",
+          "set": 0,
+          "binding": 1
+        },
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 2
+        }
+      ]
+    },
+    {
+      "name": "AV",
+      "kind": "StorageBuffer",
+      "hlslType": "RWByteAddressBuffer",
+      "resourceType": "RWByteAddressBuffer",
+      "count": 1,
+      "stages": ["Compute"],
+      "slots": [
+        {
+          "target": "SpirV",
+          "set": 0,
+          "binding": 2
+        },
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 3
+        }
+      ]
+    },
+    {
+      "name": "AO",
+      "kind": "StorageBuffer",
+      "hlslType": "RWByteAddressBuffer",
+      "resourceType": "RWByteAddressBuffer",
+      "count": 1,
+      "stages": ["Compute"],
+      "slots": [
+        {
+          "target": "SpirV",
+          "set": 0,
+          "binding": 3
+        },
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 4
+        }
+      ]
+    },
+    {
+      "name": "AM",
+      "kind": "StorageBuffer",
+      "hlslType": "RWByteAddressBuffer",
+      "resourceType": "RWByteAddressBuffer",
+      "count": 1,
+      "stages": ["Compute"],
+      "slots": [
+        {
+          "target": "SpirV",
+          "set": 0,
+          "binding": 4
+        },
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 5
+        }
+      ]
+    },
+    {
+      "name": "AKL",
+      "kind": "StorageBuffer",
+      "hlslType": "RWByteAddressBuffer",
+      "resourceType": "RWByteAddressBuffer",
+      "count": 1,
+      "stages": ["Compute"],
+      "slots": [
+        {
+          "target": "SpirV",
+          "set": 0,
+          "binding": 5
+        },
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 6
+        }
+      ]
+    },
+    {
+      "name": "AS",
+      "kind": "StorageBuffer",
+      "hlslType": "RWByteAddressBuffer",
+      "resourceType": "RWByteAddressBuffer",
+      "count": 1,
+      "stages": ["Compute"],
+      "slots": [
+        {
+          "target": "SpirV",
+          "set": 0,
+          "binding": 6
+        },
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 7
+        }
+      ]
+    }
+  ],
+  "pushConstants": [
+    {
+      "name": "ap",
+      "stages": ["Compute"],
+      "slots": [
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 0
+        }
+      ],
+      "layout": {
+        "kind": "Struct",
+        "size": 128,
+        "alignment": 4,
+        "name": "AttnParams",
+        "members": [
+          {
+            "name": "flags",
+            "offset": 0,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "batch",
+            "offset": 4,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "heads",
+            "offset": 8,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "kvHeads",
+            "offset": 12,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "qlen",
+            "offset": 16,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "klen",
+            "offset": 20,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "hd",
+            "offset": 24,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "scale",
+            "offset": 28,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "Float"
+            }
+          },
+          {
+            "name": "causalOff",
+            "offset": 32,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "Int"
+            }
+          },
+          {
+            "name": "klOff",
+            "offset": 36,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "qo",
+            "offset": 40,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "qbs",
+            "offset": 44,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "qhs",
+            "offset": 48,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "qrs",
+            "offset": 52,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "ko",
+            "offset": 56,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "kbs",
+            "offset": 60,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "khs",
+            "offset": 64,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "krs",
+            "offset": 68,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "vo",
+            "offset": 72,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "vbs",
+            "offset": 76,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "vhs",
+            "offset": 80,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "vrs",
+            "offset": 84,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "oo",
+            "offset": 88,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "obs",
+            "offset": 92,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "ohs",
+            "offset": 96,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "ors",
+            "offset": 100,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "mo",
+            "offset": 104,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "mbs",
+            "offset": 108,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "mhs",
+            "offset": 112,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "mrs",
+            "offset": 116,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "rangeKeys",
+            "offset": 120,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "gridX",
+            "offset": 124,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "entryPoints": [
+    {
+      "name": "AttnCoopF16",
+      "stage": "Compute",
+      "workgroupSize": [128, 1, 1],
+      "inputs": [
+        {
+          "name": "gid",
+          "semantic": "SV_GroupID",
+          "semanticIndex": 0,
+          "builtIn": "WorkgroupId",
+          "scalar": "UInt",
+          "components": 3,
+          "offset": 0,
+          "interpolation": "Default"
+        },
+        {
+          "name": "tid",
+          "semantic": "SV_GroupThreadID",
+          "semanticIndex": 0,
+          "builtIn": "LocalInvocationId",
+          "scalar": "UInt",
+          "components": 3,
+          "offset": 0,
+          "interpolation": "Default"
+        }
+      ],
+      "outputs": [],
+      "usedResources": ["AQ", "AK", "AV", "AO", "AM", "AKL", "AS"],
+      "pushConstant": "ap",
+      "requiredFeatures": 143361,
+      "subgroupOperations": 16
+    }
+  ]
+}

@@ -176,3 +176,72 @@ func ExampleValidateIndices() {
 	fmt.Println(err)
 	// Output: kernels: Gather: index 4 at position 2 is outside an axis of length 4
 }
+
+// Attention over one head: two queries, three keys, head dimension two, with a causal rule that hides later keys.
+func ExampleAttention() {
+	ctx := context.Background()
+	dev, err := onegpu.Open(ctx, onegpu.WithBackend("cpu"))
+	if err != nil {
+		panic(err)
+	}
+	defer dev.Close()
+	q := storage(dev, floatBytes(1, 0, 0, 1))
+	k := storage(dev, floatBytes(1, 0, 0, 1, 1, 1))
+	v := storage(dev, floatBytes(1, 2, 3, 4, 5, 6))
+	o := storage(dev, make([]byte, 16))
+	att, err := kernels.NewAttention(dev)
+	if err != nil {
+		panic(err)
+	}
+	defer att.Close()
+	enc, _ := dev.NewEncoder()
+	p := kernels.AttentionProblem{Batch: 1, Heads: 1, QLen: 2, KLen: 3, HeadDim: 2, Causal: true, CausalOffset: kernels.CausalFrom(0), Scale: kernels.AttentionScale(1)}
+	if err := att.Encode(enc, p, kernels.AttentionOperands{Type: kernels.Float32, Q: q, K: k, V: v, O: o}, kernels.Fast); err != nil {
+		panic(err)
+	}
+	if err := dev.Submit(enc); err != nil {
+		panic(err)
+	}
+	out := make([]byte, 16)
+	if err := dev.ReadBuffer(ctx, o, 0, out); err != nil {
+		panic(err)
+	}
+	for i := 0; i < 4; i++ {
+		fmt.Printf("%.4f ", math.Float32frombits(binary.LittleEndian.Uint32(out[4*i:])))
+	}
+	fmt.Println()
+	// Output: 1.0000 2.0000 2.4621 3.4621
+}
+
+// A one-step RNN: h = tanh(x W^T + h0 R^T) with a 1-wide input and hidden state.
+func ExampleRecurrent() {
+	ctx := context.Background()
+	dev, err := onegpu.Open(ctx, onegpu.WithBackend("cpu"))
+	if err != nil {
+		panic(err)
+	}
+	defer dev.Close()
+	span := func(v ...float32) kernels.Span {
+		return kernels.Span{Buffer: storage(dev, floatBytes(v...)), Type: kernels.Float32}
+	}
+	ops := kernels.RecurrentOperands{X: span(0.5), W: span(2), R: span(0.5), InitialH: span(1), Y: span(0), YH: span(0)}
+	rnn, err := kernels.NewRecurrent(dev, kernels.Fast)
+	if err != nil {
+		panic(err)
+	}
+	defer rnn.Close()
+	enc, _ := dev.NewEncoder()
+	p := kernels.RecurrentProblem{Cell: kernels.RNN, Seq: 1, Batch: 1, Input: 1, Hid: 1}
+	if err := rnn.Encode(enc, p, ops); err != nil {
+		panic(err)
+	}
+	if err := dev.Submit(enc); err != nil {
+		panic(err)
+	}
+	out := make([]byte, 4)
+	if err := dev.ReadBuffer(ctx, ops.Y.Buffer, 0, out); err != nil {
+		panic(err)
+	}
+	fmt.Printf("%.4f\n", math.Float32frombits(binary.LittleEndian.Uint32(out)))
+	// Output: 0.9051
+}
