@@ -10,6 +10,10 @@ import (
 
 // Sentinel errors. The typed errors below match them with errors.Is.
 var (
+	// ErrGPU matches every error this library returns for a GPU problem: each typed error below and [*Error] answer
+	// errors.Is(err, ErrGPU) with true, so a caller can tell the library's errors from any other with one test, then
+	// look for the specific sentinel or typed error.
+	ErrGPU = errors.New("onegpu: gpu error")
 	// ErrUnsupported: a capability is missing or a limit is exceeded. Typed form: [*UnsupportedError].
 	ErrUnsupported = errors.New("onegpu: unsupported")
 	// ErrLimit: a device limit was exceeded (matched together with ErrUnsupported by an [*UnsupportedError] whose Limit is true).
@@ -52,7 +56,7 @@ func orNone(s string) string {
 
 // Is matches [ErrUnsupported] and, for a limit, [ErrLimit].
 func (e *UnsupportedError) Is(target error) bool {
-	return target == ErrUnsupported || (e.Limit && target == ErrLimit)
+	return target == ErrGPU || target == ErrUnsupported || (e.Limit && target == ErrLimit)
 }
 
 // ShapeError says an argument has the wrong shape: a range outside its buffer, a wrong length, a bad option value.
@@ -67,6 +71,25 @@ func (e *ShapeError) Error() string {
 	return "onegpu: " + e.Op + ": " + e.Arg + ": " + e.Msg
 }
 
+// Is matches [ErrGPU].
+func (e *ShapeError) Is(target error) bool { return target == ErrGPU }
+
+// Error is the library's plain error: a message and an optional cause. It is the type for a failure that has no more
+// specific typed error. It matches [ErrGPU]; Unwrap returns the cause, which Error does not repeat.
+type Error struct {
+	Msg string
+	Err error
+}
+
+// Error returns the message.
+func (e *Error) Error() string { return e.Msg }
+
+// Unwrap returns the cause, nil when there is none.
+func (e *Error) Unwrap() error { return e.Err }
+
+// Is matches [ErrGPU].
+func (e *Error) Is(target error) bool { return target == ErrGPU }
+
 // MisuseError is the concrete type behind [ErrMisuse].
 type MisuseError struct {
 	Op  string
@@ -77,7 +100,7 @@ type MisuseError struct {
 func (e *MisuseError) Error() string { return "onegpu: " + e.Op + ": " + e.Msg }
 
 // Is matches [ErrMisuse].
-func (e *MisuseError) Is(target error) bool { return target == ErrMisuse }
+func (e *MisuseError) Is(target error) bool { return target == ErrGPU || target == ErrMisuse }
 
 // LostReason says why a device was lost; see the constants.
 type LostReason = driver.LostReason
@@ -114,7 +137,7 @@ func (e *DeviceLostError) Error() string {
 }
 
 // Is matches [ErrDeviceLost].
-func (e *DeviceLostError) Is(target error) bool { return target == ErrDeviceLost }
+func (e *DeviceLostError) Is(target error) bool { return target == ErrGPU || target == ErrDeviceLost }
 
 // OutOfMemoryError says an allocation was refused.
 type OutOfMemoryError struct {
@@ -131,7 +154,7 @@ func (e *OutOfMemoryError) Error() string {
 }
 
 // Is matches [ErrOutOfMemory].
-func (e *OutOfMemoryError) Is(target error) bool { return target == ErrOutOfMemory }
+func (e *OutOfMemoryError) Is(target error) bool { return target == ErrGPU || target == ErrOutOfMemory }
 
 // CommandFailure says why a submission failed without losing the device.
 type CommandFailure int
@@ -170,4 +193,6 @@ func (e *CommandFailedError) Error() string {
 }
 
 // Is matches [ErrCommandFailed].
-func (e *CommandFailedError) Is(target error) bool { return target == ErrCommandFailed }
+func (e *CommandFailedError) Is(target error) bool {
+	return target == ErrGPU || target == ErrCommandFailed
+}

@@ -43,8 +43,20 @@ func TestOpenSelection(t *testing.T) {
 	if _, err := onegpu.Open(context.Background(), onegpu.WithBackend("cpu"), onegpu.WithAdapter("no such adapter")); !errors.As(err, &ue) || ue.Capability != "Adapter" {
 		t.Fatalf("no match: %v", err)
 	}
-	if _, err := onegpu.Open(context.Background(), onegpu.WithBackend("metal")); !errors.Is(err, onegpu.ErrUnsupported) {
-		t.Fatalf("absent backend: %v", err)
+	// A backend this build does not have is refused (which one is absent depends on the platform: Metal is built in on
+	// Apple silicon, Vulkan on Linux and Windows).
+	have := map[string]bool{}
+	for _, n := range onegpu.Backends() {
+		have[n] = true
+	}
+	for _, absent := range []string{"metal", "vulkan", "d3d12", "webgpu"} {
+		if have[absent] {
+			continue
+		}
+		if _, err := onegpu.Open(context.Background(), onegpu.WithBackend(absent)); !errors.Is(err, onegpu.ErrUnsupported) {
+			t.Fatalf("absent backend %s: %v", absent, err)
+		}
+		break
 	}
 	// ONEGPU_ADAPTER wins over the option.
 	t.Setenv("ONEGPU_ADAPTER", "software")

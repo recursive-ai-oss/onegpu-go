@@ -80,6 +80,25 @@ type ComputePipelineDesc struct {
 	// RequireFullSubgroups and RequiredSubgroupSize carry the pipeline's subgroup requirements (0 = none).
 	RequireFullSubgroups bool
 	RequiredSubgroupSize uint32
+	// MSL says where the module's MSL code takes each resource: Metal has argument tables of its own, numbered per
+	// resource class, so (set, binding) alone does not name a slot. It is empty when the shader's reflection gave no MSL
+	// slots; a Metal backend then uses the binding number as the index.
+	MSL MSLInterface
+}
+
+// MSLBinding places the resource at (Set, Binding) at Index of Metal's buffer, texture or sampler table, by the class
+// of the binding's kind. A resource array takes Count consecutive indices from Index.
+type MSLBinding struct {
+	Set, Binding, Index uint32
+}
+
+// MSLInterface is the Metal slot table of one entry point.
+type MSLInterface struct {
+	Bindings []MSLBinding
+	// HasPush is true when the entry point reads a push-constant block, which Metal takes as a bytes argument at
+	// PushIndex of the buffer table.
+	HasPush   bool
+	PushIndex uint32
 }
 
 // ComputePipeline is a compiled compute pipeline.
