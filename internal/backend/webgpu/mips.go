@@ -50,11 +50,11 @@ func (d *device) mipGen() *mipGen {
 
 func (d *device) generateMips(enc js.Value, t *texture, temps *[]js.Value) error {
 	if t.desc.Dimension == driver.Dimension1D {
-		return &driver.UnsupportedError{Capability: "GenerateMips", Expected: "a 2-D, cube or 3-D texture", Actual: t.desc.Dimension.String()}
+		return &driver.UnsupportedError{Capability: driver.CapabilityGenerateMips, Detail: "expected a 2-D, cube or 3-D texture; actual " + t.desc.Dimension.String()}
 	}
 	f := t.desc.Format
-	if (f == driver.R32Float || f == driver.Rg32Float || f == driver.Rgba32Float) && !d.feats["float32-filterable"] {
-		return &driver.UnsupportedError{Capability: "GenerateMips", Expected: "linear filtering of " + f.String(), Actual: "the adapter lacks float32-filterable"}
+	if (f == driver.FormatR32Float || f == driver.FormatRg32Float || f == driver.FormatRgba32Float) && !d.feats["float32-filterable"] {
+		return &driver.UnsupportedError{Capability: driver.CapabilityGenerateMips, Detail: "expected " + "linear filtering of " + f.String() + "; actual the adapter lacks float32-filterable"}
 	}
 	if t.desc.Dimension == driver.Dimension3D {
 		d.generateMips3D(enc, t)

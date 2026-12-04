@@ -72,7 +72,7 @@ func TestGatherIndexStatus(t *testing.T) {
 		}
 		var ie *kernels.IndexError
 		err = st.Err(context.Background())
-		if !errors.As(err, &ie) || ie.Position != 2 || ie.Operation != "Gather" || !errors.Is(err, onegpu.ErrGPU) {
+		if !errors.As(err, &ie) || ie.Position != 2 || ie.Op != "Gather" || !errors.Is(err, onegpu.ErrGPU) {
 			t.Fatalf("status = %v", err)
 		}
 		run(t, d, func(enc *onegpu.Encoder) error { return st.Reset(enc) })
@@ -181,7 +181,7 @@ func TestScatterReductionOrder(t *testing.T) {
 				}
 			}
 			var ie *kernels.IndexError
-			if err := st.Err(context.Background()); !errors.As(err, &ie) || ie.Position != firstBad || ie.Operation != "ScatterElements" {
+			if err := st.Err(context.Background()); !errors.As(err, &ie) || ie.Position != firstBad || ie.Op != "ScatterElements" {
 				t.Fatalf("status %v, want position %d", err, firstBad)
 			}
 			_ = s.Close()

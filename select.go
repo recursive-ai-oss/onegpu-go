@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"time"
 
-	_ "recursiveai.org/go/onegpu/internal/backend/cpu" // the CPU backend is always present
 	"recursiveai.org/go/onegpu/driver"
+	_ "recursiveai.org/go/onegpu/internal/backend/cpu" // the CPU backend is always present
 )
 
 // AdapterKind classifies an adapter; see the constants.
@@ -18,11 +18,11 @@ type AdapterKind = driver.AdapterKind
 
 // The adapter kinds, in the order [Adapters] lists them.
 const (
-	KindDiscrete   = driver.KindDiscrete
-	KindIntegrated = driver.KindIntegrated
-	KindVirtual    = driver.KindVirtual
-	KindSoftware   = driver.KindSoftware
-	KindOther      = driver.KindOther
+	AdapterDiscrete   = driver.AdapterDiscrete
+	AdapterIntegrated = driver.AdapterIntegrated
+	AdapterVirtual    = driver.AdapterVirtual
+	AdapterSoftware   = driver.AdapterSoftware
+	AdapterOther      = driver.AdapterOther
 )
 
 // AdapterInfo describes an adapter. Its Index field is the backend's handle, not a position in [Adapters].
@@ -90,10 +90,10 @@ func chooseBackend(c *config) (driver.Backend, error) {
 	if name != "" {
 		b, ok := driver.Lookup(name)
 		if !ok {
-			return nil, &UnsupportedError{Capability: "Backend", Expected: name, Actual: "not built into this program"}
+			return nil, &UnsupportedError{Capability: CapabilityBackend, Detail: "expected " + name + "; actual not built into this program"}
 		}
 		if err := b.Available(); err != nil {
-			return nil, &UnsupportedError{Capability: "Backend", Expected: name, Actual: "unavailable: " + err.Error()}
+			return nil, &UnsupportedError{Capability: CapabilityBackend, Detail: "expected " + name + "; actual " + "unavailable: " + err.Error()}
 		}
 		return b, nil
 	}
@@ -225,18 +225,18 @@ func Backends() []string {
 
 func pickAdapter(list []AdapterInfo, text string) (AdapterInfo, error) {
 	if len(list) == 0 {
-		return AdapterInfo{}, &UnsupportedError{Capability: "Adapter", Expected: "an adapter", Actual: "none"}
+		return AdapterInfo{}, &UnsupportedError{Capability: CapabilityAdapter, Detail: "expected an adapter; actual none"}
 	}
 	if text == "" {
 		return list[0], nil
 	}
 	folded := asciiLower(text)
 	for _, a := range list {
-		if asciiContainsFold(a.Name, text) || a.Kind.String() == folded && (a.Kind == KindSoftware || a.Kind == KindDiscrete || a.Kind == KindIntegrated) {
+		if asciiContainsFold(a.Name, text) || a.Kind.String() == folded && (a.Kind == AdapterSoftware || a.Kind == AdapterDiscrete || a.Kind == AdapterIntegrated) {
 			return a, nil
 		}
 	}
-	return AdapterInfo{}, &UnsupportedError{Capability: "Adapter", Expected: text, Actual: "no adapter matches"}
+	return AdapterInfo{}, &UnsupportedError{Capability: CapabilityAdapter, Detail: "expected " + text + "; actual no adapter matches"}
 }
 
 // lostTimeoutFor resolves the lost timeout: option, then ONEGPU_DEVICE_LOST_TIMEOUT, then the kind's default.
@@ -253,14 +253,14 @@ func lostTimeoutFor(c *config, kind AdapterKind) (time.Duration, error) {
 		}
 		f, err := strconv.ParseFloat(v, 64)
 		if err != nil || f < 0 || f != f || f > 1e9 {
-			return 0, &UnsupportedError{Capability: "ONEGPU_DEVICE_LOST_TIMEOUT", Expected: "seconds, 0 or inf", Actual: strconv.Quote(v)}
+			return 0, &UnsupportedError{Capability: CapabilityLostTimeoutEnv, Detail: "expected seconds, 0 or inf; actual " + strconv.Quote(v)}
 		}
 		if f == 0 {
 			return InfiniteTimeout, nil
 		}
 		return time.Duration(float64(f) * float64(time.Second)), nil
 	}
-	if kind == KindSoftware {
+	if kind == AdapterSoftware {
 		return InfiniteTimeout, nil
 	}
 	return 10 * time.Second, nil

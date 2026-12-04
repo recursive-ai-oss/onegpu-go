@@ -20,7 +20,7 @@ func (*pipelineLayout) Close() error { return nil }
 func (d *device) CreatePipelineLayout(desc driver.PipelineLayoutDesc) (driver.PipelineLayout, error) {
 	for _, b := range desc.Bindings {
 		if b.Count > 1 {
-			return nil, &driver.UnsupportedError{Capability: "BindingArrays", Expected: "one resource per binding", Actual: fmt.Sprintf("set %d binding %d has %d (WebGPU has no binding arrays)", b.Set, b.Binding, b.Count)}
+			return nil, &driver.UnsupportedError{Capability: driver.CapabilityBindingArrays, Detail: "expected one resource per binding; actual " + fmt.Sprintf("set %d binding %d has %d (WebGPU has no binding arrays)", b.Set, b.Binding, b.Count)}
 		}
 	}
 	desc.Bindings = append([]driver.Binding(nil), desc.Bindings...)
@@ -81,7 +81,7 @@ func (v *pipeVariants) pick(d *device, groups []driver.BoundGroup, strip string)
 	var adj *adjust
 	for set, b := range v.base.pl.groups {
 		for _, e := range b.entries {
-			if e.kind != driver.BindSampledTexture || e.tex.sampleType != "float" {
+			if e.kind != driver.BindingSampledTexture || e.tex.sampleType != "float" {
 				continue
 			}
 			for i := range groups {
@@ -93,7 +93,7 @@ func (v *pipeVariants) pick(d *device, groups []driver.BoundGroup, strip string)
 					continue
 				}
 				f := u.Textures[0].Texture.(*texture).desc.Format
-				if f.IsDepth() || ((f == driver.R32Float || f == driver.Rg32Float || f == driver.Rgba32Float) && !d.feats["float32-filterable"]) {
+				if f.IsDepth() || ((f == driver.FormatR32Float || f == driver.FormatRg32Float || f == driver.FormatRgba32Float) && !d.feats["float32-filterable"]) {
 					if adj == nil {
 						adj = &adjust{unfilterable: map[[2]uint32]bool{}, nonFiltering: true}
 					}
@@ -139,13 +139,13 @@ func (d *device) getBGL(entries []bglEntry) (*bgl, error) {
 	for i, e := range entries {
 		ent := map[string]any{"binding": e.binding, "visibility": e.vis}
 		switch e.kind {
-		case driver.BindConstantBuffer:
+		case driver.BindingConstantBuffer:
 			ent["buffer"] = obj("type", "uniform", "hasDynamicOffset", e.dynamic)
-		case driver.BindReadOnlyStorageBuffer:
+		case driver.BindingReadOnlyStorageBuffer:
 			ent["buffer"] = obj("type", "read-only-storage", "hasDynamicOffset", e.dynamic)
-		case driver.BindStorageBuffer:
+		case driver.BindingStorageBuffer:
 			ent["buffer"] = obj("type", "storage", "hasDynamicOffset", e.dynamic)
-		case driver.BindSampler:
+		case driver.BindingSampler:
 			t := "filtering"
 			if e.tex.comparison {
 				t = "comparison"
@@ -153,9 +153,9 @@ func (d *device) getBGL(entries []bglEntry) (*bgl, error) {
 				t = "non-filtering"
 			}
 			ent["sampler"] = obj("type", t)
-		case driver.BindSampledTexture:
+		case driver.BindingSampledTexture:
 			ent["texture"] = obj("sampleType", e.tex.sampleType, "viewDimension", e.tex.dim, "multisampled", e.tex.multi)
-		case driver.BindStorageTexture:
+		case driver.BindingStorageTexture:
 			ent["storageTexture"] = obj("access", e.tex.access, "format", e.tex.format, "viewDimension", e.tex.dim)
 		}
 		if e.push {
@@ -226,7 +226,7 @@ func (d *device) buildLayout(l *pipelineLayout, stages []stageSrc, adj *adjust) 
 			if dc.space != "uniform" || l.desc.PushSize == 0 {
 				return nil, &driver.InvalidError{Arg: "layout", Msg: fmt.Sprintf("has no binding at set %d binding %d, which the shader declares (%s)", s.g, s.b, dc.name)}
 			}
-			e.kind, e.push, e.dynamic = driver.BindConstantBuffer, true, true
+			e.kind, e.push, e.dynamic = driver.BindingConstantBuffer, true, true
 			pl.pushSet, pl.pushBind = int(s.g), s.b
 			perGroup[s.g] = append(perGroup[s.g], e)
 			continue
@@ -234,13 +234,13 @@ func (d *device) buildLayout(l *pipelineLayout, stages []stageSrc, adj *adjust) 
 		e.dynamic = lb.Dynamic
 		switch {
 		case strings.HasPrefix(dc.typ, "binding_array"):
-			return nil, &driver.UnsupportedError{Capability: "BindingArrays", Expected: "no binding arrays", Actual: dc.name + " is " + dc.typ}
+			return nil, &driver.UnsupportedError{Capability: driver.CapabilityBindingArrays, Detail: "expected no binding arrays; actual " + dc.name + " is " + dc.typ}
 		case dc.space == "uniform":
-			e.kind = driver.BindConstantBuffer
+			e.kind = driver.BindingConstantBuffer
 		case dc.space == "storage":
-			e.kind = driver.BindStorageBuffer
+			e.kind = driver.BindingStorageBuffer
 			if dc.access == "read" {
-				e.kind = driver.BindReadOnlyStorageBuffer
+				e.kind = driver.BindingReadOnlyStorageBuffer
 			}
 		default:
 			ti, ok := parseTexType(dc.typ)
@@ -249,11 +249,11 @@ func (d *device) buildLayout(l *pipelineLayout, stages []stageSrc, adj *adjust) 
 			}
 			switch ti.kind {
 			case "sampler":
-				e.kind = driver.BindSampler
+				e.kind = driver.BindingSampler
 			case "storage":
-				e.kind = driver.BindStorageTexture
+				e.kind = driver.BindingStorageTexture
 			default:
-				e.kind = driver.BindSampledTexture
+				e.kind = driver.BindingSampledTexture
 				if ti.sampleType == "float" && (!samplesTexture(srcOf[s], dc.name) || (adj != nil && adj.unfilterable[[2]uint32{s.g, s.b}])) {
 					ti.sampleType = "unfilterable-float"
 				}
@@ -292,7 +292,7 @@ func (*computePipeline) Close() error                         { return nil }
 func (d *device) wgslEntry(code [driver.NumCodeTargets][]byte, fn [driver.NumCodeTargets]string, entry string) (string, string, error) {
 	c := code[driver.CodeWGSL]
 	if len(c) == 0 {
-		return "", "", &driver.UnsupportedError{Capability: "ShaderCode", Expected: "WGSL", Actual: "the shader has no WGSL code"}
+		return "", "", &driver.UnsupportedError{Capability: driver.CapabilityShaderCode, Detail: "expected WGSL; actual the shader has no WGSL code"}
 	}
 	name := fn[driver.CodeWGSL]
 	if name == "" {
@@ -393,12 +393,12 @@ func (g *bindGroup) instance(b *bgl, pl *pipeLayout) (js.Value, error) {
 			return js.Undefined(), &driver.InvalidError{Arg: "bind group", Msg: fmt.Sprintf("has no entry for binding %d, which the shader declares", e.binding)}
 		}
 		switch e.kind {
-		case driver.BindSampler:
+		case driver.BindingSampler:
 			if len(u.Samplers) == 0 {
 				return js.Undefined(), &driver.InvalidError{Arg: "bind group", Msg: fmt.Sprintf("binding %d needs a sampler", e.binding)}
 			}
 			ent["resource"] = u.Samplers[0].(*sampler).js
-		case driver.BindSampledTexture, driver.BindStorageTexture:
+		case driver.BindingSampledTexture, driver.BindingStorageTexture:
 			if len(u.Textures) == 0 {
 				return js.Undefined(), &driver.InvalidError{Arg: "bind group", Msg: fmt.Sprintf("binding %d needs a texture", e.binding)}
 			}
@@ -532,11 +532,11 @@ func (d *device) encodeComputePass(enc js.Value, p driver.ComputePass) error {
 }
 
 func (d *device) CreateQuerySet(uint32) (driver.QuerySet, error) {
-	return nil, &driver.UnsupportedError{Capability: "Timestamps", Expected: "timestamp queries", Actual: "the WebGPU backend reports no timestamps"}
+	return nil, &driver.UnsupportedError{Capability: driver.CapabilityTimestamps, Detail: "expected timestamp queries; actual the WebGPU backend reports no timestamps"}
 }
 
 func (d *device) ReadQueries(driver.QuerySet, uint32, []uint64) (bool, error) {
-	return false, &driver.UnsupportedError{Capability: "Timestamps", Expected: "timestamp queries", Actual: "the WebGPU backend reports no timestamps"}
+	return false, &driver.UnsupportedError{Capability: driver.CapabilityTimestamps, Detail: "expected timestamp queries; actual the WebGPU backend reports no timestamps"}
 }
 
 // Submit encodes the commands into one command buffer and queues it.

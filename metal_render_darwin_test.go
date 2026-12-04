@@ -162,7 +162,7 @@ func mtQuadsFrame(t testing.TB, d *onegpu.Device, vs, ps *shader.Entry, w, h uin
 			v = append(v, rdFloats(c[0], c[1], 1, 1, 1, 0.75, c[2], c[3])...)
 		}
 	}
-	if f.vb, err = d.CreateBuffer(onegpu.BufferDesc{Size: uint64(len(v)), Usage: onegpu.UsageVertex | onegpu.UsageCopyDst}); err != nil {
+	if f.vb, err = d.CreateBuffer(onegpu.BufferDesc{Size: uint64(len(v)), Usage: onegpu.BufferVertex | onegpu.BufferCopyDst}); err != nil {
 		t.Fatal(err)
 	}
 	if err := d.WriteBuffer(f.vb, 0, v); err != nil {

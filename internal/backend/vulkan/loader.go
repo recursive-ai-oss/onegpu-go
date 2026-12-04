@@ -11,8 +11,8 @@ import (
 	"unsafe"
 
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/ffi"
 	"recursiveai.org/go/onegpu/internal/backend/vulkan/internal/vk"
+	"recursiveai.org/go/onegpu/internal/ffi"
 )
 
 // vkLoader is the system Vulkan loader library, loaded once per process.
@@ -83,7 +83,7 @@ func vkResultError(op string, r vk.Result) error {
 	case vk.ErrorOutOfHostMemory, vk.ErrorOutOfDeviceMemory:
 		return fmt.Errorf("%s: %s: %w", op, vkResultName(r), driver.ErrOutOfMemory)
 	case vk.ErrorDeviceLost:
-		return &driver.LostError{Info: driver.LostInfo{Reason: driver.LostReported, Operation: op, Message: vkResultName(r)}}
+		return &driver.LostError{Info: driver.LostInfo{Reason: driver.LostReported, Op: op, Msg: vkResultName(r)}}
 	}
 	return fmt.Errorf("%s: %s: %w", op, vkResultName(r), driver.ErrCommandFailed)
 }

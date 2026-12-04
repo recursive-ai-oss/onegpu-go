@@ -389,7 +389,7 @@ func (w *fragWorker) mergeSample(px, py, s int, z float64, out *laneOut, front b
 		}
 		if ct.format.IsInteger() {
 			var t texel.Texel
-			if desc.Mask == driver.MaskAll {
+			if desc.Mask == driver.ColorWriteAll {
 				t.I = out.ints[i]
 			} else {
 				t = ct.img.Texel(ct.mip, ct.layer, px, py, 0, s)
@@ -404,7 +404,7 @@ func (w *fragWorker) mergeSample(px, py, s int, z float64, out *laneOut, front b
 		}
 		src := out.color[i]
 		var dst texel.Texel
-		needDst := desc.Blend != nil || desc.Mask != driver.MaskAll
+		needDst := desc.Blend != nil || desc.Mask != driver.ColorWriteAll
 		if needDst {
 			dst = ct.img.Texel(ct.mip, ct.layer, px, py, 0, s)
 		}
@@ -439,7 +439,7 @@ func (w *fragWorker) quantizeDepth(z float64, f driver.Format) float64 {
 		z = 0
 	}
 	switch f {
-	case driver.Depth16Unorm:
+	case driver.FormatDepth16Unorm:
 		return math.Floor(float64(z*65535)+0.5) / 65535
 	}
 	return float64(float32(z))
@@ -447,38 +447,38 @@ func (w *fragWorker) quantizeDepth(z float64, f driver.Format) float64 {
 
 func blendFactor(f driver.BlendFactor, src, dst, cc [4]float64) [4]float64 {
 	switch f {
-	case driver.FactorZero:
+	case driver.BlendFactorZero:
 		return [4]float64{}
-	case driver.FactorOne:
+	case driver.BlendFactorOne:
 		return [4]float64{1, 1, 1, 1}
-	case driver.FactorSrc:
+	case driver.BlendFactorSrc:
 		return src
-	case driver.FactorOneMinusSrc:
+	case driver.BlendFactorOneMinusSrc:
 		return [4]float64{1 - src[0], 1 - src[1], 1 - src[2], 1 - src[3]}
-	case driver.FactorSrcAlpha:
+	case driver.BlendFactorSrcAlpha:
 		return [4]float64{src[3], src[3], src[3], src[3]}
-	case driver.FactorOneMinusSrcAlpha:
+	case driver.BlendFactorOneMinusSrcAlpha:
 		a := 1 - src[3]
 		return [4]float64{a, a, a, a}
-	case driver.FactorDst:
+	case driver.BlendFactorDst:
 		return dst
-	case driver.FactorOneMinusDst:
+	case driver.BlendFactorOneMinusDst:
 		return [4]float64{1 - dst[0], 1 - dst[1], 1 - dst[2], 1 - dst[3]}
-	case driver.FactorDstAlpha:
+	case driver.BlendFactorDstAlpha:
 		return [4]float64{dst[3], dst[3], dst[3], dst[3]}
-	case driver.FactorOneMinusDstAlpha:
+	case driver.BlendFactorOneMinusDstAlpha:
 		a := 1 - dst[3]
 		return [4]float64{a, a, a, a}
-	case driver.FactorSrcAlphaSaturated:
+	case driver.BlendFactorSrcAlphaSaturated:
 		f := math.Min(src[3], 1-dst[3])
 		return [4]float64{f, f, f, 1}
-	case driver.FactorConstant:
+	case driver.BlendFactorConstant:
 		return cc
-	case driver.FactorOneMinusConstant:
+	case driver.BlendFactorOneMinusConstant:
 		return [4]float64{1 - cc[0], 1 - cc[1], 1 - cc[2], 1 - cc[3]}
-	case driver.FactorConstantAlpha:
+	case driver.BlendFactorConstantAlpha:
 		return [4]float64{cc[3], cc[3], cc[3], cc[3]}
-	case driver.FactorOneMinusConstantAlpha:
+	case driver.BlendFactorOneMinusConstantAlpha:
 		a := 1 - cc[3]
 		return [4]float64{a, a, a, a}
 	}
@@ -487,13 +487,13 @@ func blendFactor(f driver.BlendFactor, src, dst, cc [4]float64) [4]float64 {
 
 func blendOp(op driver.BlendOp, s, d, sf, df float64) float64 {
 	switch op {
-	case driver.BlendSubtract:
+	case driver.BlendOpSubtract:
 		return float64(s*sf) - float64(d*df)
-	case driver.BlendReverseSubtract:
+	case driver.BlendOpReverseSubtract:
 		return float64(d*df) - float64(s*sf)
-	case driver.BlendMin:
+	case driver.BlendOpMin:
 		return math.Min(s, d)
-	case driver.BlendMax:
+	case driver.BlendOpMax:
 		return math.Max(s, d)
 	}
 	return float64(s*sf) + float64(d*df)

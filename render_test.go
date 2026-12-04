@@ -53,7 +53,7 @@ func rdNewScene(t *testing.T, w, h uint32, verts []byte, mod func(*onegpu.Graphi
 	if err != nil {
 		t.Fatal(err)
 	}
-	vb, err := d.CreateBuffer(onegpu.BufferDesc{Size: uint64(len(verts)), Usage: onegpu.UsageVertex | onegpu.UsageCopyDst})
+	vb, err := d.CreateBuffer(onegpu.BufferDesc{Size: uint64(len(verts)), Usage: onegpu.BufferVertex | onegpu.BufferCopyDst})
 	if err != nil {
 		t.Fatal(err)
 	}

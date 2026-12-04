@@ -109,7 +109,7 @@ func TestD3D12DrawBlendFullscreen(t *testing.T) {
 	for _, p := range [][2]float32{{-1, 1}, {-1, -3}, {3, 1}} {
 		v = append(v, dxFloats(p[0], p[1], 0, 1, 0, 0, 0.5)...)
 	}
-	vb, err := d.CreateBuffer(onegpu.BufferDesc{Size: uint64(len(v)), Usage: onegpu.UsageVertex | onegpu.UsageCopyDst})
+	vb, err := d.CreateBuffer(onegpu.BufferDesc{Size: uint64(len(v)), Usage: onegpu.BufferVertex | onegpu.BufferCopyDst})
 	if err != nil {
 		t.Fatal(err)
 	}

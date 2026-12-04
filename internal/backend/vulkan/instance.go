@@ -9,8 +9,8 @@ import (
 	"unsafe"
 
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/ffi"
 	"recursiveai.org/go/onegpu/internal/backend/vulkan/internal/vk"
+	"recursiveai.org/go/onegpu/internal/ffi"
 )
 
 const vkValidationLayer = "VK_LAYER_KHRONOS_validation"
@@ -227,15 +227,15 @@ func vkMessengerInfo() vk.DebugUtilsMessengerCreateInfoEXT {
 func vkAdapterKind(t vk.PhysicalDeviceType) driver.AdapterKind {
 	switch t {
 	case vk.PhysicalDeviceTypeDiscreteGpu:
-		return driver.KindDiscrete
+		return driver.AdapterDiscrete
 	case vk.PhysicalDeviceTypeIntegratedGpu:
-		return driver.KindIntegrated
+		return driver.AdapterIntegrated
 	case vk.PhysicalDeviceTypeVirtualGpu:
-		return driver.KindVirtual
+		return driver.AdapterVirtual
 	case vk.PhysicalDeviceTypeCpu:
-		return driver.KindSoftware
+		return driver.AdapterSoftware
 	}
-	return driver.KindOther
+	return driver.AdapterOther
 }
 
 // enumerate lists the physical devices that offer Vulkan 1.2 and a compute queue. The order is the loader's; the root

@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/ffi"
 	"recursiveai.org/go/onegpu/internal/backend/vulkan/internal/vk"
+	"recursiveai.org/go/onegpu/internal/ffi"
 )
 
 // vkSwapchain implements driver.Swapchain: the images of one window, rebuilt when the window changes size.
@@ -44,7 +44,7 @@ func (d *vkDevice) CreateSwapchain(desc driver.SwapchainDesc) (driver.Swapchain,
 		return nil, err
 	}
 	if !d.swapchain {
-		return nil, &driver.UnsupportedError{Capability: "Surface", Expected: "VK_KHR_swapchain", Actual: "the loader or device lacks it"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilitySurface, Detail: "expected VK_KHR_swapchain; actual the loader or device lacks it"}
 	}
 	s := &vkSwapchain{d: d, desc: desc, wantW: desc.Width, wantH: desc.Height, acquired: -1, dirty: true}
 	if err := s.createSurface(); err != nil {
@@ -61,7 +61,7 @@ func (d *vkDevice) CreateSwapchain(desc driver.SwapchainDesc) (driver.Swapchain,
 		return fail(d.surfaceErr("vkGetPhysicalDeviceSurfaceSupportKHR", r))
 	}
 	if ok == 0 {
-		return fail(&driver.UnsupportedError{Capability: "Present", Expected: "presentation to this window", Actual: "the adapter's queue cannot present to it"})
+		return fail(&driver.UnsupportedError{Capability: driver.CapabilityPresent, Detail: "expected presentation to this window; actual the adapter's queue cannot present to it"})
 	}
 	if err := s.chooseFormat(); err != nil {
 		return fail(err)
@@ -91,7 +91,7 @@ func (s *vkSwapchain) createSurface() error {
 	switch src.Kind {
 	case driver.SurfaceX11:
 		if !has("VK_KHR_xlib_surface") {
-			return &driver.UnsupportedError{Capability: "Surface", Expected: "X11", Actual: "the Vulkan loader has no VK_KHR_xlib_surface"}
+			return &driver.UnsupportedError{Capability: driver.CapabilitySurface, Detail: "expected X11; actual the Vulkan loader has no VK_KHR_xlib_surface"}
 		}
 		ci := vk.NewXlibSurfaceCreateInfoKHR()
 		ci.Dpy, ci.Window = ffi.Ptr(src.Display), uintptr(src.Window)
@@ -99,14 +99,14 @@ func (s *vkSwapchain) createSurface() error {
 		runtime.KeepAlive(&ci)
 	case driver.SurfaceWayland:
 		if !has("VK_KHR_wayland_surface") {
-			return &driver.UnsupportedError{Capability: "Surface", Expected: "Wayland", Actual: "the Vulkan loader has no VK_KHR_wayland_surface"}
+			return &driver.UnsupportedError{Capability: driver.CapabilitySurface, Detail: "expected Wayland; actual the Vulkan loader has no VK_KHR_wayland_surface"}
 		}
 		ci := vk.NewWaylandSurfaceCreateInfoKHR()
 		ci.Display, ci.Surface = ffi.Ptr(src.Display), ffi.Ptr(uintptr(src.Window))
 		r = in.fns.CreateWaylandSurfaceKHR(in.handle, &ci, nil, &s.surface)
 		runtime.KeepAlive(&ci)
 	default:
-		return &driver.UnsupportedError{Capability: "Surface", Expected: src.Kind.String(), Actual: "this backend presents to X11 and Wayland windows on Linux"}
+		return &driver.UnsupportedError{Capability: driver.CapabilitySurface, Detail: "expected " + src.Kind.String() + "; actual this backend presents to X11 and Wayland windows on Linux"}
 	}
 	if r != vk.Success {
 		return d.surfaceErr("vkCreate"+src.Kind.String()+"SurfaceKHR", r)
@@ -121,7 +121,7 @@ func (d *vkDevice) surfaceErr(op string, r vk.Result) error {
 	case vk.ErrorSurfaceLostKHR:
 		return fmt.Errorf("%s: %w", op, driver.ErrSurfaceLost)
 	case vk.ErrorNativeWindowInUseKHR:
-		return &driver.UnsupportedError{Capability: "Present", Expected: "a window no other API draws to", Actual: "the window is in use"}
+		return &driver.UnsupportedError{Capability: driver.CapabilityPresent, Detail: "expected a window no other API draws to; actual the window is in use"}
 	}
 	return d.fail(op, r)
 }
@@ -139,9 +139,9 @@ func (s *vkSwapchain) chooseFormat() error {
 		}
 		fs = fs[:n]
 	}
-	want := []driver.Format{driver.Bgra8Unorm, driver.Rgba8Unorm}
+	want := []driver.Format{driver.FormatBgra8Unorm, driver.FormatRgba8Unorm}
 	if s.desc.Srgb {
-		want = []driver.Format{driver.Bgra8UnormSrgb, driver.Rgba8UnormSrgb}
+		want = []driver.Format{driver.FormatBgra8UnormSrgb, driver.FormatRgba8UnormSrgb}
 	}
 	for _, w := range want {
 		for _, f := range fs {
@@ -151,7 +151,7 @@ func (s *vkSwapchain) chooseFormat() error {
 			}
 		}
 	}
-	return &driver.UnsupportedError{Capability: "SwapchainFormat", Expected: want[0].String() + " or " + want[1].String(), Actual: "the surface lists neither"}
+	return &driver.UnsupportedError{Capability: driver.CapabilitySwapchainFormat, Detail: "expected " + want[0].String() + " or " + want[1].String() + "; actual the surface lists neither"}
 }
 
 func (s *vkSwapchain) chooseMode() error {
@@ -205,7 +205,7 @@ func (s *vkSwapchain) imageUsage(caps *vk.SurfaceCapabilitiesKHR) error {
 		u |= vk.ImageUsageStorageBit
 	}
 	if u&^caps.SupportedUsageFlags != 0 {
-		return &driver.UnsupportedError{Capability: "SwapchainUsage", Expected: vkUsageNames(driver.TextureRenderTarget | e), Actual: "the surface's images do not support it"}
+		return &driver.UnsupportedError{Capability: driver.CapabilitySwapchainUsage, Detail: "expected " + vkUsageNames(driver.TextureRenderTarget|e) + "; actual the surface's images do not support it"}
 	}
 	s.usage = u
 	return nil

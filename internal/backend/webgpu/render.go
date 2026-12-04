@@ -33,8 +33,8 @@ func compareName(c driver.CompareFunc) string {
 
 func blendComponent(c driver.BlendComponent, color bool) (js.Value, error) {
 	for _, f := range []driver.BlendFactor{c.Src, c.Dst} {
-		if color && (f == driver.FactorConstantAlpha || f == driver.FactorOneMinusConstantAlpha) {
-			return js.Value{}, &driver.UnsupportedError{Capability: "BlendFactor", Expected: "a blend factor WebGPU has", Actual: "the constant alpha as a color factor (WebGPU 10.3.5)"}
+		if color && (f == driver.BlendFactorConstantAlpha || f == driver.BlendFactorOneMinusConstantAlpha) {
+			return js.Value{}, &driver.UnsupportedError{Capability: driver.CapabilityBlendFactor, Detail: "expected a blend factor WebGPU has; actual the constant alpha as a color factor (WebGPU 10.3.5)"}
 		}
 	}
 	return obj("srcFactor", factorNames[c.Src], "dstFactor", factorNames[c.Dst], "operation", blendOps[c.Op]), nil
@@ -66,10 +66,10 @@ func (d *device) CreateGraphicsPipeline(desc driver.GraphicsPipelineDesc) (gp dr
 		stages = append(stages, stageSrc{pcode, visFragment})
 	}
 	if desc.Polygon != driver.PolygonFill {
-		return nil, &driver.UnsupportedError{Capability: "FillModeNonSolid", Expected: "line or point polygon mode", Actual: "WebGPU rasterizes triangles filled only"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilityFillModeNonSolid, Detail: "expected line or point polygon mode; actual WebGPU rasterizes triangles filled only"}
 	}
 	if desc.DepthClamp && !d.feats["depth-clip-control"] {
-		return nil, &driver.UnsupportedError{Capability: "DepthClamp", Expected: "depth clamp", Actual: "the adapter lacks depth-clip-control"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilityDepthClamp, Detail: "expected depth clamp; actual the adapter lacks depth-clip-control"}
 	}
 	layout := desc.Layout.(*pipelineLayout)
 	var targets []any
@@ -95,12 +95,12 @@ func (d *device) CreateGraphicsPipeline(desc driver.GraphicsPipelineDesc) (gp dr
 			attrs = append(attrs, obj("format", a.Format, "offset", a.Offset, "shaderLocation", a.Location))
 		}
 		step := "vertex"
-		if vb.Step == driver.StepInstance {
+		if vb.Step == driver.StepModeInstance {
 			step = "instance"
 		}
 		vbufs = append(vbufs, obj("arrayStride", vb.Stride, "stepMode", step, "attributes", js.ValueOf(attrs)))
 	}
-	strip := desc.Topology == driver.TriangleStrip || desc.Topology == driver.LineStrip
+	strip := desc.Topology == driver.PrimitiveTriangleStrip || desc.Topology == driver.PrimitiveLineStrip
 	vmod := d.dev.Call("createShaderModule", obj("code", vcode, "label", desc.Label+" vertex"))
 	var pmod js.Value
 	if desc.HasPixel {
@@ -161,7 +161,7 @@ func (d *device) CreateGraphicsPipeline(desc driver.GraphicsPipelineDesc) (gp dr
 
 func loadOp(l driver.LoadOp) string {
 	switch l {
-	case driver.LoadLoad:
+	case driver.LoadKeep:
 		return "load"
 	}
 	return "clear"
@@ -248,10 +248,10 @@ func (d *device) encodeDraw(pass js.Value, dr *driver.Draw) error {
 	case driver.DrawIndexed:
 		pass.Call("drawIndexed", dr.Count, dr.Instances, dr.First, dr.BaseVertex, dr.FirstInstance)
 	case driver.DrawIndirect, driver.DrawIndexedIndirect:
-		size := uint64(driver.IndirectDrawSize)
+		size := uint64(driver.DrawIndirectArgsSize)
 		method := "drawIndirect"
 		if dr.Kind == driver.DrawIndexedIndirect {
-			size, method = driver.IndirectIndexedDrawSize, "drawIndexedIndirect"
+			size, method = driver.DrawIndexedIndirectArgsSize, "drawIndexedIndirect"
 		}
 		stride := uint64(dr.Stride)
 		if stride == 0 {

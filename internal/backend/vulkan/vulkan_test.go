@@ -110,7 +110,7 @@ func TestAdaptersAndCapabilities(t *testing.T) {
 func TestWriteReadRoundTrip(t *testing.T) {
 	d := vkTestOpen(t)
 	defer vkTestClose(t, d)
-	b, err := d.CreateBuffer(driver.BufferDesc{Size: 1 << 20, Usage: driver.UsageStorage | driver.UsageCopySrc | driver.UsageCopyDst})
+	b, err := d.CreateBuffer(driver.BufferDesc{Size: 1 << 20, Usage: driver.BufferStorage | driver.BufferCopySrc | driver.BufferCopyDst})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestWriteReadRoundTrip(t *testing.T) {
 		t.Fatal("read back differs from what was written")
 	}
 	// Copy between buffers.
-	b2, err := d.CreateBuffer(driver.BufferDesc{Size: 4096, Usage: driver.UsageStorage | driver.UsageCopyDst | driver.UsageCopySrc})
+	b2, err := d.CreateBuffer(driver.BufferDesc{Size: 4096, Usage: driver.BufferStorage | driver.BufferCopyDst | driver.BufferCopySrc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestLargeWriteAcrossStaging(t *testing.T) {
 	d := vkTestOpen(t)
 	defer vkTestClose(t, d)
 	const n = 100 << 20 // more than the staging budget
-	b, err := d.CreateBuffer(driver.BufferDesc{Size: n, Usage: driver.UsageStorage | driver.UsageCopySrc | driver.UsageCopyDst})
+	b, err := d.CreateBuffer(driver.BufferDesc{Size: n, Usage: driver.BufferStorage | driver.BufferCopySrc | driver.BufferCopyDst})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func TestOutOfMemory(t *testing.T) {
 	d := vkTestOpen(t)
 	defer vkTestClose(t, d)
 	max := d.Capabilities().Compute.MaxBufferBytes
-	b, err := d.CreateBuffer(driver.BufferDesc{Size: max, Usage: driver.UsageStorage})
+	b, err := d.CreateBuffer(driver.BufferDesc{Size: max, Usage: driver.BufferStorage})
 	if err == nil {
 		_ = b.Close()
 		t.Skip("the largest buffer fit")
@@ -213,7 +213,7 @@ func TestOutOfMemory(t *testing.T) {
 
 func TestCloseWithPendingRead(t *testing.T) {
 	d := vkTestOpen(t)
-	b, _ := d.CreateBuffer(driver.BufferDesc{Size: 64 << 10, Usage: driver.UsageStorage | driver.UsageCopySrc | driver.UsageCopyDst})
+	b, _ := d.CreateBuffer(driver.BufferDesc{Size: 64 << 10, Usage: driver.BufferStorage | driver.BufferCopySrc | driver.BufferCopyDst})
 	_ = d.Write(b, 0, bytes.Repeat([]byte{9}, 1000))
 	dst := make([]byte, 1000)
 	p, err := d.Read(b, 0, dst)
@@ -267,7 +267,7 @@ func TestLeakedBufferReported(t *testing.T) {
 	d := vkTestOpen(t).(*vkDevice)
 	other := vkTestOpen(t)
 	defer vkTestClose(t, other)
-	if _, err := d.CreateBuffer(driver.BufferDesc{Size: 64, Usage: driver.UsageStorage | driver.UsageCopySrc | driver.UsageCopyDst}); err != nil {
+	if _, err := d.CreateBuffer(driver.BufferDesc{Size: 64, Usage: driver.BufferStorage | driver.BufferCopySrc | driver.BufferCopyDst}); err != nil {
 		t.Fatal(err)
 	}
 	if err := d.Close(false); err != nil {
@@ -305,7 +305,7 @@ func TestWriteContextCancelledAtFullStaging(t *testing.T) {
 		t.Fatal("the Vulkan device does not implement driver.ContextDevice")
 	}
 	const n = 100 << 20 // more than the staging budget, so the write must wait for a chunk to come free
-	b, err := d.CreateBuffer(driver.BufferDesc{Size: n, Usage: driver.UsageStorage | driver.UsageCopySrc | driver.UsageCopyDst})
+	b, err := d.CreateBuffer(driver.BufferDesc{Size: n, Usage: driver.BufferStorage | driver.BufferCopySrc | driver.BufferCopyDst})
 	if err != nil {
 		t.Fatal(err)
 	}

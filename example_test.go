@@ -111,7 +111,7 @@ func ExampleRenderPass() {
 
 	// Three vertices (x, y, z, r, g, b, a): the lower-left half of the target, red.
 	vertices := []float32{-1, -1, 0, 1, 0, 0, 1, -1, 1, 0, 1, 0, 0, 1, 1, -1, 0, 1, 0, 0, 1}
-	vb, _ := onegpu.NewTypedBufferFrom(dev, vertices, onegpu.WithUsage(onegpu.UsageVertex|onegpu.UsageCopyDst))
+	vb, _ := onegpu.NewTypedBufferFrom(dev, vertices, onegpu.WithUsage(onegpu.BufferVertex|onegpu.BufferCopyDst))
 	target, _ := dev.NewTexture(onegpu.Texture2D(4, 4, onegpu.FormatRgba8Unorm, onegpu.TextureRenderTarget|onegpu.TextureCopySrc))
 
 	enc, _ := dev.NewEncoder()

@@ -28,7 +28,7 @@ func (d *device) acquireHeap(f *frame, typ int, n uint32) (*visibleHeap, error) 
 		limit = 64 // render target and depth views are never shader-visible; a pass uses at most nine
 	}
 	if n > limit {
-		return nil, &driver.UnsupportedError{Capability: "DescriptorHeap", Expected: fmt.Sprintf("at most %d descriptors in one pass", limit), Actual: fmt.Sprintf("%d", n)}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilityDescriptorHeap, Detail: "expected " + fmt.Sprintf("at most %d descriptors in one pass", limit) + "; actual " + fmt.Sprintf("%d", n)}
 	}
 	pool := d.heapPool[typ]
 	for i, h := range pool {

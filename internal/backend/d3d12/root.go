@@ -44,11 +44,11 @@ type rootState struct {
 
 func rangeClass(k driver.BindingKind) uint32 {
 	switch k {
-	case driver.BindConstantBuffer:
+	case driver.BindingConstantBuffer:
 		return rangeCBV
-	case driver.BindReadOnlyStorageBuffer, driver.BindSampledTexture:
+	case driver.BindingReadOnlyStorageBuffer, driver.BindingSampledTexture:
 		return rangeSRV
-	case driver.BindSampler:
+	case driver.BindingSampler:
 		return rangeSampler
 	}
 	return rangeUAV
@@ -251,9 +251,9 @@ func (u *useList) apply(f *frame) {
 // bufferState is the resource state a binding of the kind needs; graphics bindings are read by the pixel stage too.
 func bufferState(k driver.BindingKind, gfx bool) uint32 {
 	switch k {
-	case driver.BindConstantBuffer:
+	case driver.BindingConstantBuffer:
 		return stateConstant
-	case driver.BindReadOnlyStorageBuffer:
+	case driver.BindingReadOnlyStorageBuffer:
 		if gfx {
 			return stateNonPixelSRV | statePixelSRV
 		}
@@ -293,15 +293,15 @@ func collectUses(u *useList, rs *rootState, groups []driver.BoundGroup, gfx bool
 		b := rs.layout.desc.Bindings[e.binding]
 		ent := byset[b.Set].Group.(*bindGroup).entries[b.Binding]
 		switch b.Kind {
-		case driver.BindSampler:
-		case driver.BindSampledTexture, driver.BindStorageTexture:
+		case driver.BindingSampler:
+		case driver.BindingSampledTexture, driver.BindingStorageTexture:
 			for _, tv := range ent.textures {
 				t := tv.Texture.(*texture)
 				st := uint32(stateNonPixelSRV)
 				if gfx {
 					st |= statePixelSRV
 				}
-				if b.Kind == driver.BindStorageTexture {
+				if b.Kind == driver.BindingStorageTexture {
 					st = stateUAV
 				}
 				u.texture(t, st)
@@ -349,7 +349,7 @@ func (d *device) bindResources(f *frame, rs *rootState, sl rootSlots, groups []d
 		}
 		start := h.usedSV
 		switch b.Kind {
-		case driver.BindSampledTexture, driver.BindStorageTexture:
+		case driver.BindingSampledTexture, driver.BindingStorageTexture:
 			for j, tv := range ent.textures {
 				d.writeTextureView(tv, b.Kind, h.sv.cpu+uint64(start+uint32(j))*uint64(d.incSV))
 			}
@@ -358,9 +358,9 @@ func (d *device) bindResources(f *frame, rs *rootState, sl rootSlots, groups []d
 				v := bufferView{b: r.Buffer.(*buffer), offset: r.Offset + dyn, size: r.Size}
 				dst := h.sv.cpu + uint64(start+uint32(j))*uint64(d.incSV)
 				switch b.Kind {
-				case driver.BindConstantBuffer:
+				case driver.BindingConstantBuffer:
 					d.writeCBV(v, dst)
-				case driver.BindReadOnlyStorageBuffer:
+				case driver.BindingReadOnlyStorageBuffer:
 					d.writeBufferSRV(v, dst)
 				default:
 					d.writeBufferUAV(v, dst)

@@ -121,7 +121,7 @@ func ExampleGather_Axis() {
 	}
 	var ie *kernels.IndexError
 	if errors.As(st.Err(ctx), &ie) {
-		fmt.Println(ie.Operation, "position", ie.Position)
+		fmt.Println(ie.Op, "position", ie.Position)
 	}
 	// Output:
 	// 30 31

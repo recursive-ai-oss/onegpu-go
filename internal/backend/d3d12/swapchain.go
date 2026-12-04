@@ -49,7 +49,7 @@ type swapchain struct {
 // CreateSwapchain implements driver.SurfaceDevice.
 func (d *device) CreateSwapchain(desc driver.SwapchainDesc) (driver.Swapchain, error) {
 	if desc.Source.Kind != driver.SurfaceWin32 {
-		return nil, &driver.UnsupportedError{Capability: "Surface", Expected: "a Win32 window", Actual: desc.Source.Kind.String() + " (Direct3D 12 presents to Win32 windows)"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilitySurface, Detail: "expected a Win32 window; actual " + desc.Source.Kind.String() + " (Direct3D 12 presents to Win32 windows)"}
 	}
 	if err := d.lostError("CreateSwapchain"); err != nil {
 		return nil, err
@@ -58,9 +58,9 @@ func (d *device) CreateSwapchain(desc driver.SwapchainDesc) (driver.Swapchain, e
 	if !isWindow(hwnd) {
 		return nil, &driver.InvalidError{Arg: "src", Msg: fmt.Sprintf("%#x is not a window", hwnd)}
 	}
-	s := &swapchain{d: d, hwnd: hwnd, extra: desc.Extra, mode: desc.PresentMode, acquired: -1, format: driver.Bgra8Unorm}
+	s := &swapchain{d: d, hwnd: hwnd, extra: desc.Extra, mode: desc.PresentMode, acquired: -1, format: driver.FormatBgra8Unorm}
 	if desc.Srgb {
-		s.format = driver.Bgra8UnormSrgb
+		s.format = driver.FormatBgra8UnormSrgb
 	}
 	w, h := desc.Width, desc.Height
 	if cw, ch, ok := clientSize(hwnd); ok && cw > 0 && ch > 0 {
@@ -104,7 +104,7 @@ func (d *device) CreateSwapchain(desc driver.SwapchainDesc) (driver.Swapchain, e
 	sd.free()
 	if err := check(r); err != nil {
 		if desc.Extra&(driver.TextureSampled|driver.TextureStorage) != 0 {
-			return nil, &driver.UnsupportedError{Capability: "SwapchainUsage", Expected: "the requested backbuffer usage", Actual: err.Error()}
+			return nil, &driver.UnsupportedError{Capability: driver.CapabilitySwapchainUsage, Detail: "expected the requested backbuffer usage; actual " + err.Error()}
 		}
 		if !isWindow(hwnd) {
 			return nil, driver.ErrSurfaceLost
@@ -114,7 +114,7 @@ func (d *device) CreateSwapchain(desc driver.SwapchainDesc) (driver.Swapchain, e
 	s.sc = com(sc1).queryInterface(&iidIDXGISwapChain3)
 	com(sc1).release()
 	if s.sc == 0 {
-		return nil, &driver.UnsupportedError{Capability: "Present", Expected: "IDXGISwapChain3", Actual: "the swap chain lacks it"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilityPresent, Detail: "expected IDXGISwapChain3; actual the swap chain lacks it"}
 	}
 	fac.call(8, hwnd, dxgiMWANoAltEnter) // MakeWindowAssociation: the window never goes exclusive fullscreen on Alt+Enter
 	s.w, s.h = w, h

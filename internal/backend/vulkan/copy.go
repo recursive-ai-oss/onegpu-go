@@ -89,7 +89,7 @@ func (d *vkDevice) recordGenerateMips(g driver.GenerateMips) error {
 	t := g.Texture.(*vkTexture)
 	const need = vk.FormatFeatureBlitSrcBit | vk.FormatFeatureBlitDstBit | vk.FormatFeatureSampledImageFilterLinearBit
 	if t.features&need != need {
-		return &driver.UnsupportedError{Capability: "GenerateMipsFormat", Expected: "blit and linear filtering of " + t.desc.Format.String(), Actual: "the device lists no such features"}
+		return &driver.UnsupportedError{Capability: driver.CapabilityGenerateMipsFormat, Detail: "expected " + "blit and linear filtering of " + t.desc.Format.String() + "; actual the device lists no such features"}
 	}
 	layers := vkImageLayers(t.desc)
 	w, h, dp := int32(t.desc.Width), int32(t.desc.Height), int32(t.desc.Depth)

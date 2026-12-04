@@ -12,8 +12,8 @@ import (
 	"unsafe"
 
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/ffi"
 	"recursiveai.org/go/onegpu/internal/backend/metal/internal/objc"
+	"recursiveai.org/go/onegpu/internal/ffi"
 )
 
 var (
@@ -120,7 +120,7 @@ func (d *mtlDevice) CreateComputePipeline(desc driver.ComputePipelineDesc) (driv
 	}
 	code := desc.Code[driver.CodeMSL]
 	if len(code) == 0 {
-		return nil, &driver.UnsupportedError{Capability: "ShaderCode", Expected: "MSL", Actual: "no MSL code"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilityShaderCode, Detail: "expected MSL; actual no MSL code"}
 	}
 	if len(code) > mtlMaxSourceBytes {
 		return nil, &driver.InvalidError{Arg: "shader", Msg: fmt.Sprintf("MSL source of %d bytes is over the limit of %d", len(code), mtlMaxSourceBytes)}
@@ -196,7 +196,7 @@ func (d *mtlDevice) CreateComputePipeline(desc driver.ComputePipelineDesc) (driv
 		if wg := desc.Workgroup; uint64(wg[0])*uint64(wg[1])*uint64(wg[2]) > uint64(max) {
 			objc.Release(p.pso)
 			p.pso = 0
-			err = &driver.UnsupportedError{Capability: "MaxWorkgroupInvocations", Expected: u(uint64(wg[0]) * uint64(wg[1]) * uint64(wg[2])), Actual: u(uint64(max)) + " for this pipeline"}
+			err = &driver.UnsupportedError{Capability: driver.CapabilityMaxWorkgroupInvocations, Detail: "expected " + u(uint64(wg[0])*uint64(wg[1])*uint64(wg[2])) + "; actual " + u(uint64(max)) + " for this pipeline"}
 		}
 	})
 	if err != nil {
@@ -379,11 +379,11 @@ func (p *mtlPipeline) bindGroup(enc objc.ID, g driver.BoundGroup) {
 			continue
 		}
 		switch e.kind {
-		case driver.BindSampledTexture, driver.BindStorageTexture:
+		case driver.BindingSampledTexture, driver.BindingStorageTexture:
 			for j, t := range e.textures {
 				objc.Msg(enc, sSetTexture, t, uintptr(idx)+uintptr(j))
 			}
-		case driver.BindSampler:
+		case driver.BindingSampler:
 			for j, s := range e.samplers {
 				objc.Msg(enc, sSetSampler, s, uintptr(idx)+uintptr(j))
 			}
@@ -434,7 +434,7 @@ func (d *mtlDevice) CreateQuerySet(count uint32) (driver.QuerySet, error) {
 		return nil, err
 	}
 	if !d.caps.Timestamps {
-		return nil, &driver.UnsupportedError{Capability: "Timestamps", Expected: "timestamp counters", Actual: "none"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilityTimestamps, Detail: "expected timestamp counters; actual none"}
 	}
 	q := &mtlQuerySet{d: d, count: count, cbs: make([]objc.ID, count)}
 	var err error

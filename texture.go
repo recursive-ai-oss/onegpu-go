@@ -16,30 +16,30 @@ type Format = driver.Format
 // are tightly packed (see [Texture]).
 const (
 	FormatUndefined            = driver.FormatUndefined
-	FormatR8Unorm              = driver.R8Unorm
-	FormatRg8Unorm             = driver.Rg8Unorm
-	FormatRgba8Unorm           = driver.Rgba8Unorm
-	FormatRgba8UnormSrgb       = driver.Rgba8UnormSrgb
-	FormatBgra8Unorm           = driver.Bgra8Unorm
-	FormatBgra8UnormSrgb       = driver.Bgra8UnormSrgb
-	FormatR16Float             = driver.R16Float
-	FormatRg16Float            = driver.Rg16Float
-	FormatRgba16Float          = driver.Rgba16Float
-	FormatR32Float             = driver.R32Float
-	FormatRg32Float            = driver.Rg32Float
-	FormatRgba32Float          = driver.Rgba32Float
-	FormatR32Uint              = driver.R32Uint
-	FormatRg11B10Float         = driver.Rg11B10Float
-	FormatRgb10A2Unorm         = driver.Rgb10A2Unorm
-	FormatDepth16Unorm         = driver.Depth16Unorm
-	FormatDepth32Float         = driver.Depth32Float
-	FormatDepth32FloatStencil8 = driver.Depth32FloatStencil8
-	FormatR8Uint               = driver.R8Uint
-	FormatR16Uint              = driver.R16Uint
-	FormatRgba8Uint            = driver.Rgba8Uint
-	FormatRg32Uint             = driver.Rg32Uint
-	FormatRgba32Uint           = driver.Rgba32Uint
-	FormatR32Sint              = driver.R32Sint
+	FormatR8Unorm              = driver.FormatR8Unorm
+	FormatRg8Unorm             = driver.FormatRg8Unorm
+	FormatRgba8Unorm           = driver.FormatRgba8Unorm
+	FormatRgba8UnormSrgb       = driver.FormatRgba8UnormSrgb
+	FormatBgra8Unorm           = driver.FormatBgra8Unorm
+	FormatBgra8UnormSrgb       = driver.FormatBgra8UnormSrgb
+	FormatR16Float             = driver.FormatR16Float
+	FormatRg16Float            = driver.FormatRg16Float
+	FormatRgba16Float          = driver.FormatRgba16Float
+	FormatR32Float             = driver.FormatR32Float
+	FormatRg32Float            = driver.FormatRg32Float
+	FormatRgba32Float          = driver.FormatRgba32Float
+	FormatR32Uint              = driver.FormatR32Uint
+	FormatRg11B10Float         = driver.FormatRg11B10Float
+	FormatRgb10A2Unorm         = driver.FormatRgb10A2Unorm
+	FormatDepth16Unorm         = driver.FormatDepth16Unorm
+	FormatDepth32Float         = driver.FormatDepth32Float
+	FormatDepth32FloatStencil8 = driver.FormatDepth32FloatStencil8
+	FormatR8Uint               = driver.FormatR8Uint
+	FormatR16Uint              = driver.FormatR16Uint
+	FormatRgba8Uint            = driver.FormatRgba8Uint
+	FormatRg32Uint             = driver.FormatRg32Uint
+	FormatRgba32Uint           = driver.FormatRgba32Uint
+	FormatR32Sint              = driver.FormatR32Sint
 )
 
 // ParseFormat returns the format a name such as "Rgba8Unorm" spells, as [Format.String] writes it.
@@ -209,7 +209,7 @@ func (d *Device) textureBackend(op string) (driver.TextureDevice, error) {
 	}
 	td, ok := d.be.(driver.TextureDevice)
 	if !ok {
-		return nil, &UnsupportedError{Capability: "Textures", Expected: "textures", Actual: "backend " + d.backend + " has none"}
+		return nil, &UnsupportedError{Capability: CapabilityTextures, Detail: "expected textures; actual " + "backend " + d.backend + " has none"}
 	}
 	return td, nil
 }
@@ -249,8 +249,8 @@ func (d *Device) NewTexture(desc TextureDesc) (*Texture, error) {
 	return &Texture{dev: d, be: be, desc: desc}, nil
 }
 
-func limitErr(name string, got uint64, max uint32) error {
-	return &UnsupportedError{Capability: name, Expected: u64s(got), Actual: u64s(uint64(max)), Limit: true}
+func limitErr(name Capability, got uint64, max uint32) error {
+	return &UnsupportedError{Capability: name, Need: got, Have: uint64(max), Limit: true}
 }
 
 func (d *Device) checkTextureDesc(op string, t TextureDesc) error {
@@ -301,23 +301,23 @@ func (d *Device) checkTextureDesc(op string, t TextureDesc) error {
 		if m := caps.MaxTextureSize3D; m != 0 {
 			for _, v := range []uint32{t.Width, t.Height, t.Depth} {
 				if v > m {
-					return limitErr("MaxTextureSize3D", uint64(v), m)
+					return limitErr(CapabilityMaxTextureSize3D, uint64(v), m)
 				}
 			}
 		}
 	} else {
 		if m := caps.MaxTextureSize; m != 0 && (t.Width > m || t.Height > m) {
-			return limitErr("MaxTextureSize", uint64(max(t.Width, t.Height)), m)
+			return limitErr(CapabilityMaxTextureSize, uint64(max(t.Width, t.Height)), m)
 		}
 	}
 	if m := caps.MaxArrayLayers; m != 0 && t.Layers > m {
-		return limitErr("MaxArrayLayers", uint64(t.Layers), m)
+		return limitErr(CapabilityMaxArrayLayers, uint64(t.Layers), m)
 	}
 	if full := FullMipCount(t.Width, t.Height, t.Depth); t.Mips > full {
 		return shape("mips", fmt.Sprintf("%d levels exceed the %d of a full chain for %dx%dx%d", t.Mips, full, t.Width, t.Height, t.Depth))
 	}
 	if t.Usage&TextureStorage != 0 && !t.Format.CanStore() {
-		return &UnsupportedError{Capability: "TextureStorageFormat", Expected: "storage usage of " + t.Format.String(), Actual: "sRGB, depth and Rg11B10Float formats cannot be stored to"}
+		return &UnsupportedError{Capability: CapabilityTextureStorageFormat, Detail: "expected " + "storage usage of " + t.Format.String() + "; actual sRGB, depth and Rg11B10Float formats cannot be stored to"}
 	}
 	if t.SampleCount != 1 {
 		n := t.SampleCount
@@ -331,7 +331,7 @@ func (d *Device) checkTextureDesc(op string, t TextureDesc) error {
 			return shape("usage", "a multisampled texture is a render target and cannot be a storage texture")
 		}
 		if m := caps.MaxSampleCount; n > m {
-			return limitErr("MaxSampleCount", uint64(n), m)
+			return limitErr(CapabilityMaxSampleCount, uint64(n), m)
 		}
 	}
 	return nil
@@ -382,7 +382,7 @@ func regionBytes(t *Texture, r TextureRegion) uint64 {
 
 func notMultisampled(op string, t *Texture, name string) error {
 	if t.desc.SampleCount > 1 {
-		return &UnsupportedError{Capability: "MultisampledTextureAccess", Expected: name + " of a texture with one sample", Actual: "a multisampled texture; resolve it to read it"}
+		return &UnsupportedError{Capability: CapabilityMultisampledTextureAccess, Detail: "expected " + name + " of a texture with one sample" + "; actual a multisampled texture; resolve it to read it"}
 	}
 	return nil
 }

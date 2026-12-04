@@ -245,7 +245,7 @@ func (s *drawSetup) depthBias(p *prim) float64 {
 	m := math.Max(math.Abs(p.dzdx), math.Abs(p.dzdy))
 	var r float64
 	switch s.depthFormat {
-	case driver.Depth16Unorm:
+	case driver.FormatDepth16Unorm:
 		r = 1.0 / 65535
 	default:
 		zmax := math.Max(math.Abs(p.z[0]), math.Max(math.Abs(p.z[1]), math.Abs(p.z[2])))

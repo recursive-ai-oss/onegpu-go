@@ -36,7 +36,7 @@ func dxOpen(t testing.TB) *onegpu.Device {
 	} else {
 		hw := false
 		for _, a := range list {
-			hw = hw || a.Kind != onegpu.KindSoftware
+			hw = hw || a.Kind != onegpu.AdapterSoftware
 		}
 		if !hw {
 			opts = append(opts, onegpu.WithAdapter("software"))

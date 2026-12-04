@@ -105,7 +105,7 @@ func quadsFrameOn(b *testing.B, d *onegpu.Device, w, h uint32, n int, side float
 			v = append(v, rdFloats(c[0], c[1], 1, 1, 1, 0.75, c[2], c[3])...)
 		}
 	}
-	if f.vb, err = d.CreateBuffer(onegpu.BufferDesc{Size: uint64(len(v)), Usage: onegpu.UsageVertex | onegpu.UsageCopyDst}); err != nil {
+	if f.vb, err = d.CreateBuffer(onegpu.BufferDesc{Size: uint64(len(v)), Usage: onegpu.BufferVertex | onegpu.BufferCopyDst}); err != nil {
 		b.Fatal(err)
 	}
 	if err := d.WriteBuffer(f.vb, 0, v); err != nil {

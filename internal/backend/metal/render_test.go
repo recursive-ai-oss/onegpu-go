@@ -48,7 +48,7 @@ func rtPipeline(t *testing.T, d driver.Device, mod func(*driver.GraphicsPipeline
 		Pixel:  driver.ShaderCode{Entry: "fmain", Code: rtCode(rtVS), Function: rtFn("fmain")},
 		VertexBuffers: []driver.VertexBufferLayout{{Stride: 24, Attributes: []driver.VertexAttribute{
 			{Location: 0, Format: "float32x2", Offset: 0}, {Location: 1, Format: "float32x4", Offset: 8}}}},
-		Colors:  []driver.ColorTarget{{Format: driver.Rgba8Unorm, Mask: driver.MaskAll}},
+		Colors:  []driver.ColorTarget{{Format: driver.FormatRgba8Unorm, Mask: driver.ColorWriteAll}},
 		Samples: 1,
 	}
 	if mod != nil {
@@ -64,7 +64,7 @@ func rtPipeline(t *testing.T, d driver.Device, mod func(*driver.GraphicsPipeline
 
 func rtVertices(t *testing.T, d driver.Device, v []float32) driver.Buffer {
 	t.Helper()
-	b, err := d.CreateBuffer(driver.BufferDesc{Size: uint64(len(v) * 4), Usage: driver.UsageVertex | driver.UsageCopyDst | driver.UsageIndirect})
+	b, err := d.CreateBuffer(driver.BufferDesc{Size: uint64(len(v) * 4), Usage: driver.BufferVertex | driver.BufferCopyDst | driver.BufferIndirect})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func rtVertices(t *testing.T, d driver.Device, v []float32) driver.Buffer {
 func rtTexture(t *testing.T, d driver.Device, w, h, samples uint32) driver.Texture {
 	t.Helper()
 	tex, err := d.(driver.TextureDevice).CreateTexture(driver.TextureDesc{Width: w, Height: h, Depth: 1, Layers: 1, Mips: 1, Samples: samples,
-		Format: driver.Rgba8Unorm, Usage: driver.TextureRenderTarget | driver.TextureCopySrc | driver.TextureSampled})
+		Format: driver.FormatRgba8Unorm, Usage: driver.TextureRenderTarget | driver.TextureCopySrc | driver.TextureSampled})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestRenderIndexedAndIndirect(t *testing.T) {
 		v = append(v, corner(c[0], c[1])...)
 	}
 	vbuf := rtVertices(t, d, v)
-	ib, err := d.CreateBuffer(driver.BufferDesc{Size: 64, Usage: driver.UsageIndex | driver.UsageCopyDst | driver.UsageIndirect})
+	ib, err := d.CreateBuffer(driver.BufferDesc{Size: 64, Usage: driver.BufferIndex | driver.BufferCopyDst | driver.BufferIndirect})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestRenderIndexedAndIndirect(t *testing.T) {
 		}
 	}
 	idx := rtDraw(p, vbuf, 6, 4, 4)
-	idx.Kind, idx.Index, idx.BaseVertex = driver.DrawIndexed, &driver.IndexBinding{Buffer: ib, Size: 12, Format: driver.Index16}, 1
+	idx.Kind, idx.Index, idx.BaseVertex = driver.DrawIndexed, &driver.IndexBinding{Buffer: ib, Size: 12, Format: driver.IndexUint16}, 1
 	check("indexed", idx)
 	ind := idx
 	ind.Kind, ind.Indirect, ind.IndirectOffset, ind.DrawCount = driver.DrawIndexedIndirect, ib, 32, 1
@@ -269,11 +269,11 @@ func TestSwapchainOnHeadlessLayer(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer sc.Close()
-	if w, h := sc.Size(); w != 32 || h != 16 || sc.Format() != driver.Bgra8Unorm {
+	if w, h := sc.Size(); w != 32 || h != 16 || sc.Format() != driver.FormatBgra8Unorm {
 		t.Fatalf("size %dx%d format %v", w, h, sc.Format())
 	}
 	vb := rtVertices(t, d, rtQuad(0, 1, 0, 1))
-	p := rtPipeline(t, d, func(c *driver.GraphicsPipelineDesc) { c.Colors[0].Format = driver.Bgra8Unorm })
+	p := rtPipeline(t, d, func(c *driver.GraphicsPipelineDesc) { c.Colors[0].Format = driver.FormatBgra8Unorm })
 	frame := func(w, h uint32) []byte {
 		t.Helper()
 		tex, st, err := sc.Acquire(time.Second)
@@ -283,7 +283,7 @@ func TestSwapchainOnHeadlessLayer(t *testing.T) {
 		pass := driver.RenderPass{Width: w, Height: h, Samples: 1,
 			Colors: []driver.ColorAttachment{{View: rtView(tex), Load: driver.LoadClear, Clear: [4]float64{1, 0, 0, 1}}},
 			Draws:  []driver.Draw{rtDraw(p, vb, 6, w, h)}}
-		buf, err := d.CreateBuffer(driver.BufferDesc{Size: uint64(w * h * 4), Usage: driver.UsageCopyDst | driver.UsageCopySrc})
+		buf, err := d.CreateBuffer(driver.BufferDesc{Size: uint64(w * h * 4), Usage: driver.BufferCopyDst | driver.BufferCopySrc})
 		if err != nil {
 			t.Fatal(err)
 		}

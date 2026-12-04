@@ -19,12 +19,12 @@ const (
 )
 
 var formatNames = [driver.FormatCount]string{
-	driver.R8Unorm: "r8unorm", driver.Rg8Unorm: "rg8unorm", driver.Rgba8Unorm: "rgba8unorm", driver.Rgba8UnormSrgb: "rgba8unorm-srgb",
-	driver.Bgra8Unorm: "bgra8unorm", driver.Bgra8UnormSrgb: "bgra8unorm-srgb", driver.R16Float: "r16float", driver.Rg16Float: "rg16float",
-	driver.Rgba16Float: "rgba16float", driver.R32Float: "r32float", driver.Rg32Float: "rg32float", driver.Rgba32Float: "rgba32float",
-	driver.R32Uint: "r32uint", driver.Rg11B10Float: "rg11b10ufloat", driver.Rgb10A2Unorm: "rgb10a2unorm", driver.Depth16Unorm: "depth16unorm",
-	driver.Depth32Float: "depth32float", driver.Depth32FloatStencil8: "depth32float-stencil8", driver.R8Uint: "r8uint", driver.R16Uint: "r16uint",
-	driver.Rgba8Uint: "rgba8uint", driver.Rg32Uint: "rg32uint", driver.Rgba32Uint: "rgba32uint", driver.R32Sint: "r32sint",
+	driver.FormatR8Unorm: "r8unorm", driver.FormatRg8Unorm: "rg8unorm", driver.FormatRgba8Unorm: "rgba8unorm", driver.FormatRgba8UnormSrgb: "rgba8unorm-srgb",
+	driver.FormatBgra8Unorm: "bgra8unorm", driver.FormatBgra8UnormSrgb: "bgra8unorm-srgb", driver.FormatR16Float: "r16float", driver.FormatRg16Float: "rg16float",
+	driver.FormatRgba16Float: "rgba16float", driver.FormatR32Float: "r32float", driver.FormatRg32Float: "rg32float", driver.FormatRgba32Float: "rgba32float",
+	driver.FormatR32Uint: "r32uint", driver.FormatRg11B10Float: "rg11b10ufloat", driver.FormatRgb10A2Unorm: "rgb10a2unorm", driver.FormatDepth16Unorm: "depth16unorm",
+	driver.FormatDepth32Float: "depth32float", driver.FormatDepth32FloatStencil8: "depth32float-stencil8", driver.FormatR8Uint: "r8uint", driver.FormatR16Uint: "r16uint",
+	driver.FormatRgba8Uint: "rgba8uint", driver.FormatRg32Uint: "rg32uint", driver.FormatRgba32Uint: "rgba32uint", driver.FormatR32Sint: "r32sint",
 }
 
 type texture struct {
@@ -49,8 +49,8 @@ func (d *device) CreateTexture(desc driver.TextureDesc) (tx driver.Texture, err 
 	if e := d.lostErr("CreateTexture"); e != nil {
 		return nil, e
 	}
-	if desc.Format == driver.Depth32FloatStencil8 && !d.feats["depth32float-stencil8"] {
-		return nil, &driver.UnsupportedError{Capability: "Format", Expected: "Depth32FloatStencil8", Actual: "the adapter lacks the depth32float-stencil8 feature"}
+	if desc.Format == driver.FormatDepth32FloatStencil8 && !d.feats["depth32float-stencil8"] {
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilityFormat, Detail: "expected Depth32FloatStencil8; actual the adapter lacks the depth32float-stencil8 feature"}
 	}
 	usage := texCopySrc | texCopyDst
 	for _, m := range [...]struct {
@@ -71,7 +71,7 @@ func (d *device) CreateTexture(desc driver.TextureDesc) (tx driver.Texture, err 
 	if desc.Dimension == driver.Dimension1D {
 		layers = 1
 	}
-	if desc.Mips > 1 && desc.Samples == 1 && !desc.Format.IsDepth() && !desc.Format.IsInteger() && desc.Format != driver.Rg11B10Float {
+	if desc.Mips > 1 && desc.Samples == 1 && !desc.Format.IsDepth() && !desc.Format.IsInteger() && desc.Format != driver.FormatRg11B10Float {
 		usage |= texSampled | texRender // mip generation draws each level from the one above
 	}
 	jd := obj("size", obj("width", desc.Width, "height", desc.Height, "depthOrArrayLayers", layers), "mipLevelCount", desc.Mips,
@@ -174,8 +174,8 @@ func (d *device) WriteTexture(dst driver.Texture, r driver.TextureRegion, data [
 		return e
 	}
 	t := dst.(*texture)
-	if t.desc.Format == driver.Depth32Float || t.desc.Format == driver.Depth32FloatStencil8 {
-		return &driver.UnsupportedError{Capability: "DepthCopy", Expected: "a copy into the depth aspect", Actual: "WebGPU copies into depth32float only from textures of the same format (26.1.2.2)"}
+	if t.desc.Format == driver.FormatDepth32Float || t.desc.Format == driver.FormatDepth32FloatStencil8 {
+		return &driver.UnsupportedError{Capability: driver.CapabilityDepthCopy, Detail: "expected a copy into the depth aspect; actual WebGPU copies into depth32float only from textures of the same format (26.1.2.2)"}
 	}
 	bpt := uint64(t.desc.Format.BytesPerTexel())
 	origin, size := regionGeom(t, r)
@@ -203,7 +203,7 @@ func (d *device) ReadTexture(src driver.Texture, r driver.TextureRegion, into []
 		pitch  uint64
 	}
 	var parts []part
-	if t.desc.Format == driver.Depth32FloatStencil8 {
+	if t.desc.Format == driver.FormatDepth32FloatStencil8 {
 		parts = []part{{aspect: "depth-only", bpt: 4}, {aspect: "stencil-only", bpt: 1}}
 	} else {
 		parts = []part{{aspect: "all", bpt: uint64(t.desc.Format.BytesPerTexel())}}
@@ -282,5 +282,5 @@ func (d *device) encodeTextureCommand(enc js.Value, c driver.Command, temps *[]j
 	case driver.GenerateMips:
 		return d.generateMips(enc, c.Texture.(*texture), temps)
 	}
-	return &driver.UnsupportedError{Capability: "Command", Expected: "a known command", Actual: fmt.Sprintf("%T", c)}
+	return &driver.UnsupportedError{Capability: driver.CapabilityCommand, Detail: "expected a known command; actual " + fmt.Sprintf("%T", c)}
 }

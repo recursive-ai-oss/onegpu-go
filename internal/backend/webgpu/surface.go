@@ -28,7 +28,7 @@ type swapchain struct {
 func (d *device) CreateSwapchain(desc driver.SwapchainDesc) (sc driver.Swapchain, err error) {
 	defer catch(&err)
 	if desc.Source.Kind != driver.SurfaceCanvas {
-		return nil, &driver.UnsupportedError{Capability: "Surface", Expected: "a canvas", Actual: desc.Source.Kind.String() + " (a browser presents to canvas elements only)"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilitySurface, Detail: "expected a canvas; actual " + desc.Source.Kind.String() + " (a browser presents to canvas elements only)"}
 	}
 	if e := d.lostErr("CreateSwapchain"); e != nil {
 		return nil, e
@@ -39,16 +39,16 @@ func (d *device) CreateSwapchain(desc driver.SwapchainDesc) (sc driver.Swapchain
 	}
 	ctx := canvas.Call("getContext", "webgpu")
 	if ctx.IsNull() || ctx.IsUndefined() {
-		return nil, &driver.UnsupportedError{Capability: "Surface", Expected: "a WebGPU canvas context", Actual: "the element " + desc.Source.CanvasID + " gives none"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilitySurface, Detail: "expected a WebGPU canvas context; actual " + "the element " + desc.Source.CanvasID + " gives none"}
 	}
 	pref := navigatorGPU().Call("getPreferredCanvasFormat").String()
-	f, linear := driver.Bgra8Unorm, "bgra8unorm"
+	f, linear := driver.FormatBgra8Unorm, "bgra8unorm"
 	if pref == "rgba8unorm" {
-		f, linear = driver.Rgba8Unorm, "rgba8unorm"
+		f, linear = driver.FormatRgba8Unorm, "rgba8unorm"
 	}
 	var views []any
 	if desc.Srgb {
-		f = map[driver.Format]driver.Format{driver.Bgra8Unorm: driver.Bgra8UnormSrgb, driver.Rgba8Unorm: driver.Rgba8UnormSrgb}[f]
+		f = map[driver.Format]driver.Format{driver.FormatBgra8Unorm: driver.FormatBgra8UnormSrgb, driver.FormatRgba8Unorm: driver.FormatRgba8UnormSrgb}[f]
 		views = append(views, formatNames[f])
 	}
 	usage := texRender | texCopySrc | texCopyDst

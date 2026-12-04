@@ -28,7 +28,7 @@ func devices(t *testing.T) map[string]*onegpu.Device {
 			hw := false
 			list, _ := onegpu.Adapters(onegpu.WithBackend(name))
 			for _, a := range list {
-				hw = hw || a.Kind != onegpu.KindSoftware
+				hw = hw || a.Kind != onegpu.AdapterSoftware
 			}
 			if len(list) > 0 && !hw {
 				opts = append(opts, onegpu.WithAdapter("software"))

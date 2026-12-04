@@ -28,7 +28,7 @@ func TestNames(t *testing.T) {
 	if len(f) != 2 || f[0] != "float16" || f[1] != "cooperativematrix" {
 		t.Fatal(f)
 	}
-	if driver.KindSoftware.String() != "software" || driver.LostNoProgress.String() != "noprogress" {
+	if driver.AdapterSoftware.String() != "software" || driver.LostNoProgress.String() != "noprogress" {
 		t.Fatal("names")
 	}
 }

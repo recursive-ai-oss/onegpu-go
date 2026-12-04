@@ -7,7 +7,7 @@ package driver
 // Coordinates. Clip space has +Y up and depth 0 (near) to 1 (far); the framebuffer origin is its top-left texel, y grows
 // downward. A viewport maps normalized device y = +1 to its top edge, so a backend on an API whose clip space points down
 // (Vulkan) applies a negative-height viewport. A triangle whose vertices appear counter-clockwise on the screen has
-// FrontFace [CounterClockwise] winding.
+// FrontFace [FrontCCW] winding.
 //
 // What the root guarantees before it calls: every handle belongs to the device and is open; attachments share one size and
 // sample count, have render-target usage and a single mip level and layer view; pipelines match the attachment formats and
@@ -20,11 +20,11 @@ type Topology uint8
 
 // The topologies. The zero value is a list of triangles.
 const (
-	TriangleList Topology = iota
-	TriangleStrip
-	LineList
-	LineStrip
-	PointList
+	PrimitiveTriangleList Topology = iota
+	PrimitiveTriangleStrip
+	PrimitiveLineList
+	PrimitiveLineStrip
+	PrimitivePointList
 )
 
 var topologyNames = [...]string{"triangle-list", "triangle-strip", "line-list", "line-strip", "point-list"}
@@ -52,8 +52,8 @@ type FrontFace uint8
 
 // The windings, as seen on the screen. The zero value is counter-clockwise.
 const (
-	CounterClockwise FrontFace = iota
-	Clockwise
+	FrontCCW FrontFace = iota
+	FrontCW
 )
 
 // PolygonMode says how triangles are rasterized.
@@ -71,8 +71,8 @@ type StepMode uint8
 
 // The step modes.
 const (
-	StepVertex StepMode = iota
-	StepInstance
+	StepModeVertex StepMode = iota
+	StepModeInstance
 )
 
 // VertexAttribute reads Format at Offset bytes into a vertex and feeds the vertex shader input at Location.
@@ -139,21 +139,21 @@ type BlendFactor uint8
 
 // The blend factors (Vulkan 1.3 28.1.1). The zero value is zero.
 const (
-	FactorZero BlendFactor = iota
-	FactorOne
-	FactorSrc
-	FactorOneMinusSrc
-	FactorSrcAlpha
-	FactorOneMinusSrcAlpha
-	FactorDst
-	FactorOneMinusDst
-	FactorDstAlpha
-	FactorOneMinusDstAlpha
-	FactorSrcAlphaSaturated
-	FactorConstant
-	FactorOneMinusConstant
-	FactorConstantAlpha
-	FactorOneMinusConstantAlpha
+	BlendFactorZero BlendFactor = iota
+	BlendFactorOne
+	BlendFactorSrc
+	BlendFactorOneMinusSrc
+	BlendFactorSrcAlpha
+	BlendFactorOneMinusSrcAlpha
+	BlendFactorDst
+	BlendFactorOneMinusDst
+	BlendFactorDstAlpha
+	BlendFactorOneMinusDstAlpha
+	BlendFactorSrcAlphaSaturated
+	BlendFactorConstant
+	BlendFactorOneMinusConstant
+	BlendFactorConstantAlpha
+	BlendFactorOneMinusConstantAlpha
 )
 
 // BlendOp combines the weighted source and destination. The zero value adds.
@@ -161,11 +161,11 @@ type BlendOp uint8
 
 // The blend operations.
 const (
-	BlendAdd BlendOp = iota
-	BlendSubtract
-	BlendReverseSubtract
-	BlendMin
-	BlendMax
+	BlendOpAdd BlendOp = iota
+	BlendOpSubtract
+	BlendOpReverseSubtract
+	BlendOpMin
+	BlendOpMax
 )
 
 // BlendComponent is the blend equation of the color or the alpha channel.
@@ -184,11 +184,11 @@ type ColorMask uint8
 
 // The channel bits.
 const (
-	MaskR ColorMask = 1 << iota
-	MaskG
-	MaskB
-	MaskA
-	MaskAll = MaskR | MaskG | MaskB | MaskA
+	ColorWriteR ColorMask = 1 << iota
+	ColorWriteG
+	ColorWriteB
+	ColorWriteA
+	ColorWriteAll = ColorWriteR | ColorWriteG | ColorWriteB | ColorWriteA
 )
 
 // ColorTarget is the format, blending and write mask of one color attachment.
@@ -250,7 +250,7 @@ type LoadOp uint8
 
 // The load operations. The zero value keeps the contents.
 const (
-	LoadLoad LoadOp = iota
+	LoadKeep LoadOp = iota
 	LoadClear
 	LoadDontCare
 )
@@ -260,7 +260,7 @@ type StoreOp uint8
 
 // The store operations. The zero value stores.
 const (
-	StoreStore StoreOp = iota
+	StoreKeep StoreOp = iota
 	StoreDiscard
 )
 
@@ -299,8 +299,8 @@ type IndexFormat uint8
 
 // The index formats.
 const (
-	Index16 IndexFormat = iota
-	Index32
+	IndexUint16 IndexFormat = iota
+	IndexUint32
 )
 
 // IndexBinding is a range of a buffer bound as the index buffer.
@@ -332,11 +332,11 @@ const (
 	DrawIndexedIndirect
 )
 
-// IndirectDrawSize and IndirectIndexedDrawSize are the sizes of the records an indirect draw reads (Vulkan's
+// DrawIndirectArgsSize and DrawIndexedIndirectArgsSize are the sizes of the records an indirect draw reads (Vulkan's
 // VkDrawIndirectCommand and VkDrawIndexedIndirectCommand: little-endian 32-bit words).
 const (
-	IndirectDrawSize        = 16
-	IndirectIndexedDrawSize = 20
+	DrawIndirectArgsSize        = 16
+	DrawIndexedIndirectArgsSize = 20
 )
 
 // Draw is one draw with the whole state it needs, so a backend tracks no pass state.
@@ -359,7 +359,7 @@ type Draw struct {
 	FirstInstance uint32
 	BaseVertex    int32
 
-	// Indirect draws read DrawCount records of IndirectDrawSize or IndirectIndexedDrawSize bytes, Stride bytes apart
+	// Indirect draws read DrawCount records of DrawIndirectArgsSize or DrawIndexedIndirectArgsSize bytes, Stride bytes apart
 	// (0 = tightly packed), starting at IndirectOffset of Indirect.
 	Indirect       Buffer
 	IndirectOffset uint64

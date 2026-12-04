@@ -26,23 +26,23 @@ type AdapterKind int
 
 // The adapter kinds, in enumeration order.
 const (
-	KindDiscrete AdapterKind = iota
-	KindIntegrated
-	KindVirtual
-	KindSoftware
-	KindOther
+	AdapterDiscrete AdapterKind = iota
+	AdapterIntegrated
+	AdapterVirtual
+	AdapterSoftware
+	AdapterOther
 )
 
 // String returns the lower-case name of the kind: "discrete", "integrated", "virtual", "software" or "other".
 func (k AdapterKind) String() string {
 	switch k {
-	case KindDiscrete:
+	case AdapterDiscrete:
 		return "discrete"
-	case KindIntegrated:
+	case AdapterIntegrated:
 		return "integrated"
-	case KindVirtual:
+	case AdapterVirtual:
 		return "virtual"
-	case KindSoftware:
+	case AdapterSoftware:
 		return "software"
 	}
 	return "other"
@@ -132,13 +132,13 @@ type BufferUsage uint32
 
 // Buffer usage bits.
 const (
-	UsageVertex BufferUsage = 1 << iota
-	UsageIndex
-	UsageUniform
-	UsageStorage
-	UsageCopySrc
-	UsageCopyDst
-	UsageIndirect
+	BufferVertex BufferUsage = 1 << iota
+	BufferIndex
+	BufferUniform
+	BufferStorage
+	BufferCopySrc
+	BufferCopyDst
+	BufferIndirect
 )
 
 // BufferDesc describes a buffer to create. The root has checked Size > 0, Size <= Capabilities.Compute.MaxBufferBytes
@@ -249,9 +249,9 @@ func (r LostReason) String() string {
 
 // LostInfo describes a loss.
 type LostInfo struct {
-	Reason    LostReason
-	Operation string // the call that saw it, may be empty
-	Message   string
+	Reason LostReason
+	Op     string // the call that saw it, may be empty
+	Msg    string
 }
 
 // LostError is what a backend call returns when the device is lost; the root declares the device lost.
@@ -259,7 +259,7 @@ type LostError struct{ Info LostInfo }
 
 // Error implements error.
 func (e *LostError) Error() string {
-	return fmt.Sprintf("onegpu/driver: device lost (%s) in %s: %s", e.Info.Reason, e.Info.Operation, e.Info.Message)
+	return fmt.Sprintf("onegpu/driver: device lost (%s) in %s: %s", e.Info.Reason, e.Info.Op, e.Info.Msg)
 }
 
 // ErrValidationUnavailable is returned by [Backend.Open] when [OpenOptions.RequireValidation] is set and the platform's

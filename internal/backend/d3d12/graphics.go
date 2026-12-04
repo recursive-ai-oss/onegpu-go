@@ -222,7 +222,7 @@ func inputElements(code []byte, locs []uint32, bufs []driver.VertexBufferLayout)
 		m.u32(o+12, format)
 		m.u32(o+16, uint32(f.slot))
 		m.u32(o+20, f.attr.Offset)
-		if f.step == driver.StepInstance {
+		if f.step == driver.StepModeInstance {
 			m.u32(o+24, 1)
 			m.u32(o+28, 1)
 		}
@@ -232,35 +232,35 @@ func inputElements(code []byte, locs []uint32, bufs []driver.VertexBufferLayout)
 
 func blendFactorOf(f driver.BlendFactor) uint32 {
 	switch f {
-	case driver.FactorZero:
+	case driver.BlendFactorZero:
 		return blendZero
-	case driver.FactorOne:
+	case driver.BlendFactorOne:
 		return blendOne
-	case driver.FactorSrc:
+	case driver.BlendFactorSrc:
 		return blendSrcColor
-	case driver.FactorOneMinusSrc:
+	case driver.BlendFactorOneMinusSrc:
 		return blendInvSrcColor
-	case driver.FactorSrcAlpha:
+	case driver.BlendFactorSrcAlpha:
 		return blendSrcAlpha
-	case driver.FactorOneMinusSrcAlpha:
+	case driver.BlendFactorOneMinusSrcAlpha:
 		return blendInvSrcAlpha
-	case driver.FactorDst:
+	case driver.BlendFactorDst:
 		return blendDestColor
-	case driver.FactorOneMinusDst:
+	case driver.BlendFactorOneMinusDst:
 		return blendInvDestColor
-	case driver.FactorDstAlpha:
+	case driver.BlendFactorDstAlpha:
 		return blendDestAlpha
-	case driver.FactorOneMinusDstAlpha:
+	case driver.BlendFactorOneMinusDstAlpha:
 		return blendInvDestAlpha
-	case driver.FactorSrcAlphaSaturated:
+	case driver.BlendFactorSrcAlphaSaturated:
 		return blendSrcAlphaSat
-	case driver.FactorConstant:
+	case driver.BlendFactorConstant:
 		return blendFactor
-	case driver.FactorOneMinusConstant:
+	case driver.BlendFactorOneMinusConstant:
 		return blendInvFactor
-	case driver.FactorConstantAlpha:
+	case driver.BlendFactorConstantAlpha:
 		return blendAlphaFactor
-	case driver.FactorOneMinusConstantAlpha:
+	case driver.BlendFactorOneMinusConstantAlpha:
 		return blendInvAlphaFactr
 	}
 	return blendZero
@@ -293,13 +293,13 @@ func blendOpFor(c driver.BlendComponent, alpha bool) (op, src, dst uint32) {
 		}
 	}()
 	switch c.Op {
-	case driver.BlendSubtract:
+	case driver.BlendOpSubtract:
 		return 2, blendFactorOf(c.Src), blendFactorOf(c.Dst)
-	case driver.BlendReverseSubtract:
+	case driver.BlendOpReverseSubtract:
 		return 3, blendFactorOf(c.Src), blendFactorOf(c.Dst)
-	case driver.BlendMin:
+	case driver.BlendOpMin:
 		return 4, blendOne, blendOne
-	case driver.BlendMax:
+	case driver.BlendOpMax:
 		return 5, blendOne, blendOne
 	}
 	return 1, blendFactorOf(c.Src), blendFactorOf(c.Dst)
@@ -318,13 +318,13 @@ func compareOf(c driver.CompareFunc) uint32 {
 
 func topologyOf(t driver.Topology) (typ, topo uint32) {
 	switch t {
-	case driver.TriangleStrip:
+	case driver.PrimitiveTriangleStrip:
 		return topologyTypeTriangle, topoTriangleStrip
-	case driver.LineList:
+	case driver.PrimitiveLineList:
 		return topologyTypeLine, topoLineList
-	case driver.LineStrip:
+	case driver.PrimitiveLineStrip:
 		return topologyTypeLine, topoLineStrip
-	case driver.PointList:
+	case driver.PrimitivePointList:
 		return topologyTypePoint, topoPointList
 	}
 	return topologyTypeTriangle, topoTriangleList
@@ -337,16 +337,16 @@ func (d *device) CreateGraphicsPipeline(desc driver.GraphicsPipelineDesc) (drive
 	}
 	vsCode := desc.Vertex.Code[driver.CodeDXIL]
 	if len(vsCode) == 0 {
-		return nil, &driver.UnsupportedError{Capability: "ShaderCode", Expected: "DXIL", Actual: "no DXIL code for the vertex shader"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilityShaderCode, Detail: "expected DXIL; actual no DXIL code for the vertex shader"}
 	}
 	var psCode []byte
 	if desc.HasPixel {
 		if psCode = desc.Pixel.Code[driver.CodeDXIL]; len(psCode) == 0 {
-			return nil, &driver.UnsupportedError{Capability: "ShaderCode", Expected: "DXIL", Actual: "no DXIL code for the pixel shader"}
+			return nil, &driver.UnsupportedError{Capability: driver.CapabilityShaderCode, Detail: "expected DXIL; actual no DXIL code for the pixel shader"}
 		}
 	}
 	if desc.Polygon == driver.PolygonPoint {
-		return nil, &driver.UnsupportedError{Capability: "FillModeNonSolid", Expected: "point polygons", Actual: "Direct3D 12 fills or outlines triangles only"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilityFillModeNonSolid, Detail: "expected point polygons; actual Direct3D 12 fills or outlines triangles only"}
 	}
 	l := desc.Layout.(*layout)
 	stages := []stageRegs{{vis: visVertex, dx: desc.Vertex.DXIL}}
@@ -362,7 +362,7 @@ func (d *device) CreateGraphicsPipeline(desc driver.GraphicsPipelineDesc) (drive
 	for _, vb := range desc.VertexBuffers {
 		p.strides = append(p.strides, vb.Stride)
 	}
-	strip := desc.Topology == driver.TriangleStrip || desc.Topology == driver.LineStrip
+	strip := desc.Topology == driver.PrimitiveTriangleStrip || desc.Topology == driver.PrimitiveLineStrip
 	p.restart = desc.PrimitiveRestart && strip
 	cuts := []uint32{stripCutDisabled}
 	if p.restart {
@@ -421,7 +421,7 @@ func (d *device) graphicsState(desc *driver.GraphicsPipelineDesc, rootSig com, v
 		m.u32(o+24, blendZero)
 		m.u32(o+28, 1)
 		m.u32(o+32, 4) // D3D12_LOGIC_OP_NOOP
-		m.u32(o+36, uint32(driver.MaskAll))
+		m.u32(o+36, uint32(driver.ColorWriteAll))
 	}
 	for i, c := range desc.Colors {
 		o := 128 + 40*i
@@ -454,7 +454,7 @@ func (d *device) graphicsState(desc *driver.GraphicsPipelineDesc, rootSig com, v
 		cull = cullBack
 	}
 	m.u32(456, cull)
-	if desc.Front == driver.CounterClockwise {
+	if desc.Front == driver.FrontCCW {
 		m.u32(460, 1)
 	}
 	// Vulkan 1.3 27.? depth bias: the constant factor scales the smallest resolvable difference of the format, as does

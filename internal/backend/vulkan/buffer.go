@@ -21,19 +21,19 @@ type vkBuffer struct {
 func vkBufferUsage(u driver.BufferUsage) vk.BufferUsageFlags {
 	// Every buffer can be the source and target of a copy: Write and Read go through copies.
 	f := vk.BufferUsageTransferSrcBit | vk.BufferUsageTransferDstBit
-	if u&driver.UsageVertex != 0 {
+	if u&driver.BufferVertex != 0 {
 		f |= vk.BufferUsageVertexBufferBit
 	}
-	if u&driver.UsageIndex != 0 {
+	if u&driver.BufferIndex != 0 {
 		f |= vk.BufferUsageIndexBufferBit
 	}
-	if u&driver.UsageUniform != 0 {
+	if u&driver.BufferUniform != 0 {
 		f |= vk.BufferUsageUniformBufferBit
 	}
-	if u&driver.UsageStorage != 0 {
+	if u&driver.BufferStorage != 0 {
 		f |= vk.BufferUsageStorageBufferBit
 	}
-	if u&driver.UsageIndirect != 0 {
+	if u&driver.BufferIndirect != 0 {
 		f |= vk.BufferUsageIndirectBufferBit
 	}
 	return f

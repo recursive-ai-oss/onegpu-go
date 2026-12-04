@@ -322,7 +322,7 @@ func TestBufferTextureCopies(t *testing.T) {
 			t.Errorf("%s: err = %v, want a ShapeError", name, err)
 		}
 	}
-	noSrc, _ := d.CreateBuffer(onegpu.BufferDesc{Size: 64, Usage: onegpu.UsageCopyDst})
+	noSrc, _ := d.CreateBuffer(onegpu.BufferDesc{Size: 64, Usage: onegpu.BufferCopyDst})
 	if err := enc.CopyBufferToTexture(noSrc, onegpu.BufferLayout{}, dst, dst.Level(0, 0)); !errors.Is(err, onegpu.ErrMisuse) {
 		t.Errorf("buffer without copy-src: %v", err)
 	}

@@ -186,55 +186,55 @@ func put32(b []byte, v uint32) {
 func Decode(f driver.Format, b []byte) Texel {
 	t := Texel{F: [4]float64{0, 0, 0, 1}, I: [4]uint32{0, 0, 0, 1}}
 	switch f {
-	case driver.R8Unorm:
+	case driver.FormatR8Unorm:
 		t.F[0] = float64(b[0]) / 255
-	case driver.Rg8Unorm:
+	case driver.FormatRg8Unorm:
 		t.F[0], t.F[1] = float64(b[0])/255, float64(b[1])/255
-	case driver.Rgba8Unorm:
+	case driver.FormatRgba8Unorm:
 		for i := 0; i < 4; i++ {
 			t.F[i] = float64(b[i]) / 255
 		}
-	case driver.Rgba8UnormSrgb:
+	case driver.FormatRgba8UnormSrgb:
 		t.F = [4]float64{srgbDecode[b[0]], srgbDecode[b[1]], srgbDecode[b[2]], float64(b[3]) / 255}
-	case driver.Bgra8Unorm:
+	case driver.FormatBgra8Unorm:
 		t.F = [4]float64{float64(b[2]) / 255, float64(b[1]) / 255, float64(b[0]) / 255, float64(b[3]) / 255}
-	case driver.Bgra8UnormSrgb:
+	case driver.FormatBgra8UnormSrgb:
 		t.F = [4]float64{srgbDecode[b[2]], srgbDecode[b[1]], srgbDecode[b[0]], float64(b[3]) / 255}
-	case driver.R16Float:
+	case driver.FormatR16Float:
 		t.F[0] = f16ToF64(le16(b))
-	case driver.Rg16Float:
+	case driver.FormatRg16Float:
 		t.F[0], t.F[1] = f16ToF64(le16(b)), f16ToF64(le16(b[2:]))
-	case driver.Rgba16Float:
+	case driver.FormatRgba16Float:
 		for i := 0; i < 4; i++ {
 			t.F[i] = f16ToF64(le16(b[2*i:]))
 		}
-	case driver.R32Float, driver.Depth32Float, driver.Depth32FloatStencil8:
+	case driver.FormatR32Float, driver.FormatDepth32Float, driver.FormatDepth32FloatStencil8:
 		t.F[0] = float64(math.Float32frombits(le32(b)))
-	case driver.Rg32Float:
+	case driver.FormatRg32Float:
 		t.F[0], t.F[1] = float64(math.Float32frombits(le32(b))), float64(math.Float32frombits(le32(b[4:])))
-	case driver.Rgba32Float:
+	case driver.FormatRgba32Float:
 		for i := 0; i < 4; i++ {
 			t.F[i] = float64(math.Float32frombits(le32(b[4*i:])))
 		}
-	case driver.Rg11B10Float:
+	case driver.FormatRg11B10Float:
 		x := le32(b)
 		t.F = [4]float64{smallFloat(x&2047, 6), smallFloat(x>>11&2047, 6), smallFloat(x>>22, 5), 1}
-	case driver.Rgb10A2Unorm:
+	case driver.FormatRgb10A2Unorm:
 		x := le32(b)
 		t.F = [4]float64{float64(x&1023) / 1023, float64(x>>10&1023) / 1023, float64(x>>20&1023) / 1023, float64(x>>30) / 3}
-	case driver.Depth16Unorm:
+	case driver.FormatDepth16Unorm:
 		t.F[0] = float64(le16(b)) / 65535
-	case driver.R8Uint:
+	case driver.FormatR8Uint:
 		t.I[0] = uint32(b[0])
-	case driver.R16Uint:
+	case driver.FormatR16Uint:
 		t.I[0] = uint32(le16(b))
-	case driver.Rgba8Uint:
+	case driver.FormatRgba8Uint:
 		t.I = [4]uint32{uint32(b[0]), uint32(b[1]), uint32(b[2]), uint32(b[3])}
-	case driver.R32Uint, driver.R32Sint:
+	case driver.FormatR32Uint, driver.FormatR32Sint:
 		t.I[0] = le32(b)
-	case driver.Rg32Uint:
+	case driver.FormatRg32Uint:
 		t.I[0], t.I[1] = le32(b), le32(b[4:])
-	case driver.Rgba32Uint:
+	case driver.FormatRgba32Uint:
 		for i := 0; i < 4; i++ {
 			t.I[i] = le32(b[4*i:])
 		}
@@ -246,60 +246,60 @@ func Decode(f driver.Format, b []byte) Texel {
 // range keep their low bits). Float to unorm conversion rounds to nearest and clamps (Vulkan 1.3 3.9.1); NaN gives 0.
 func Encode(f driver.Format, b []byte, t Texel) {
 	switch f {
-	case driver.R8Unorm:
+	case driver.FormatR8Unorm:
 		b[0] = byte(unorm(t.F[0], 8))
-	case driver.Rg8Unorm:
+	case driver.FormatRg8Unorm:
 		b[0], b[1] = byte(unorm(t.F[0], 8)), byte(unorm(t.F[1], 8))
-	case driver.Rgba8Unorm:
+	case driver.FormatRgba8Unorm:
 		for i := 0; i < 4; i++ {
 			b[i] = byte(unorm(t.F[i], 8))
 		}
-	case driver.Rgba8UnormSrgb:
+	case driver.FormatRgba8UnormSrgb:
 		b[0], b[1], b[2] = byte(unorm(linearToSRGB(t.F[0]), 8)), byte(unorm(linearToSRGB(t.F[1]), 8)), byte(unorm(linearToSRGB(t.F[2]), 8))
 		b[3] = byte(unorm(t.F[3], 8))
-	case driver.Bgra8Unorm:
+	case driver.FormatBgra8Unorm:
 		b[0], b[1], b[2], b[3] = byte(unorm(t.F[2], 8)), byte(unorm(t.F[1], 8)), byte(unorm(t.F[0], 8)), byte(unorm(t.F[3], 8))
-	case driver.Bgra8UnormSrgb:
+	case driver.FormatBgra8UnormSrgb:
 		b[0], b[1], b[2] = byte(unorm(linearToSRGB(t.F[2]), 8)), byte(unorm(linearToSRGB(t.F[1]), 8)), byte(unorm(linearToSRGB(t.F[0]), 8))
 		b[3] = byte(unorm(t.F[3], 8))
-	case driver.R16Float:
+	case driver.FormatR16Float:
 		put16(b, f32ToF16(float32(t.F[0])))
-	case driver.Rg16Float:
+	case driver.FormatRg16Float:
 		put16(b, f32ToF16(float32(t.F[0])))
 		put16(b[2:], f32ToF16(float32(t.F[1])))
-	case driver.Rgba16Float:
+	case driver.FormatRgba16Float:
 		for i := 0; i < 4; i++ {
 			put16(b[2*i:], f32ToF16(float32(t.F[i])))
 		}
-	case driver.R32Float, driver.Depth32Float:
+	case driver.FormatR32Float, driver.FormatDepth32Float:
 		put32(b, math.Float32bits(float32(t.F[0])))
-	case driver.Depth32FloatStencil8:
+	case driver.FormatDepth32FloatStencil8:
 		put32(b, math.Float32bits(float32(t.F[0])))
-	case driver.Rg32Float:
+	case driver.FormatRg32Float:
 		put32(b, math.Float32bits(float32(t.F[0])))
 		put32(b[4:], math.Float32bits(float32(t.F[1])))
-	case driver.Rgba32Float:
+	case driver.FormatRgba32Float:
 		for i := 0; i < 4; i++ {
 			put32(b[4*i:], math.Float32bits(float32(t.F[i])))
 		}
-	case driver.Rg11B10Float:
+	case driver.FormatRg11B10Float:
 		put32(b, toSmallFloat(t.F[0], 6)|toSmallFloat(t.F[1], 6)<<11|toSmallFloat(t.F[2], 5)<<22)
-	case driver.Rgb10A2Unorm:
+	case driver.FormatRgb10A2Unorm:
 		put32(b, unorm(t.F[0], 10)|unorm(t.F[1], 10)<<10|unorm(t.F[2], 10)<<20|unorm(t.F[3], 2)<<30)
-	case driver.Depth16Unorm:
+	case driver.FormatDepth16Unorm:
 		put16(b, uint16(unorm(t.F[0], 16)))
-	case driver.R8Uint:
+	case driver.FormatR8Uint:
 		b[0] = byte(t.I[0])
-	case driver.R16Uint:
+	case driver.FormatR16Uint:
 		put16(b, uint16(t.I[0]))
-	case driver.Rgba8Uint:
+	case driver.FormatRgba8Uint:
 		b[0], b[1], b[2], b[3] = byte(t.I[0]), byte(t.I[1]), byte(t.I[2]), byte(t.I[3])
-	case driver.R32Uint, driver.R32Sint:
+	case driver.FormatR32Uint, driver.FormatR32Sint:
 		put32(b, t.I[0])
-	case driver.Rg32Uint:
+	case driver.FormatRg32Uint:
 		put32(b, t.I[0])
 		put32(b[4:], t.I[1])
-	case driver.Rgba32Uint:
+	case driver.FormatRgba32Uint:
 		for i := 0; i < 4; i++ {
 			put32(b[4*i:], t.I[i])
 		}

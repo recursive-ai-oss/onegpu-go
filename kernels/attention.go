@@ -171,15 +171,15 @@ func NewAttention(dev *onegpu.Device, opts ...Option) (*Attention, error) {
 	switch e.cfg.attnVariant {
 	case AttentionPairs:
 		if !shuffle {
-			return nil, &onegpu.UnsupportedError{Capability: "SubgroupShuffle", Expected: "subgroup shuffles for the pairs variant", Actual: "not available or ruled out"}
+			return nil, &onegpu.UnsupportedError{Capability: onegpu.CapabilitySubgroupShuffle, Detail: "expected subgroup shuffles for the pairs variant; actual not available or ruled out"}
 		}
 		a.pairs = true
 	case AttentionCooperative:
 		if e.cfg.noMatrixHW {
-			return nil, &onegpu.UnsupportedError{Capability: "CooperativeMatrix", Expected: "matrix hardware for the cooperative variant", Actual: "ruled out by WithoutMatrixHardware"}
+			return nil, &onegpu.UnsupportedError{Capability: onegpu.CapabilityCooperativeMatrix, Detail: "expected matrix hardware for the cooperative variant; actual ruled out by WithoutMatrixHardware"}
 		}
 		if !attnCoopDevice(e.dev.Backend(), c, driver.ScalarF16) {
-			return nil, &onegpu.UnsupportedError{Capability: "CooperativeMatrix", Expected: "16 x 16 x 16 float16 matrices, 32-wide full subgroups", Actual: "not available"}
+			return nil, &onegpu.UnsupportedError{Capability: onegpu.CapabilityCooperativeMatrix, Detail: "expected 16 x 16 x 16 float16 matrices, 32-wide full subgroups; actual not available"}
 		}
 		a.coop = true
 	case AttentionAuto:
@@ -388,10 +388,10 @@ func (a *Attention) Encode(enc *onegpu.Encoder, p AttentionProblem, ops Attentio
 	}
 	if ops.Type == BFloat16 {
 		if !a.BFloat16Available() {
-			return &onegpu.UnsupportedError{Capability: "CooperativeMatrix", Expected: "bfloat16 matrix hardware for bfloat16 attention", Actual: "not available"}
+			return &onegpu.UnsupportedError{Capability: onegpu.CapabilityCooperativeMatrix, Detail: "expected bfloat16 matrix hardware for bfloat16 attention; actual not available"}
 		}
 		if p.HeadDim > MaxAttentionMatrixHeadDim {
-			return &onegpu.UnsupportedError{Capability: "HeadDim", Expected: "at most " + itoa(MaxAttentionMatrixHeadDim) + " for bfloat16", Actual: itoa(p.HeadDim), Limit: true}
+			return &onegpu.UnsupportedError{Capability: onegpu.CapabilityHeadDim, Need: uint64(p.HeadDim), Have: MaxAttentionMatrixHeadDim, Limit: true, Detail: "bfloat16 attention takes a head dimension of at most " + itoa(MaxAttentionMatrixHeadDim)}
 		}
 	}
 	lq := defaultLayout(p.Q, p.Heads, p.QLen, p.HeadDim)

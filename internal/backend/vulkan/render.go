@@ -12,8 +12,8 @@ import (
 	"recursiveai.org/go/oneshader/shader"
 
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/spirv"
 	"recursiveai.org/go/onegpu/internal/backend/vulkan/internal/vk"
+	"recursiveai.org/go/onegpu/internal/spirv"
 )
 
 // vkAllStages are the stages a descriptor or push-constant range is visible to. Compute and graphics pipelines share
@@ -49,29 +49,29 @@ func (p *vkGraphicsPipeline) Close() error {
 
 // Vulkan 1.3 28.1.1 blend factors, indexed by driver.BlendFactor.
 var vkBlendFactors = [...]vk.BlendFactor{
-	driver.FactorZero:                  vk.BlendFactorZero,
-	driver.FactorOne:                   vk.BlendFactorOne,
-	driver.FactorSrc:                   2,  // SRC_COLOR
-	driver.FactorOneMinusSrc:           3,  // ONE_MINUS_SRC_COLOR
-	driver.FactorSrcAlpha:              6,  // SRC_ALPHA
-	driver.FactorOneMinusSrcAlpha:      7,  // ONE_MINUS_SRC_ALPHA
-	driver.FactorDst:                   4,  // DST_COLOR
-	driver.FactorOneMinusDst:           5,  // ONE_MINUS_DST_COLOR
-	driver.FactorDstAlpha:              8,  // DST_ALPHA
-	driver.FactorOneMinusDstAlpha:      9,  // ONE_MINUS_DST_ALPHA
-	driver.FactorSrcAlphaSaturated:     14, // SRC_ALPHA_SATURATE
-	driver.FactorConstant:              10, // CONSTANT_COLOR
-	driver.FactorOneMinusConstant:      11,
-	driver.FactorConstantAlpha:         12,
-	driver.FactorOneMinusConstantAlpha: 13,
+	driver.BlendFactorZero:                  vk.BlendFactorZero,
+	driver.BlendFactorOne:                   vk.BlendFactorOne,
+	driver.BlendFactorSrc:                   2,  // SRC_COLOR
+	driver.BlendFactorOneMinusSrc:           3,  // ONE_MINUS_SRC_COLOR
+	driver.BlendFactorSrcAlpha:              6,  // SRC_ALPHA
+	driver.BlendFactorOneMinusSrcAlpha:      7,  // ONE_MINUS_SRC_ALPHA
+	driver.BlendFactorDst:                   4,  // DST_COLOR
+	driver.BlendFactorOneMinusDst:           5,  // ONE_MINUS_DST_COLOR
+	driver.BlendFactorDstAlpha:              8,  // DST_ALPHA
+	driver.BlendFactorOneMinusDstAlpha:      9,  // ONE_MINUS_DST_ALPHA
+	driver.BlendFactorSrcAlphaSaturated:     14, // SRC_ALPHA_SATURATE
+	driver.BlendFactorConstant:              10, // CONSTANT_COLOR
+	driver.BlendFactorOneMinusConstant:      11,
+	driver.BlendFactorConstantAlpha:         12,
+	driver.BlendFactorOneMinusConstantAlpha: 13,
 }
 
 var vkTopologies = [...]vk.PrimitiveTopology{
-	driver.TriangleList:  vk.PrimitiveTopologyTriangleList,
-	driver.TriangleStrip: vk.PrimitiveTopologyTriangleStrip,
-	driver.LineList:      vk.PrimitiveTopologyLineList,
-	driver.LineStrip:     vk.PrimitiveTopologyLineStrip,
-	driver.PointList:     vk.PrimitiveTopologyPointList,
+	driver.PrimitiveTriangleList:  vk.PrimitiveTopologyTriangleList,
+	driver.PrimitiveTriangleStrip: vk.PrimitiveTopologyTriangleStrip,
+	driver.PrimitiveLineList:      vk.PrimitiveTopologyLineList,
+	driver.PrimitiveLineStrip:     vk.PrimitiveTopologyLineStrip,
+	driver.PrimitivePointList:     vk.PrimitiveTopologyPointList,
 }
 
 // vkCompare turns a driver comparison into Vulkan's (VK_COMPARE_OP_NEVER is 0, the driver's CompareNever 1).
@@ -101,7 +101,7 @@ func vkB(b bool) vk.Bool32 {
 func (d *vkDevice) vkStageModule(sc driver.ShaderCode, what string, model uint32) (vk.ShaderModule, string, error) {
 	code := sc.Code[driver.CodeSPIRV]
 	if len(code) == 0 {
-		return 0, "", &driver.UnsupportedError{Capability: "ShaderCode", Expected: "SPIR-V", Actual: "no SPIR-V code for the " + what + " shader"}
+		return 0, "", &driver.UnsupportedError{Capability: driver.CapabilityShaderCode, Detail: "expected SPIR-V; actual " + "no SPIR-V code for the " + what + " shader"}
 	}
 	m, err := spirv.Parse(code)
 	if err != nil {
@@ -139,7 +139,7 @@ func (d *vkDevice) CreateGraphicsPipeline(desc driver.GraphicsPipelineDesc) (dri
 		return nil, err
 	}
 	if !d.dynRender {
-		return nil, &driver.UnsupportedError{Capability: "Graphics", Expected: "dynamic rendering (Vulkan 1.3)", Actual: "the device lacks it"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilityGraphics, Detail: "expected dynamic rendering (Vulkan 1.3); actual the device lacks it"}
 	}
 	l := desc.Layout.(*vkPipelineLayout)
 
@@ -180,7 +180,7 @@ func (d *vkDevice) CreateGraphicsPipeline(desc driver.GraphicsPipelineDesc) (dri
 	var attrs []vk.VertexInputAttributeDescription
 	for i, vb := range desc.VertexBuffers {
 		rate := vk.VertexInputRateVertex
-		if vb.Step == driver.StepInstance {
+		if vb.Step == driver.StepModeInstance {
 			rate = vk.VertexInputRateInstance
 		}
 		binds = append(binds, vk.VertexInputBindingDescription{Binding: uint32(i), Stride: vb.Stride, InputRate: rate})
@@ -205,7 +205,7 @@ func (d *vkDevice) CreateGraphicsPipeline(desc driver.GraphicsPipelineDesc) (dri
 	ia.Topology = vkTopologies[desc.Topology]
 	// Vulkan 1.3 VUID-VkGraphicsPipelineCreateInfo-topology-06264: restart is valid for strips only (list topologies
 	// need an extension), and the other topologies have no strips to restart.
-	ia.PrimitiveRestartEnable = vkB(desc.PrimitiveRestart && (desc.Topology == driver.TriangleStrip || desc.Topology == driver.LineStrip))
+	ia.PrimitiveRestartEnable = vkB(desc.PrimitiveRestart && (desc.Topology == driver.PrimitiveTriangleStrip || desc.Topology == driver.PrimitiveLineStrip))
 	vp := vk.NewPipelineViewportStateCreateInfo()
 	vp.ViewportCount, vp.ScissorCount = 1, 1
 
@@ -503,7 +503,7 @@ func (d *vkDevice) recordDraw(cb vk.CommandBuffer, dr *driver.Draw, cur **vkGrap
 	}
 	if ix := dr.Index; ix != nil && (dr.Kind == driver.DrawIndexed || dr.Kind == driver.DrawIndexedIndirect) {
 		t := vk.IndexTypeUINT16
-		if ix.Format == driver.Index32 {
+		if ix.Format == driver.IndexUint32 {
 			t = vk.IndexTypeUINT32
 		}
 		d.fns.CmdBindIndexBuffer(cb, ix.Buffer.(*vkBuffer).buf, vk.DeviceSize(ix.Offset), t)
@@ -514,9 +514,9 @@ func (d *vkDevice) recordDraw(cb vk.CommandBuffer, dr *driver.Draw, cur **vkGrap
 	case driver.DrawIndexed:
 		d.fns.CmdDrawIndexed(cb, dr.Count, dr.Instances, dr.First, dr.BaseVertex, dr.FirstInstance)
 	case driver.DrawIndirect, driver.DrawIndexedIndirect:
-		size := uint32(driver.IndirectDrawSize)
+		size := uint32(driver.DrawIndirectArgsSize)
 		if dr.Kind == driver.DrawIndexedIndirect {
-			size = driver.IndirectIndexedDrawSize
+			size = driver.DrawIndexedIndirectArgsSize
 		}
 		stride := dr.Stride
 		if stride == 0 {

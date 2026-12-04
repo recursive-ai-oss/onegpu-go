@@ -30,7 +30,7 @@ func (d *device) CreateBuffer(desc driver.BufferDesc) (driver.Buffer, error) {
 	}
 	b := &buffer{d: d, size: desc.Size, usage: desc.Usage, asize: alignUp(desc.Size, 256)}
 	flags := uint32(0)
-	if desc.Usage&driver.UsageStorage != 0 {
+	if desc.Usage&driver.BufferStorage != 0 {
 		flags |= resFlagUAV
 	}
 	d.mu.Lock()

@@ -8,8 +8,8 @@ import (
 	"runtime"
 
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/ffi"
 	"recursiveai.org/go/onegpu/internal/backend/vulkan/internal/vk"
+	"recursiveai.org/go/onegpu/internal/ffi"
 )
 
 // Textures live in one image layout, VK_IMAGE_LAYOUT_GENERAL, from creation on. Vulkan 1.3 12.4 allows GENERAL for
@@ -19,30 +19,30 @@ import (
 
 // vkFormats maps each driver format to the Vulkan format of the same name (driver/texture.go documents the layouts).
 var vkFormats = [driver.FormatCount]vk.Format{
-	driver.R8Unorm:              vk.FormatR8Unorm,
-	driver.Rg8Unorm:             vk.FormatR8G8Unorm,
-	driver.Rgba8Unorm:           vk.FormatR8G8B8A8Unorm,
-	driver.Rgba8UnormSrgb:       vk.FormatR8G8B8A8Srgb,
-	driver.Bgra8Unorm:           vk.FormatB8G8R8A8Unorm,
-	driver.Bgra8UnormSrgb:       vk.FormatB8G8R8A8Srgb,
-	driver.R16Float:             vk.FormatR16Sfloat,
-	driver.Rg16Float:            vk.FormatR16G16Sfloat,
-	driver.Rgba16Float:          vk.FormatR16G16B16A16Sfloat,
-	driver.R32Float:             vk.FormatR32Sfloat,
-	driver.Rg32Float:            vk.FormatR32G32Sfloat,
-	driver.Rgba32Float:          vk.FormatR32G32B32A32Sfloat,
-	driver.R32Uint:              vk.FormatR32Uint,
-	driver.Rg11B10Float:         vk.FormatB10G11R11UfloatPACK32,
-	driver.Rgb10A2Unorm:         vk.FormatA2B10G10R10UnormPACK32,
-	driver.Depth16Unorm:         vk.FormatD16Unorm,
-	driver.Depth32Float:         vk.FormatD32Sfloat,
-	driver.Depth32FloatStencil8: vk.FormatD32SfloatS8Uint,
-	driver.R8Uint:               vk.FormatR8Uint,
-	driver.R16Uint:              vk.FormatR16Uint,
-	driver.Rgba8Uint:            vk.FormatR8G8B8A8Uint,
-	driver.Rg32Uint:             vk.FormatR32G32Uint,
-	driver.Rgba32Uint:           vk.FormatR32G32B32A32Uint,
-	driver.R32Sint:              vk.FormatR32Sint,
+	driver.FormatR8Unorm:              vk.FormatR8Unorm,
+	driver.FormatRg8Unorm:             vk.FormatR8G8Unorm,
+	driver.FormatRgba8Unorm:           vk.FormatR8G8B8A8Unorm,
+	driver.FormatRgba8UnormSrgb:       vk.FormatR8G8B8A8Srgb,
+	driver.FormatBgra8Unorm:           vk.FormatB8G8R8A8Unorm,
+	driver.FormatBgra8UnormSrgb:       vk.FormatB8G8R8A8Srgb,
+	driver.FormatR16Float:             vk.FormatR16Sfloat,
+	driver.FormatRg16Float:            vk.FormatR16G16Sfloat,
+	driver.FormatRgba16Float:          vk.FormatR16G16B16A16Sfloat,
+	driver.FormatR32Float:             vk.FormatR32Sfloat,
+	driver.FormatRg32Float:            vk.FormatR32G32Sfloat,
+	driver.FormatRgba32Float:          vk.FormatR32G32B32A32Sfloat,
+	driver.FormatR32Uint:              vk.FormatR32Uint,
+	driver.FormatRg11B10Float:         vk.FormatB10G11R11UfloatPACK32,
+	driver.FormatRgb10A2Unorm:         vk.FormatA2B10G10R10UnormPACK32,
+	driver.FormatDepth16Unorm:         vk.FormatD16Unorm,
+	driver.FormatDepth32Float:         vk.FormatD32Sfloat,
+	driver.FormatDepth32FloatStencil8: vk.FormatD32SfloatS8Uint,
+	driver.FormatR8Uint:               vk.FormatR8Uint,
+	driver.FormatR16Uint:              vk.FormatR16Uint,
+	driver.FormatRgba8Uint:            vk.FormatR8G8B8A8Uint,
+	driver.FormatRg32Uint:             vk.FormatR32G32Uint,
+	driver.FormatRgba32Uint:           vk.FormatR32G32B32A32Uint,
+	driver.FormatR32Sint:              vk.FormatR32Sint,
 }
 
 // vkTexture is an image with its own memory range.
@@ -134,7 +134,7 @@ func (d *vkDevice) CreateTexture(desc driver.TextureDesc) (driver.Texture, error
 	}
 	d.reap()
 	if !desc.Format.Valid() || int(desc.Format) >= len(vkFormats) || vkFormats[desc.Format] == 0 {
-		return nil, &driver.UnsupportedError{Capability: "TextureFormat", Expected: desc.Format.String(), Actual: "no Vulkan format"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilityTextureFormat, Detail: "expected " + desc.Format.String() + "; actual no Vulkan format"}
 	}
 	t := &vkTexture{d: d, desc: desc, format: vkFormats[desc.Format]}
 	t.aspects, t.sampled = vkAspects(desc.Format)
@@ -165,31 +165,30 @@ func (d *vkDevice) CreateTexture(desc driver.TextureDesc) (driver.Texture, error
 		props, r = query(usage)
 	}
 	if r == vk.ErrorFormatNotSupported {
-		return nil, &driver.UnsupportedError{Capability: "TextureFormat",
-			Expected: fmt.Sprintf("%s with usage %s", desc.Format, vkUsageNames(desc.Usage)), Actual: "the device lists no such image format"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilityTextureFormat, Detail: "expected " + fmt.Sprintf("%s with usage %s", desc.Format, vkUsageNames(desc.Usage)) + "; actual the device lists no such image format"}
 	}
 	if r != vk.Success {
 		return nil, d.fail("vkGetPhysicalDeviceImageFormatProperties", r)
 	}
-	limit := func(name string, got, max uint64) error {
-		return &driver.UnsupportedError{Capability: name, Expected: fmt.Sprint(got), Actual: fmt.Sprint(max)}
+	limit := func(name driver.Capability, got, max uint64) error {
+		return &driver.UnsupportedError{Capability: name, Limit: true, Need: got, Have: max}
 	}
 	if uint64(desc.Width) > uint64(props.MaxExtent.Width) || uint64(desc.Height) > uint64(props.MaxExtent.Height) || uint64(desc.Depth) > uint64(props.MaxExtent.Depth) {
-		return nil, limit("TextureSize", uint64(max(desc.Width, desc.Height, desc.Depth)), uint64(max(props.MaxExtent.Width, props.MaxExtent.Height)))
+		return nil, limit(driver.CapabilityTextureSize, uint64(max(desc.Width, desc.Height, desc.Depth)), uint64(max(props.MaxExtent.Width, props.MaxExtent.Height)))
 	}
 	if desc.Mips > props.MaxMipLevels {
-		return nil, limit("TextureMips", uint64(desc.Mips), uint64(props.MaxMipLevels))
+		return nil, limit(driver.CapabilityTextureMips, uint64(desc.Mips), uint64(props.MaxMipLevels))
 	}
 	if layers > props.MaxArrayLayers {
-		return nil, limit("MaxArrayLayers", uint64(layers), uint64(props.MaxArrayLayers))
+		return nil, limit(driver.CapabilityMaxArrayLayers, uint64(layers), uint64(props.MaxArrayLayers))
 	}
 	samples := max(desc.Samples, 1)
 	if props.SampleCounts&vkSamples(samples) == 0 {
-		return nil, limit("SampleCount", uint64(samples), uint64(d.caps.MaxSampleCount))
+		return nil, limit(driver.CapabilitySampleCount, uint64(samples), uint64(d.caps.MaxSampleCount))
 	}
 	// The largest the image can need is bounded before any driver call: the format's size over all levels and layers.
 	if need := vkImageBytesBound(desc, layers); need > uint64(props.MaxResourceSize) {
-		return nil, limit("TextureBytes", need, uint64(props.MaxResourceSize))
+		return nil, limit(driver.CapabilityTextureBytes, need, uint64(props.MaxResourceSize))
 	}
 
 	ci := vk.NewImageCreateInfo()
@@ -300,8 +299,7 @@ func (t *vkTexture) layers(r driver.TextureRegion, aspect vk.ImageAspectFlags) v
 // A depth-stencil format has no tightly packed single-aspect layout, so its buffer copies are refused.
 func (t *vkTexture) copyAspect() (vk.ImageAspectFlags, error) {
 	if t.desc.Format.HasStencil() {
-		return 0, &driver.UnsupportedError{Capability: "TextureCopyFormat", Expected: "a buffer copy of " + t.desc.Format.String(),
-			Actual: "a depth-stencil texel has two aspects; copy them through render passes or texture-to-texture copies"}
+		return 0, &driver.UnsupportedError{Capability: driver.CapabilityTextureCopyFormat, Detail: "expected " + "a buffer copy of " + t.desc.Format.String() + "; actual a depth-stencil texel has two aspects; copy them through render passes or texture-to-texture copies"}
 	}
 	return t.aspects, nil
 }

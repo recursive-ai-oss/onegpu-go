@@ -187,9 +187,9 @@ func (s *system) classify(list []dxgiAdapter) {
 	for i := range list {
 		a := &list[i]
 		a.info.APIVersion = "11.0.0"
-		a.info.Kind = driver.KindOther
+		a.info.Kind = driver.AdapterOther
 		if a.desc.flags&adapterFlagSoftware != 0 {
-			a.info.Kind = driver.KindSoftware
+			a.info.Kind = driver.AdapterSoftware
 		}
 		var p uintptr
 		r := ffi.Call(s.createDevice, uintptr(a.ptr), featureLevel11_0, uintptr(unsafe.Pointer(&iidID3D12Device)), uintptr(unsafe.Pointer(&p)))
@@ -200,16 +200,16 @@ func (s *system) classify(list []dxgiAdapter) {
 		if v, ok := maxFeatureLevel(dev); ok {
 			a.info.APIVersion = v
 		}
-		if a.info.Kind != driver.KindSoftware {
+		if a.info.Kind != driver.AdapterSoftware {
 			m := newMem(20)
 			if !hres(int32(dev.call(13, featArchitecture1, m.addr(0), 20))).failed() { // CheckFeatureSupport
 				if m.rd32(8) != 0 { // UMA
-					a.info.Kind = driver.KindIntegrated
+					a.info.Kind = driver.AdapterIntegrated
 				} else {
-					a.info.Kind = driver.KindDiscrete
+					a.info.Kind = driver.AdapterDiscrete
 				}
 			} else {
-				a.info.Kind = driver.KindDiscrete
+				a.info.Kind = driver.AdapterDiscrete
 			}
 			m.free()
 		}

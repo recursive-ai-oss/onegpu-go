@@ -60,8 +60,8 @@ func (s *IndexStatus) Reset(enc *onegpu.Encoder) error {
 
 // IndexError reports invalid indices found by a [Gather] or [Scatter] call.
 type IndexError struct {
-	Operation string // "Gather", "GatherElements", "GatherND", "ScatterElements" or "ScatterND"
-	Position  int    // the smallest element position of the indices tensor (row-major) that was out of range
+	Op       string // "Gather", "GatherElements", "GatherND", "ScatterElements" or "ScatterND"
+	Position int    // the smallest element position of the indices tensor (row-major) that was out of range
 	// Detailed is true when the error comes from [ValidateIndices], which also knows the offending Index and the
 	// AxisLength it was checked against; an [IndexStatus] read from the device knows only the position.
 	Detailed   bool
@@ -71,9 +71,9 @@ type IndexError struct {
 
 func (e *IndexError) Error() string {
 	if e.Detailed {
-		return "kernels: " + e.Operation + ": index " + strconv.FormatInt(e.Index, 10) + " at position " + strconv.Itoa(e.Position) + " is outside an axis of length " + strconv.Itoa(e.AxisLength)
+		return "kernels: " + e.Op + ": index " + strconv.FormatInt(e.Index, 10) + " at position " + strconv.Itoa(e.Position) + " is outside an axis of length " + strconv.Itoa(e.AxisLength)
 	}
-	return "kernels: " + e.Operation + ": index at position " + strconv.Itoa(e.Position) + " is outside its axis"
+	return "kernels: " + e.Op + ": index at position " + strconv.Itoa(e.Position) + " is outside its axis"
 }
 
 // Is matches [onegpu.ErrGPU].
@@ -124,7 +124,7 @@ func (c *IndexCheck) Wait(ctx context.Context) error {
 	if op > 0 && op < len(indexOpNames) {
 		name = indexOpNames[op]
 	}
-	return &IndexError{Operation: name, Position: int(pos)}
+	return &IndexError{Op: name, Position: int(pos)}
 }
 
 // Close releases the status. Close it after submitting the encoders that use it.
@@ -160,7 +160,7 @@ func ValidateIndices[T int32 | int64](operation string, indices []T, axisLength 
 	n := int64(axisLength)
 	for p, v := range indices {
 		if i := int64(v); i < -n || i >= n {
-			return &IndexError{Operation: operation, Position: p, Detailed: true, Index: i, AxisLength: axisLength}
+			return &IndexError{Op: operation, Position: p, Detailed: true, Index: i, AxisLength: axisLength}
 		}
 	}
 	return nil

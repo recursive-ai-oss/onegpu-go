@@ -54,7 +54,7 @@ func (d *device) CreatePipelineLayout(desc driver.PipelineLayoutDesc) (driver.Pi
 func (d *device) CreateComputePipeline(desc driver.ComputePipelineDesc) (driver.ComputePipeline, error) {
 	code := desc.Code[driver.CodeIR]
 	if len(code) == 0 {
-		return nil, &driver.UnsupportedError{Capability: "ShaderCode", Expected: "an IR blob", Actual: "none"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilityShaderCode, Detail: "expected an IR blob; actual none"}
 	}
 	mod, err := ir.DecodeWith(code, irLimits)
 	if err != nil {
@@ -67,7 +67,7 @@ func (d *device) CreateComputePipeline(desc driver.ComputePipelineDesc) (driver.
 	prog, err := irexec.Compile(mod, entry, irexec.Limits{})
 	if err != nil {
 		if what := irexec.Unsupported(err); what != "" {
-			return nil, &driver.UnsupportedError{Capability: "ShaderOperation", Expected: what, Actual: "the CPU backend does not run it"}
+			return nil, &driver.UnsupportedError{Capability: driver.CapabilityShaderOperation, Detail: "expected " + what + "; actual the CPU backend does not run it"}
 		}
 		return nil, &driver.InvalidError{Arg: "shader", Msg: err.Error()}
 	}
@@ -92,13 +92,13 @@ func bindingMatches(k driver.BindingKind, r irexec.ResourceInfo) bool {
 	switch r.Kind {
 	case irexec.ResImage:
 		if r.Image.Storage {
-			return k == driver.BindStorageTexture
+			return k == driver.BindingStorageTexture
 		}
-		return k == driver.BindSampledTexture
+		return k == driver.BindingSampledTexture
 	case irexec.ResSampler:
-		return k == driver.BindSampler
+		return k == driver.BindingSampler
 	}
-	return (k == driver.BindConstantBuffer) == r.Uniform && k != driver.BindSampledTexture && k != driver.BindSampler && k != driver.BindStorageTexture
+	return (k == driver.BindingConstantBuffer) == r.Uniform && k != driver.BindingSampledTexture && k != driver.BindingSampler && k != driver.BindingStorageTexture
 }
 
 // imageFits reports whether a view has the shape the shader's image type was compiled for, else says what differs.
@@ -132,11 +132,11 @@ func (d *device) CreateBindGroup(desc driver.BindGroupDesc) (driver.BindGroup, e
 }
 
 func (d *device) CreateQuerySet(count uint32) (driver.QuerySet, error) {
-	return nil, &driver.UnsupportedError{Capability: "Timestamps", Expected: "timestamp queries", Actual: "the CPU backend has no GPU clock"}
+	return nil, &driver.UnsupportedError{Capability: driver.CapabilityTimestamps, Detail: "expected timestamp queries; actual the CPU backend has no GPU clock"}
 }
 
 func (d *device) ReadQueries(set driver.QuerySet, first uint32, into []uint64) (bool, error) {
-	return false, &driver.UnsupportedError{Capability: "Timestamps", Expected: "timestamp queries", Actual: "the CPU backend has no GPU clock"}
+	return false, &driver.UnsupportedError{Capability: driver.CapabilityTimestamps, Detail: "expected timestamp queries; actual the CPU backend has no GPU clock"}
 }
 
 // runPass runs the dispatches of a pass in order. d.mu is held, so no other call sees a half-run pass.

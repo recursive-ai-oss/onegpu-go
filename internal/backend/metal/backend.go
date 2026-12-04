@@ -69,12 +69,12 @@ func mtlAdapters() ([]mtlAdapter, error) {
 			for i, n := 0, objc.Count(arr); i < n; i++ {
 				id := objc.Retain(objc.ObjectAt(arr, i))
 				a := mtlAdapter{id: id, unified: objc.Bool(objc.Msg(id, sHasUnifiedMemory))}
-				a.info = driver.AdapterInfo{Name: objc.GoString(objc.Msg(id, sName)), Index: i, Kind: driver.KindDiscrete}
+				a.info = driver.AdapterInfo{Name: objc.GoString(objc.Msg(id, sName)), Index: i, Kind: driver.AdapterDiscrete}
 				if a.info.Name == "" {
 					a.info.Name = "Metal device"
 				}
 				if a.unified {
-					a.info.Kind = driver.KindIntegrated
+					a.info.Kind = driver.AdapterIntegrated
 				}
 				switch {
 				case objc.Bool(objc.Msg(id, sSupportsFamily, mtlFamilyMetal4)):

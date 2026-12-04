@@ -12,8 +12,8 @@ import (
 	"unsafe"
 
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/ffi"
 	"recursiveai.org/go/onegpu/internal/backend/vulkan/internal/vk"
+	"recursiveai.org/go/onegpu/internal/ffi"
 )
 
 const (
@@ -177,7 +177,7 @@ func (d *vkDevice) lostError(op string) error {
 	if li := d.lostInfo.Load(); li != nil {
 		info := *li
 		if op != "" {
-			info.Operation = op
+			info.Op = op
 		}
 		return &driver.LostError{Info: info}
 	}
@@ -187,7 +187,7 @@ func (d *vkDevice) lostError(op string) error {
 // setLost records the first loss and returns the error for it.
 func (d *vkDevice) setLost(info driver.LostInfo) error {
 	d.lostInfo.CompareAndSwap(nil, &info)
-	return d.lostError(info.Operation)
+	return d.lostError(info.Op)
 }
 
 // fail turns a Vulkan result into a driver error, recording a loss when the result says so.
@@ -196,7 +196,7 @@ func (d *vkDevice) fail(op string, r vk.Result) error {
 		return nil
 	}
 	if r == vk.ErrorDeviceLost {
-		return d.setLost(driver.LostInfo{Reason: driver.LostReported, Operation: op, Message: "the driver reported VK_ERROR_DEVICE_LOST"})
+		return d.setLost(driver.LostInfo{Reason: driver.LostReported, Op: op, Msg: "the driver reported VK_ERROR_DEVICE_LOST"})
 	}
 	return vkResultError(op, r)
 }
@@ -263,9 +263,9 @@ func (d *vkDevice) waitValue(ctx context.Context, value uint64, op string, timeo
 			}
 			if timeout != driver.Infinite && time.Since(progress) >= timeout {
 				return d.setLost(driver.LostInfo{
-					Reason:    driver.LostNoProgress,
-					Operation: op,
-					Message: fmt.Sprintf("no submission finished for %v while waiting for value %d (last completed %d)",
+					Reason: driver.LostNoProgress,
+					Op:     op,
+					Msg: fmt.Sprintf("no submission finished for %v while waiting for value %d (last completed %d)",
 						timeout, value, cur),
 				})
 			}

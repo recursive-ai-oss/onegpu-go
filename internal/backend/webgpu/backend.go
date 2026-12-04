@@ -103,16 +103,16 @@ func probeAdapters(ctx context.Context) ([]adapterEntry, error) {
 		return nil, err
 	}
 	if !def.IsNull() && !def.IsUndefined() {
-		kind := driver.KindOther
+		kind := driver.AdapterOther
 		if def.Get("isFallbackAdapter").Truthy() {
-			kind = driver.KindSoftware
+			kind = driver.AdapterSoftware
 		}
 		out = append(out, adapterEntry{info: driver.AdapterInfo{Name: adapterName(def), Kind: kind, APIVersion: apiVersion, Index: len(out)}})
 	}
-	if len(out) == 0 || out[0].info.Kind != driver.KindSoftware {
+	if len(out) == 0 || out[0].info.Kind != driver.AdapterSoftware {
 		fb, err := await(ctx, g.Call("requestAdapter", obj("forceFallbackAdapter", true)))
 		if err == nil && !fb.IsNull() && !fb.IsUndefined() {
-			out = append(out, adapterEntry{fallback: true, info: driver.AdapterInfo{Name: adapterName(fb), Kind: driver.KindSoftware, APIVersion: apiVersion, Index: len(out)}})
+			out = append(out, adapterEntry{fallback: true, info: driver.AdapterInfo{Name: adapterName(fb), Kind: driver.AdapterSoftware, APIVersion: apiVersion, Index: len(out)}})
 		}
 	}
 	probed, probeOK = out, true

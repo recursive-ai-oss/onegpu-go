@@ -112,7 +112,7 @@ func (d *device) signature(kind, stride uint32) (com, error) {
 // layoutWrites reports whether a layout binds anything a shader may write.
 func layoutWrites(l *layout) bool {
 	for _, b := range l.desc.Bindings {
-		if b.Kind == driver.BindStorageBuffer || b.Kind == driver.BindStorageTexture {
+		if b.Kind == driver.BindingStorageBuffer || b.Kind == driver.BindingStorageTexture {
 			return true
 		}
 	}
@@ -256,7 +256,7 @@ func (d *device) encodeDraw(f *frame, dr *driver.Draw, h *heapUse) error {
 	cut := 0
 	if p.restart {
 		cut = 2
-		if indexed && dr.Index != nil && dr.Index.Format == driver.Index16 {
+		if indexed && dr.Index != nil && dr.Index.Format == driver.IndexUint16 {
 			cut = 1
 		}
 	}
@@ -307,7 +307,7 @@ func (d *device) encodeDraw(f *frame, dr *driver.Draw, h *heapUse) error {
 		iv := newMem(16)
 		iv.u64(0, b.gpu+dr.Index.Offset)
 		iv.u32(8, uint32(min(dr.Index.Size, math.MaxUint32)))
-		if dr.Index.Format == driver.Index16 {
+		if dr.Index.Format == driver.IndexUint16 {
 			iv.u32(12, dxgiFormatR16Uint)
 		} else {
 			iv.u32(12, dxgiFormatR32Uint)
@@ -322,9 +322,9 @@ func (d *device) encodeDraw(f *frame, dr *driver.Draw, h *heapUse) error {
 	case driver.DrawIndexed:
 		f.list.call(13, uintptr(dr.Count), uintptr(dr.Instances), uintptr(dr.First), uintptr(uint32(dr.BaseVertex)), uintptr(dr.FirstInstance)) // DrawIndexedInstanced
 	case driver.DrawIndirect, driver.DrawIndexedIndirect:
-		kind, size := uint32(indirectDraw), uint32(driver.IndirectDrawSize)
+		kind, size := uint32(indirectDraw), uint32(driver.DrawIndirectArgsSize)
 		if dr.Kind == driver.DrawIndexedIndirect {
-			kind, size = indirectDrawIndexed, driver.IndirectIndexedDrawSize
+			kind, size = indirectDrawIndexed, driver.DrawIndexedIndirectArgsSize
 		}
 		sig, err := d.signature(kind, size)
 		if err != nil {

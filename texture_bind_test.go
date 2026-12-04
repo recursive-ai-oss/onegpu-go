@@ -61,7 +61,7 @@ func TestSampleTextureInShader(t *testing.T) {
 	for _, b := range k.Layout().Bindings() {
 		kinds[b.Binding] = b.Kind
 	}
-	if kinds[0] != onegpu.BindSampledTexture || kinds[1] != onegpu.BindSampler || kinds[2] != onegpu.BindStorageBuffer {
+	if kinds[0] != onegpu.BindingSampledTexture || kinds[1] != onegpu.BindingSampler || kinds[2] != onegpu.BindingStorageBuffer {
 		t.Fatalf("layout kinds = %v", kinds)
 	}
 	tx := texNew(t, d, onegpu.Texture2D(4, 1, onegpu.FormatRgba8Unorm, texCopyUsage))

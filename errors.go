@@ -30,26 +30,24 @@ var (
 
 // UnsupportedError says a capability is missing or a limit is exceeded.
 type UnsupportedError struct {
-	// Capability names what is missing or exceeded ("Adapter", "MaxBufferBytes"); never empty.
-	Capability string
-	// Expected is what the call needed and Actual what the device has, as text; either may be empty.
-	Expected, Actual string
-	// Limit is true when a numeric device limit was exceeded; the error then also matches [ErrLimit].
-	Limit bool
+	// Capability names what is missing or exceeded; never empty. The values are the Capability constants.
+	Capability Capability
+	// Limit is true when a numeric device limit was exceeded; Need and Have are then the requested and the supported
+	// value, and the error also matches [ErrLimit]. Without Limit they are zero.
+	Limit      bool
+	Need, Have uint64
+	// Detail says the rest in words, as "expected <what the call needed>; actual <what the device has>". It may be empty.
+	Detail string
 }
 
 // Error implements error.
 func (e *UnsupportedError) Error() string {
-	s := "onegpu: unsupported: " + e.Capability
-	if e.Expected != "" || e.Actual != "" {
-		s += fmt.Sprintf(" (expected %s, actual %s)", orNone(e.Expected), orNone(e.Actual))
+	s := "onegpu: unsupported: " + string(e.Capability)
+	if e.Limit {
+		s += fmt.Sprintf(" (need %d, have %d)", e.Need, e.Have)
 	}
-	return s
-}
-
-func orNone(s string) string {
-	if s == "" {
-		return "none"
+	if e.Detail != "" {
+		s += ": " + e.Detail
 	}
 	return s
 }
@@ -116,9 +114,9 @@ const (
 
 // DeviceLostError describes a lost device. Every call on a lost device returns the same *DeviceLostError.
 type DeviceLostError struct {
-	Reason    LostReason
-	Operation string // the call that saw the loss; may be empty
-	Message   string
+	Reason LostReason
+	Op     string // the call that saw the loss; may be empty
+	Msg    string
 }
 
 // Error implements error.
@@ -127,11 +125,11 @@ func (e *DeviceLostError) Error() string {
 	b.WriteString("onegpu: device lost (")
 	b.WriteString(e.Reason.String())
 	b.WriteByte(')')
-	if e.Operation != "" {
-		b.WriteString(" in " + e.Operation)
+	if e.Op != "" {
+		b.WriteString(" in " + e.Op)
 	}
-	if e.Message != "" {
-		b.WriteString(": " + e.Message)
+	if e.Msg != "" {
+		b.WriteString(": " + e.Msg)
 	}
 	return b.String()
 }
@@ -184,12 +182,12 @@ func (c CommandFailure) String() string {
 type CommandFailedError struct {
 	Reason       CommandFailure
 	PlatformCode int64 // the platform's own error code, 0 when it has none
-	Message      string
+	Msg          string
 }
 
 // Error implements error.
 func (e *CommandFailedError) Error() string {
-	return fmt.Sprintf("onegpu: command failed (%s, platform code %d): %s", e.Reason, e.PlatformCode, e.Message)
+	return fmt.Sprintf("onegpu: command failed (%s, platform code %d): %s", e.Reason, e.PlatformCode, e.Msg)
 }
 
 // Is matches [ErrCommandFailed].

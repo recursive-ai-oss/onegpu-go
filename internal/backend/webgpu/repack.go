@@ -109,8 +109,8 @@ func (d *device) scratch(size uint64, temps *[]js.Value) js.Value {
 }
 
 func texelLayoutCheck(t *texture) error {
-	if t.desc.Format == driver.Depth32FloatStencil8 || t.desc.Format == driver.Depth32Float {
-		return &driver.UnsupportedError{Capability: "DepthCopy", Expected: "a buffer copy of the depth aspect", Actual: "WebGPU copies depth32float only between textures of the same format (26.1.2.2)"}
+	if t.desc.Format == driver.FormatDepth32FloatStencil8 || t.desc.Format == driver.FormatDepth32Float {
+		return &driver.UnsupportedError{Capability: driver.CapabilityDepthCopy, Detail: "expected a buffer copy of the depth aspect; actual WebGPU copies depth32float only between textures of the same format (26.1.2.2)"}
 	}
 	return nil
 }

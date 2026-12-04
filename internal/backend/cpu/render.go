@@ -70,12 +70,12 @@ func (d *device) CreateGraphicsPipeline(desc driver.GraphicsPipelineDesc) (drive
 	pl := &graphicsPipeline{desc: desc, layout: lay, vertexIndex: -1, instanceIndex: -1, baseVertex: -1, baseInst: -1, posOff: -1, sizeOff: -1,
 		fragCoord: -1, frontFacing: -1, sampleID: -1, primID: -1, depthOut: -1}
 	if len(desc.Colors) > maxTargets {
-		return nil, &driver.UnsupportedError{Capability: "ColorTargets", Expected: fmt.Sprint(len(desc.Colors)), Actual: fmt.Sprint(maxTargets)}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilityColorTargets, Detail: "expected " + fmt.Sprint(len(desc.Colors)) + "; actual " + fmt.Sprint(maxTargets)}
 	}
 	compile := func(sc driver.ShaderCode, stage ir.Stage) (*irexec.Stage, error) {
 		code := sc.Code[driver.CodeIR]
 		if len(code) == 0 {
-			return nil, &driver.UnsupportedError{Capability: "ShaderCode", Expected: "an IR blob", Actual: "none"}
+			return nil, &driver.UnsupportedError{Capability: driver.CapabilityShaderCode, Detail: "expected an IR blob; actual none"}
 		}
 		mod, err := ir.DecodeWith(code, irLimits)
 		if err != nil {
@@ -88,7 +88,7 @@ func (d *device) CreateGraphicsPipeline(desc driver.GraphicsPipelineDesc) (drive
 		st, err := irexec.CompileStage(mod, entry, stage, irexec.Limits{})
 		if err != nil {
 			if what := irexec.Unsupported(err); what != "" {
-				return nil, &driver.UnsupportedError{Capability: "ShaderOperation", Expected: what, Actual: "the CPU backend does not run it"}
+				return nil, &driver.UnsupportedError{Capability: driver.CapabilityShaderOperation, Detail: "expected " + what + "; actual the CPU backend does not run it"}
 			}
 			return nil, &driver.InvalidError{Arg: "shader", Msg: err.Error()}
 		}
@@ -162,7 +162,7 @@ func (d *device) CreateGraphicsPipeline(desc driver.GraphicsPipelineDesc) (drive
 				if !ok {
 					return nil, &driver.InvalidError{Arg: "vertexBuffers", Msg: "unknown vertex format " + a.Format}
 				}
-				vi.missing, vi.slot, vi.offset, vi.instance = false, slot, uint64(a.Offset), vb.Step == driver.StepInstance
+				vi.missing, vi.slot, vi.offset, vi.instance = false, slot, uint64(a.Offset), vb.Step == driver.StepModeInstance
 				vi.size, vi.nc, vi.class, vi.decode = f.size, f.n, f.class, f.decode
 			}
 		}
@@ -385,7 +385,7 @@ func (d *device) runRender(rp driver.RenderPass) error {
 
 func fixedPoint(f driver.Format) bool {
 	switch f {
-	case driver.R8Unorm, driver.Rg8Unorm, driver.Rgba8Unorm, driver.Rgba8UnormSrgb, driver.Bgra8Unorm, driver.Bgra8UnormSrgb, driver.Rgb10A2Unorm:
+	case driver.FormatR8Unorm, driver.FormatRg8Unorm, driver.FormatRgba8Unorm, driver.FormatRgba8UnormSrgb, driver.FormatBgra8Unorm, driver.FormatBgra8UnormSrgb, driver.FormatRgb10A2Unorm:
 		return true
 	}
 	return false
@@ -441,10 +441,10 @@ func (d *device) drawOne(pass *passState, dr *driver.Draw) error {
 
 func (d *device) drawIndirect(pass *passState, dr *driver.Draw, pl *graphicsPipeline, job *irexec.Job) error {
 	b := dr.Indirect.(*buffer)
-	size := uint64(driver.IndirectDrawSize)
+	size := uint64(driver.DrawIndirectArgsSize)
 	indexed := dr.Kind == driver.DrawIndexedIndirect
 	if indexed {
-		size = driver.IndirectIndexedDrawSize
+		size = driver.DrawIndexedIndirectArgsSize
 	}
 	stride := uint64(dr.Stride)
 	if stride == 0 {
@@ -480,7 +480,7 @@ func (d *device) drawDirect(pass *passState, dr *driver.Draw, pl *graphicsPipeli
 	setup := &drawSetup{
 		xf:       viewportXf{x: float64(vp.X), y: float64(vp.Y), w: float64(vp.Width), h: float64(vp.Height), zmin: float64(vp.MinDepth), zmax: float64(vp.MaxDepth), clampDepth: pl.desc.DepthClamp},
 		cull:     pl.desc.Cull,
-		frontCCW: pl.desc.Front == driver.CounterClockwise,
+		frontCCW: pl.desc.Front == driver.FrontCCW,
 		polygon:  pl.desc.Polygon,
 		bias:     pl.desc.Bias,
 	}
@@ -503,7 +503,7 @@ func (d *device) drawDirect(pass *passState, dr *driver.Draw, pl *graphicsPipeli
 			return fmt.Errorf("an indexed draw without an index buffer")
 		}
 		sz := uint64(2)
-		if ib.Format == driver.Index32 {
+		if ib.Format == driver.IndexUint32 {
 			sz = 4
 		}
 		buf := ib.Buffer.(*buffer)
@@ -526,7 +526,7 @@ func (d *device) drawDirect(pass *passState, dr *driver.Draw, pl *graphicsPipeli
 	restart := uint32(0)
 	if indexed && pl.desc.PrimitiveRestart {
 		restart = 0xffff
-		if dr.Index.Format == driver.Index32 {
+		if dr.Index.Format == driver.IndexUint32 {
 			restart = 0xffffffff
 		}
 	}
@@ -605,12 +605,12 @@ func (d *device) drawInstance(pass *passState, dr *driver.Draw, pl *graphicsPipe
 	var pid uint32
 	isRestart := func(i int) bool { return indexed && restart != 0 && idx[i] == restart }
 	switch pl.desc.Topology {
-	case driver.TriangleList:
+	case driver.PrimitiveTriangleList:
 		for i := 0; i+2 < n; i += 3 {
 			setup.triangle(int32(i), int32(i+1), int32(i+2), pid)
 			pid++
 		}
-	case driver.TriangleStrip:
+	case driver.PrimitiveTriangleStrip:
 		start := 0
 		for start < n {
 			// A strip runs until the next restart index.
@@ -628,12 +628,12 @@ func (d *device) drawInstance(pass *passState, dr *driver.Draw, pl *graphicsPipe
 			}
 			start = end + 1
 		}
-	case driver.LineList:
+	case driver.PrimitiveLineList:
 		for i := 0; i+1 < n; i += 2 {
 			setup.line(int32(i), int32(i+1), pid, int32(i), true)
 			pid++
 		}
-	case driver.LineStrip:
+	case driver.PrimitiveLineStrip:
 		start := 0
 		for start < n {
 			end := start
@@ -646,7 +646,7 @@ func (d *device) drawInstance(pass *passState, dr *driver.Draw, pl *graphicsPipe
 			}
 			start = end + 1
 		}
-	case driver.PointList:
+	case driver.PrimitivePointList:
 		for i := 0; i < n; i++ {
 			if isRestart(i) {
 				continue

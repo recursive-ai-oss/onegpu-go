@@ -111,7 +111,7 @@ func TestVulkanBufferTextureCopies(t *testing.T) {
 		tx := texNew(t, d, desc)
 		// The CPU backend starts zeroed, a GPU texture undefined: write both zeros first.
 		_ = d.WriteTexture(tx, tx.Level(0, 0), make([]byte, 9*6*4))
-		src, err := d.CreateBuffer(onegpu.BufferDesc{Size: 4096, Usage: onegpu.UsageCopySrc | onegpu.UsageCopyDst})
+		src, err := d.CreateBuffer(onegpu.BufferDesc{Size: 4096, Usage: onegpu.BufferCopySrc | onegpu.BufferCopyDst})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -127,7 +127,7 @@ func TestVulkanBufferTextureCopies(t *testing.T) {
 		if err := enc.CopyBufferToTexture(src, onegpu.BufferLayout{Offset: 256}, tx, onegpu.Rect(1, 0, 1, 0, 2, 1)); err != nil {
 			t.Fatal(err)
 		}
-		dst, err := d.CreateBuffer(onegpu.BufferDesc{Size: 4096, Usage: onegpu.UsageCopySrc | onegpu.UsageCopyDst})
+		dst, err := d.CreateBuffer(onegpu.BufferDesc{Size: 4096, Usage: onegpu.BufferCopySrc | onegpu.BufferCopyDst})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -247,7 +247,7 @@ func TestVulkanSampleTexture(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer k.Close()
-		out, err := d.CreateBuffer(onegpu.BufferDesc{Size: 16 * 16, Usage: onegpu.UsageStorage | onegpu.UsageCopySrc})
+		out, err := d.CreateBuffer(onegpu.BufferDesc{Size: 16 * 16, Usage: onegpu.BufferStorage | onegpu.BufferCopySrc})
 		if err != nil {
 			t.Fatal(err)
 		}

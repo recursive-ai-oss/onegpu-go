@@ -13,7 +13,7 @@ import (
 
 func cmpWords(t testing.TB, d *onegpu.Device, words ...uint32) *onegpu.Buffer {
 	t.Helper()
-	b, err := d.CreateBuffer(onegpu.BufferDesc{Size: uint64(4 * len(words)), Usage: onegpu.DefaultComputeUsage | onegpu.UsageIndirect | onegpu.UsageUniform})
+	b, err := d.CreateBuffer(onegpu.BufferDesc{Size: uint64(4 * len(words)), Usage: onegpu.DefaultComputeUsage | onegpu.BufferIndirect | onegpu.BufferUniform})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestComputeRefusals(t *testing.T) {
 	k, err := d.NewKernel(sh)
 	must(t, err)
 	a, b := cmpWords(t, d, 1, 2, 3, 4), cmpWords(t, d, 0, 0, 0, 0)
-	noStorage, _ := d.CreateBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.UsageCopyDst})
+	noStorage, _ := d.CreateBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.BufferCopyDst})
 	g, err := k.NewBindGroup(0, onegpu.BufferEntry(0, a), onegpu.BufferEntry(1, b))
 	must(t, err)
 
@@ -272,7 +272,7 @@ func TestShaderAdmission(t *testing.T) {
 	bad.Blobs[shader.IR] = []byte("not IR")
 	m, err := d.NewShaderModule(bad)
 	must(t, err)
-	l, err := d.NewPipelineLayout(onegpu.PipelineLayoutDesc{Bindings: []onegpu.Binding{{Binding: 0, Kind: onegpu.BindReadOnlyStorageBuffer}, {Binding: 1, Kind: onegpu.BindStorageBuffer}}, Push: onegpu.PushRange{Size: 8}})
+	l, err := d.NewPipelineLayout(onegpu.PipelineLayoutDesc{Bindings: []onegpu.Binding{{Binding: 0, Kind: onegpu.BindingReadOnlyStorageBuffer}, {Binding: 1, Kind: onegpu.BindingStorageBuffer}}, Push: onegpu.PushRange{Size: 8}})
 	must(t, err)
 	if _, err := d.NewComputePipeline(onegpu.ComputePipelineDesc{Layout: l, Shader: m}); !errors.As(err, &se) {
 		t.Fatalf("code that does not decode: %v", err)

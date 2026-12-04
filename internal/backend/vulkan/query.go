@@ -22,7 +22,7 @@ type vkQuerySet struct {
 // CreateQuerySet implements driver.ComputeDevice.
 func (d *vkDevice) CreateQuerySet(count uint32) (driver.QuerySet, error) {
 	if !d.caps.Timestamps {
-		return nil, &driver.UnsupportedError{Capability: "Timestamps", Expected: "timestamp queries", Actual: "the device reports none"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilityTimestamps, Detail: "expected timestamp queries; actual the device reports none"}
 	}
 	if err := d.lostError("CreateQuerySet"); err != nil {
 		return nil, err

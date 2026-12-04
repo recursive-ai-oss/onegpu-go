@@ -24,7 +24,7 @@ func (backend) Name() string     { return "cpu" }
 func (backend) Available() error { return nil }
 
 func (backend) Adapters() ([]driver.AdapterInfo, error) {
-	return []driver.AdapterInfo{{Name: "Go CPU backend", Kind: driver.KindSoftware, APIVersion: "1.0.0"}}, nil
+	return []driver.AdapterInfo{{Name: "Go CPU backend", Kind: driver.AdapterSoftware, APIVersion: "1.0.0"}}, nil
 }
 
 func (backend) Open(ctx context.Context, opts driver.OpenOptions) (driver.Device, error) {

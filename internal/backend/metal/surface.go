@@ -54,24 +54,24 @@ func (d *mtlDevice) CreateSwapchain(desc driver.SwapchainDesc) (driver.Swapchain
 		return nil, err
 	}
 	if desc.Source.Kind != driver.SurfaceMetal {
-		return nil, &driver.UnsupportedError{Capability: "Surface", Expected: "a " + desc.Source.Kind.String() + " window", Actual: "this backend presents to CAMetalLayer only"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilitySurface, Detail: "expected " + "a " + desc.Source.Kind.String() + " window" + "; actual this backend presents to CAMetalLayer only"}
 	}
 	if desc.Source.Display == 0 {
 		return nil, &driver.InvalidError{Arg: "source", Msg: "the CAMetalLayer pointer is nil"}
 	}
 	if !objc.QuartzAvailable() {
-		return nil, &driver.UnsupportedError{Capability: "Surface", Expected: "QuartzCore", Actual: "the framework could not be loaded"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilitySurface, Detail: "expected QuartzCore; actual the framework could not be loaded"}
 	}
-	s := &mtlSwapchain{d: d, format: driver.Bgra8Unorm, usage: driver.TextureRenderTarget | desc.Extra, w: desc.Width, h: desc.Height}
+	s := &mtlSwapchain{d: d, format: driver.FormatBgra8Unorm, usage: driver.TextureRenderTarget | desc.Extra, w: desc.Width, h: desc.Height}
 	if desc.Srgb {
-		s.format = driver.Bgra8UnormSrgb
+		s.format = driver.FormatBgra8UnormSrgb
 	}
 	var err error
 	objc.Pool(func() {
 		layer := objc.ID(desc.Source.Display)
 		cls := objc.Class("CAMetalLayer")
 		if cls == 0 || !objc.Bool(objc.Msg(layer, sIsKindOf, cls)) {
-			err = &driver.UnsupportedError{Capability: "Present", Expected: "a CAMetalLayer", Actual: "another kind of object"}
+			err = &driver.UnsupportedError{Capability: driver.CapabilityPresent, Detail: "expected a CAMetalLayer; actual another kind of object"}
 			return
 		}
 		s.layer = objc.Retain(layer)

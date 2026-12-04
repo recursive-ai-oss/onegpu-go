@@ -70,21 +70,21 @@ type vkPipelineLayout struct {
 
 func vkDescriptorType(b driver.Binding) (vk.DescriptorType, bool) {
 	switch b.Kind {
-	case driver.BindConstantBuffer:
+	case driver.BindingConstantBuffer:
 		if b.Dynamic {
 			return vk.DescriptorTypeUniformBufferDynamic, true
 		}
 		return vk.DescriptorTypeUniformBuffer, true
-	case driver.BindStorageBuffer, driver.BindReadOnlyStorageBuffer:
+	case driver.BindingStorageBuffer, driver.BindingReadOnlyStorageBuffer:
 		if b.Dynamic {
 			return vk.DescriptorTypeStorageBufferDynamic, true
 		}
 		return vk.DescriptorTypeStorageBuffer, true
-	case driver.BindSampledTexture:
+	case driver.BindingSampledTexture:
 		return vk.DescriptorTypeSampledImage, true
-	case driver.BindSampler:
+	case driver.BindingSampler:
 		return vk.DescriptorTypeSampler, true
-	case driver.BindStorageTexture:
+	case driver.BindingStorageTexture:
 		return vk.DescriptorTypeStorageImage, true
 	}
 	return 0, false
@@ -101,7 +101,7 @@ func (d *vkDevice) CreatePipelineLayout(desc driver.PipelineLayoutDesc) (driver.
 			return nil, &driver.InvalidError{Arg: "layout", Msg: fmt.Sprintf("binding (%d,%d) is in set %d, outside the %d sets", b.Set, b.Binding, b.Set, desc.SetCount)}
 		}
 		if _, ok := vkDescriptorType(b); !ok {
-			return nil, &driver.UnsupportedError{Capability: "BindingKind", Expected: "a known binding kind", Actual: b.Kind.String()}
+			return nil, &driver.UnsupportedError{Capability: driver.CapabilityBindingKind, Detail: "expected a known binding kind; actual " + b.Kind.String()}
 		}
 		sl := &l.sets[b.Set]
 		sl.bindings = append(sl.bindings, b)

@@ -120,8 +120,8 @@ var mtlVertexFormats = map[string]uintptr{
 
 // MTLPrimitiveType and MTLPrimitiveTopologyClass of each driver topology.
 var (
-	mtlPrimitive = [...]uintptr{driver.TriangleList: 3, driver.TriangleStrip: 4, driver.LineList: 1, driver.LineStrip: 2, driver.PointList: 0}
-	mtlTopoClass = [...]uintptr{driver.TriangleList: 3, driver.TriangleStrip: 3, driver.LineList: 2, driver.LineStrip: 2, driver.PointList: 1}
+	mtlPrimitive = [...]uintptr{driver.PrimitiveTriangleList: 3, driver.PrimitiveTriangleStrip: 4, driver.PrimitiveLineList: 1, driver.PrimitiveLineStrip: 2, driver.PrimitivePointList: 0}
+	mtlTopoClass = [...]uintptr{driver.PrimitiveTriangleList: 3, driver.PrimitiveTriangleStrip: 3, driver.PrimitiveLineList: 2, driver.PrimitiveLineStrip: 2, driver.PrimitivePointList: 1}
 )
 
 // MTLCompareFunction for a depth or stencil test: CompareNone means every fragment passes.
@@ -135,16 +135,16 @@ func mtlTestFunc(c driver.CompareFunc) uintptr {
 // MTLColorWriteMask bits are in the opposite order of the driver's: alpha is 1, blue 2, green 4, red 8.
 func mtlColorMask(m driver.ColorMask) uintptr {
 	var o uintptr
-	if m&driver.MaskR != 0 {
+	if m&driver.ColorWriteR != 0 {
 		o |= 8
 	}
-	if m&driver.MaskG != 0 {
+	if m&driver.ColorWriteG != 0 {
 		o |= 4
 	}
-	if m&driver.MaskB != 0 {
+	if m&driver.ColorWriteB != 0 {
 		o |= 2
 	}
-	if m&driver.MaskA != 0 {
+	if m&driver.ColorWriteA != 0 {
 		o |= 1
 	}
 	return o
@@ -219,7 +219,7 @@ func (p *mtlGraphics) Close() error {
 func (d *mtlDevice) newFunction(sc driver.ShaderCode, stage string) (objc.ID, error) {
 	code := sc.Code[driver.CodeMSL]
 	if len(code) == 0 {
-		return 0, &driver.UnsupportedError{Capability: "ShaderCode", Expected: "MSL", Actual: "no MSL code for the " + stage + " stage"}
+		return 0, &driver.UnsupportedError{Capability: driver.CapabilityShaderCode, Detail: "expected MSL; actual " + "no MSL code for the " + stage + " stage"}
 	}
 	if len(code) > mtlMaxSourceBytes {
 		return 0, &driver.InvalidError{Arg: "shader", Msg: fmt.Sprintf("MSL source of %d bytes is over the limit of %d", len(code), mtlMaxSourceBytes)}
@@ -264,15 +264,15 @@ func (d *mtlDevice) CreateGraphicsPipeline(desc driver.GraphicsPipelineDesc) (dr
 		return nil, err
 	}
 	if desc.Polygon == driver.PolygonPoint {
-		return nil, &driver.UnsupportedError{Capability: "FillModeNonSolid", Expected: "point polygons", Actual: "Metal fills or outlines triangles only"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilityFillModeNonSolid, Detail: "expected point polygons; actual Metal fills or outlines triangles only"}
 	}
 	for i, vb := range desc.VertexBuffers {
 		if mtlVertexBufferBase-i < 0 {
-			return nil, &driver.UnsupportedError{Capability: "MaxVertexBuffers", Expected: fmt.Sprintf("%d vertex buffers", len(desc.VertexBuffers)), Actual: "31 buffer slots"}
+			return nil, &driver.UnsupportedError{Capability: driver.CapabilityMaxVertexBuffers, Detail: "expected " + fmt.Sprintf("%d vertex buffers", len(desc.VertexBuffers)) + "; actual 31 buffer slots"}
 		}
 		for _, a := range vb.Attributes {
 			if _, ok := mtlVertexFormats[a.Format]; !ok {
-				return nil, &driver.UnsupportedError{Capability: "VertexFormat", Expected: a.Format, Actual: "no Metal format"}
+				return nil, &driver.UnsupportedError{Capability: driver.CapabilityVertexFormat, Detail: "expected " + a.Format + "; actual no Metal format"}
 			}
 		}
 	}
@@ -326,7 +326,7 @@ func (d *mtlDevice) CreateGraphicsPipeline(desc driver.GraphicsPipelineDesc) (dr
 		if z := desc.Depth; z != nil {
 			pf := mtlPixelFormats[z.Format]
 			objc.Msg(pd, sSetDepthFmt, pf)
-			if z.Format == driver.Depth32FloatStencil8 {
+			if z.Format == driver.FormatDepth32FloatStencil8 {
 				objc.Msg(pd, sSetStencilFmt, pf)
 			}
 			p.dss = d.newDepthStencil(z)
@@ -361,7 +361,7 @@ func mtlVertexDescriptor(vbs []driver.VertexBufferLayout) objc.ID {
 		switch {
 		case vb.Stride == 0:
 			objc.Msg(l, sSetVStepFunc, 0) // MTLVertexStepFunctionConstant: one value for every vertex
-		case vb.Step == driver.StepInstance:
+		case vb.Step == driver.StepModeInstance:
 			objc.Msg(l, sSetVStepFunc, 2)
 			objc.Msg(l, sSetVStepRate, 1)
 			objc.Msg(l, sSetVStride, uintptr(vb.Stride))
@@ -473,7 +473,7 @@ func (d *mtlDevice) encodeRender(cb objc.ID, pass driver.RenderPass) error {
 		if z.DepthLoad == driver.LoadClear {
 			objc.MsgD(da, sSetClearDepth, nil, float64(z.ClearDepth))
 		}
-		if t.desc.Format == driver.Depth32FloatStencil8 {
+		if t.desc.Format == driver.FormatDepth32FloatStencil8 {
 			sa := objc.Msg(rpd, sStencilAtt)
 			mtlAttach(sa, z.View)
 			objc.Msg(sa, sSetLoad, mtlLoad(z.StencilLoad))
@@ -535,7 +535,7 @@ func (p *mtlGraphics) bindGroup(enc objc.ID, g driver.BoundGroup) {
 				continue
 			}
 			switch e.kind {
-			case driver.BindSampledTexture, driver.BindStorageTexture:
+			case driver.BindingSampledTexture, driver.BindingStorageTexture:
 				for j, t := range e.textures {
 					if stage == 0 {
 						objc.Msg(enc, sSetVTexture, t, uintptr(idx)+uintptr(j))
@@ -543,7 +543,7 @@ func (p *mtlGraphics) bindGroup(enc objc.ID, g driver.BoundGroup) {
 						objc.Msg(enc, sSetFTexture, t, uintptr(idx)+uintptr(j))
 					}
 				}
-			case driver.BindSampler:
+			case driver.BindingSampler:
 				for j, s := range e.samplers {
 					if stage == 0 {
 						objc.Msg(enc, sSetVSampler, s, uintptr(idx)+uintptr(j))
@@ -592,7 +592,7 @@ func (d *mtlDevice) encodeDraw(enc objc.ID, dr *driver.Draw, st *rpState) {
 		}
 		objc.Msg(enc, sSetCull, cull)
 		// Metal's winding is the winding on the screen as the viewer sees it, with clip-space y up: the library's convention.
-		if p.desc.Front == driver.Clockwise {
+		if p.desc.Front == driver.FrontCW {
 			objc.Msg(enc, sSetWinding, 0)
 		} else {
 			objc.Msg(enc, sSetWinding, 1)
@@ -643,7 +643,7 @@ func (d *mtlDevice) encodeDraw(enc objc.ID, dr *driver.Draw, st *rpState) {
 	case driver.DrawIndexed:
 		ib := dr.Index
 		size, it := uint64(2), uintptr(0)
-		if ib.Format == driver.Index32 {
+		if ib.Format == driver.IndexUint32 {
 			size, it = 4, 1
 		}
 		objc.Msg(enc, sDrawIdx, prim, uintptr(dr.Count), it, ib.Buffer.(*mtlBuffer).id, uintptr(ib.Offset+uint64(dr.First)*size),
@@ -651,7 +651,7 @@ func (d *mtlDevice) encodeDraw(enc objc.ID, dr *driver.Draw, st *rpState) {
 	case driver.DrawIndirect:
 		step := uint64(dr.Stride)
 		if step == 0 {
-			step = driver.IndirectDrawSize
+			step = driver.DrawIndirectArgsSize
 		}
 		buf := dr.Indirect.(*mtlBuffer).id
 		for i := uint32(0); i < dr.DrawCount; i++ {
@@ -660,11 +660,11 @@ func (d *mtlDevice) encodeDraw(enc objc.ID, dr *driver.Draw, st *rpState) {
 	case driver.DrawIndexedIndirect:
 		step := uint64(dr.Stride)
 		if step == 0 {
-			step = driver.IndirectIndexedDrawSize
+			step = driver.DrawIndexedIndirectArgsSize
 		}
 		ib := dr.Index
 		it := uintptr(0)
-		if ib.Format == driver.Index32 {
+		if ib.Format == driver.IndexUint32 {
 			it = 1
 		}
 		buf := dr.Indirect.(*mtlBuffer).id

@@ -50,17 +50,17 @@ func TestHalfFloat(t *testing.T) {
 
 func TestSmallFloats(t *testing.T) {
 	var b [4]byte
-	Encode(driver.Rg11B10Float, b[:], Texel{F: [4]float64{1, 0.5, 2, 1}})
+	Encode(driver.FormatRg11B10Float, b[:], Texel{F: [4]float64{1, 0.5, 2, 1}})
 	if got := le32(b[:]); got != 15<<6|14<<6<<11|16<<5<<22 {
 		t.Fatalf("Rg11B10 of (1, 0.5, 2) = %#08x", got)
 	}
-	got := Decode(driver.Rg11B10Float, b[:])
+	got := Decode(driver.FormatRg11B10Float, b[:])
 	if got.F != [4]float64{1, 0.5, 2, 1} {
 		t.Fatalf("decode = %v", got.F)
 	}
 	// Saturation and sign: negative values give 0, huge values the largest finite number.
-	Encode(driver.Rg11B10Float, b[:], Texel{F: [4]float64{-1, 1e9, 0, 1}})
-	g := Decode(driver.Rg11B10Float, b[:])
+	Encode(driver.FormatRg11B10Float, b[:], Texel{F: [4]float64{-1, 1e9, 0, 1}})
+	g := Decode(driver.FormatRg11B10Float, b[:])
 	if g.F[0] != 0 || g.F[1] != 65024 {
 		t.Fatalf("clamped = %v", g.F)
 	}
@@ -78,57 +78,57 @@ func TestSmallFloats(t *testing.T) {
 
 func TestUnormAndSRGB(t *testing.T) {
 	var b [4]byte
-	Encode(driver.Rgba8Unorm, b[:], Texel{F: [4]float64{0, 0.5, 1, -3}})
+	Encode(driver.FormatRgba8Unorm, b[:], Texel{F: [4]float64{0, 0.5, 1, -3}})
 	if b != [4]byte{0, 128, 255, 0} {
 		t.Fatalf("unorm = %v", b)
 	}
-	Encode(driver.Rgba8Unorm, b[:], Texel{F: [4]float64{math.NaN(), 2, 0.001, 0.999}})
+	Encode(driver.FormatRgba8Unorm, b[:], Texel{F: [4]float64{math.NaN(), 2, 0.001, 0.999}})
 	if b != [4]byte{0, 255, 0, 255} {
 		t.Fatalf("unorm edge = %v", b)
 	}
-	Encode(driver.Rgba8UnormSrgb, b[:], Texel{F: [4]float64{0.5, 0.0, 1, 0.5}})
+	Encode(driver.FormatRgba8UnormSrgb, b[:], Texel{F: [4]float64{0.5, 0.0, 1, 0.5}})
 	if b != [4]byte{188, 0, 255, 128} {
 		t.Fatalf("srgb = %v", b)
 	}
-	d := Decode(driver.Rgba8UnormSrgb, []byte{188, 0, 255, 128})
+	d := Decode(driver.FormatRgba8UnormSrgb, []byte{188, 0, 255, 128})
 	if math.Abs(d.F[0]-0.5) > 0.003 || d.F[2] != 1 || d.F[3] != 128.0/255 {
 		t.Fatalf("srgb decode = %v", d.F)
 	}
 	// Every sRGB code survives decode then encode.
 	for c := 0; c < 256; c++ {
 		in := []byte{byte(c), byte(c), byte(c), 0}
-		Encode(driver.Bgra8UnormSrgb, b[:], Decode(driver.Bgra8UnormSrgb, in))
+		Encode(driver.FormatBgra8UnormSrgb, b[:], Decode(driver.FormatBgra8UnormSrgb, in))
 		if int(b[0]) != c {
 			t.Fatalf("sRGB code %d returns %d", c, b[0])
 		}
 	}
 	// Formats put missing channels at 0 and alpha at 1.
-	if d := Decode(driver.R8Unorm, []byte{51}); d.F != [4]float64{0.2, 0, 0, 1} {
+	if d := Decode(driver.FormatR8Unorm, []byte{51}); d.F != [4]float64{0.2, 0, 0, 1} {
 		t.Fatalf("R8 = %v", d.F)
 	}
-	if d := Decode(driver.Bgra8Unorm, []byte{1, 2, 3, 4}); d.F[0] != 3.0/255 || d.F[2] != 1.0/255 {
+	if d := Decode(driver.FormatBgra8Unorm, []byte{1, 2, 3, 4}); d.F[0] != 3.0/255 || d.F[2] != 1.0/255 {
 		t.Fatalf("Bgra8 = %v", d.F)
 	}
 }
 
 func TestIntegerFormats(t *testing.T) {
 	var b [16]byte
-	Encode(driver.Rgba32Uint, b[:], Texel{I: [4]uint32{1, 0xffffffff, 3, 4}})
-	if d := Decode(driver.Rgba32Uint, b[:]); d.I != [4]uint32{1, 0xffffffff, 3, 4} {
+	Encode(driver.FormatRgba32Uint, b[:], Texel{I: [4]uint32{1, 0xffffffff, 3, 4}})
+	if d := Decode(driver.FormatRgba32Uint, b[:]); d.I != [4]uint32{1, 0xffffffff, 3, 4} {
 		t.Fatalf("Rgba32Uint = %v", d.I)
 	}
-	Encode(driver.R8Uint, b[:], Texel{I: [4]uint32{300}})
+	Encode(driver.FormatR8Uint, b[:], Texel{I: [4]uint32{300}})
 	if b[0] != 44 {
 		t.Fatalf("R8Uint keeps the low bits: %d", b[0])
 	}
-	if d := Decode(driver.R32Sint, []byte{0xff, 0xff, 0xff, 0xff}); int32(d.I[0]) != -1 {
+	if d := Decode(driver.FormatR32Sint, []byte{0xff, 0xff, 0xff, 0xff}); int32(d.I[0]) != -1 {
 		t.Fatalf("R32Sint = %v", d.I)
 	}
 }
 
 // ramp fills a w x 1 R32Float image with the values 0, 10, 20, ...
 func ramp(t testing.TB, w int, mips int) *Image {
-	im := newTestImage(t, driver.R32Float, driver.Dimension2D, w, 1, 1, 1, mips)
+	im := newTestImage(t, driver.FormatR32Float, driver.Dimension2D, w, 1, 1, 1, mips)
 	for m := 0; m < mips; m++ {
 		lw, _, _ := im.Level(m)
 		for x := 0; x < lw; x++ {
@@ -233,7 +233,7 @@ func TestLevelSelection(t *testing.T) {
 }
 
 func TestGradientsAndAnisotropy(t *testing.T) {
-	im := newTestImage(t, driver.R32Float, driver.Dimension2D, 8, 8, 1, 1, 4)
+	im := newTestImage(t, driver.FormatR32Float, driver.Dimension2D, 8, 8, 1, 1, 4)
 	v := view(im, driver.View2D)
 	s := &Sampler{Mip: driver.FilterLinear, MaxLod: driver.LodUnbounded, MaxAniso: 1}
 	// One texel per pixel: lambda 0. Two texels per pixel: lambda 1.
@@ -265,7 +265,7 @@ func TestGradientsAndAnisotropy(t *testing.T) {
 }
 
 func TestCompareAndGather(t *testing.T) {
-	im := newTestImage(t, driver.Depth32Float, driver.Dimension2D, 2, 2, 1, 1, 1)
+	im := newTestImage(t, driver.FormatDepth32Float, driver.Dimension2D, 2, 2, 1, 1, 1)
 	for i, d := range []float64{0.1, 0.4, 0.6, 0.9} { // row-major: (0,0) (1,0) (0,1) (1,1)
 		im.Put(0, 0, i%2, i/2, 0, 0, Texel{F: [4]float64{d}})
 	}
@@ -317,7 +317,7 @@ func TestCubeFaces(t *testing.T) {
 	if _, s, _, _ := cubeFace(1, 0, -1); s != 1 {
 		t.Errorf("+x toward -z: s = %v, want 1", s)
 	}
-	im := newTestImage(t, driver.R8Unorm, driver.DimensionCube, 1, 1, 1, 12, 1)
+	im := newTestImage(t, driver.FormatR8Unorm, driver.DimensionCube, 1, 1, 1, 12, 1)
 	for l := 0; l < 12; l++ {
 		im.Put(0, l, 0, 0, 0, 0, Texel{F: [4]float64{float64(l) / 255}})
 	}
@@ -336,7 +336,7 @@ func TestCubeFaces(t *testing.T) {
 }
 
 func TestVolumeAndArray(t *testing.T) {
-	im := newTestImage(t, driver.R8Unorm, driver.Dimension3D, 2, 2, 2, 1, 1)
+	im := newTestImage(t, driver.FormatR8Unorm, driver.Dimension3D, 2, 2, 2, 1, 1)
 	for z := 0; z < 2; z++ {
 		im.Put(0, 0, 0, 0, z, 0, Texel{F: [4]float64{float64(100*z) / 255}})
 		im.Put(0, 0, 1, 1, z, 0, Texel{F: [4]float64{float64(100*z) / 255}})
@@ -347,7 +347,7 @@ func TestVolumeAndArray(t *testing.T) {
 	if g := v.SampleLevel(lin, Request{Coord: [3]float64{0.25, 0.25, 0.5}}, 0).F[0]; math.Abs(g*255-50) > 1e-9 {
 		t.Errorf("3-D linear = %v", g*255)
 	}
-	arr := newTestImage(t, driver.R8Unorm, driver.Dimension2D, 1, 1, 1, 3, 1)
+	arr := newTestImage(t, driver.FormatR8Unorm, driver.Dimension2D, 1, 1, 1, 3, 1)
 	for l := 0; l < 3; l++ {
 		arr.Put(0, l, 0, 0, 0, 0, Texel{F: [4]float64{float64(l+1) / 255}})
 	}
@@ -360,7 +360,7 @@ func TestVolumeAndArray(t *testing.T) {
 }
 
 func TestLoadStoreAndAtomics(t *testing.T) {
-	im := newTestImage(t, driver.R32Uint, driver.Dimension2D, 4, 4, 1, 2, 2)
+	im := newTestImage(t, driver.FormatR32Uint, driver.Dimension2D, 4, 4, 1, 2, 2)
 	v := &View{Img: im, Kind: driver.View2DArray, MipCount: 2, LayerCount: 2}
 	v.Store(1, 2, 0, 1, Texel{I: [4]uint32{77}})
 	if g := v.Load(1, 2, 0, 1, 0, 0); g.I[0] != 77 || g.I[3] != 1 {
@@ -386,7 +386,7 @@ func TestLoadStoreAndAtomics(t *testing.T) {
 }
 
 func TestRegionsAndPitch(t *testing.T) {
-	im := newTestImage(t, driver.R8Unorm, driver.Dimension2D, 4, 3, 1, 1, 1)
+	im := newTestImage(t, driver.FormatR8Unorm, driver.Dimension2D, 4, 3, 1, 1, 1)
 	// A 2x2 region at (1, 1) written from a buffer with a 5-byte row pitch.
 	src := []byte{1, 2, 99, 99, 99, 3, 4, 99, 99, 99}
 	r := driver.TextureRegion{X: 1, Y: 1, Width: 2, Height: 2, Depth: 1}
@@ -416,7 +416,7 @@ func TestRegionsAndPitch(t *testing.T) {
 }
 
 func TestGenerateMips(t *testing.T) {
-	im := newTestImage(t, driver.Rgba8Unorm, driver.Dimension2D, 4, 4, 1, 1, 3)
+	im := newTestImage(t, driver.FormatRgba8Unorm, driver.Dimension2D, 4, 4, 1, 1, 3)
 	for y := 0; y < 4; y++ {
 		for x := 0; x < 4; x++ {
 			v := 0.0
@@ -441,10 +441,10 @@ func TestGenerateMips(t *testing.T) {
 }
 
 func TestImageLimits(t *testing.T) {
-	if _, err := NewImage(driver.TextureDesc{Width: 16384, Height: 16384, Depth: 1, Layers: 1, Mips: 1, Samples: 1, Format: driver.Rgba32Float}); err != ErrTooLarge {
+	if _, err := NewImage(driver.TextureDesc{Width: 16384, Height: 16384, Depth: 1, Layers: 1, Mips: 1, Samples: 1, Format: driver.FormatRgba32Float}); err != ErrTooLarge {
 		t.Fatalf("a 4 GiB image: err = %v", err)
 	}
-	im, err := NewImage(driver.TextureDesc{Width: 16384, Height: 1, Depth: 1, Layers: 1, Mips: 15, Samples: 1, Format: driver.R8Unorm})
+	im, err := NewImage(driver.TextureDesc{Width: 16384, Height: 1, Depth: 1, Layers: 1, Mips: 15, Samples: 1, Format: driver.FormatR8Unorm})
 	if err != nil || im.Bytes() != 32767 {
 		t.Fatalf("1-D chain: %v, %d bytes", err, im.Bytes())
 	}

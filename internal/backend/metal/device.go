@@ -13,8 +13,8 @@ import (
 	"unsafe"
 
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/ffi"
 	"recursiveai.org/go/onegpu/internal/backend/metal/internal/objc"
+	"recursiveai.org/go/onegpu/internal/ffi"
 )
 
 // MTLCommandBufferStatus (MTLCommandBuffer.h).
@@ -120,7 +120,7 @@ func (d *mtlDevice) MemoryStats() driver.MemoryStats {
 func (d *mtlDevice) lostError(op string) error {
 	if li := d.lostInfo.Load(); li != nil {
 		l := *li
-		l.Operation = op
+		l.Op = op
 		return &driver.LostError{Info: l}
 	}
 	return nil
@@ -141,7 +141,7 @@ func (d *mtlDevice) failure(op string, e *objc.Error) error {
 	d.addMessage("command buffer failed: " + e.Text)
 	switch e.Code {
 	case cbErrDeviceRemoved, cbErrAccessRevoked, cbErrPageFault, cbErrTimeout:
-		info := driver.LostInfo{Reason: driver.LostReported, Operation: op, Message: e.Text}
+		info := driver.LostInfo{Reason: driver.LostReported, Op: op, Msg: e.Text}
 		d.declareLost(info)
 		return &driver.LostError{Info: info}
 	case cbErrOutOfMemory:

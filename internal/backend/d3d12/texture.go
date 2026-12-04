@@ -90,7 +90,7 @@ func (d *device) CreateTexture(desc driver.TextureDesc) (driver.Texture, error) 
 			return nil, fmt.Errorf("d3d12: cannot allocate a texture: %w", driver.ErrOutOfMemory)
 		}
 		if h, ok := err.(hres); ok && uint32(h) == 0x80070057 {
-			return nil, &driver.UnsupportedError{Capability: "TextureFormat", Expected: fmt.Sprintf("%s with usage %b", desc.Format, desc.Usage), Actual: "the runtime refused the description"}
+			return nil, &driver.UnsupportedError{Capability: driver.CapabilityTextureFormat, Detail: "expected " + fmt.Sprintf("%s with usage %b", desc.Format, desc.Usage) + "; actual the runtime refused the description"}
 		}
 		return nil, d.failure("CreateCommittedResource", err)
 	}
@@ -203,7 +203,7 @@ func (s *sampler) Close() error { return nil }
 func (d *device) writeTextureView(tv driver.TextureView, kind driver.BindingKind, dst uint64) {
 	t := tv.Texture.(*texture)
 	isArrayTex := t.layers > 1 || t.desc.Dimension == driver.DimensionCube
-	if kind == driver.BindStorageTexture {
+	if kind == driver.BindingStorageTexture {
 		m := newMem(40)
 		m.u32(0, t.fi.uav)
 		switch {
@@ -296,7 +296,7 @@ type plane struct {
 }
 
 func (t *texture) planes() []plane {
-	if t.desc.Format == driver.Depth32FloatStencil8 {
+	if t.desc.Format == driver.FormatDepth32FloatStencil8 {
 		return []plane{{0, 4, dxgiDepthPlane, 0}, {1, 1, dxgiStencilPlane, 4}}
 	}
 	return []plane{{0, uint32(t.desc.Format.BytesPerTexel()), t.fi.copyF, 0}}
@@ -340,7 +340,7 @@ func (t *texture) wholeSubresource(r driver.TextureRegion) bool {
 
 func (t *texture) checkDepthRegion(r driver.TextureRegion) error {
 	if t.desc.Format.IsDepth() && !t.wholeSubresource(r) {
-		return &driver.UnsupportedError{Capability: "DepthTextureCopyRegion", Expected: "a copy of a whole depth-stencil subresource", Actual: "a partial region (Direct3D 12 copies depth-stencil subresources whole)"}
+		return &driver.UnsupportedError{Capability: driver.CapabilityDepthTextureCopyRegion, Detail: "expected a copy of a whole depth-stencil subresource; actual a partial region (Direct3D 12 copies depth-stencil subresources whole)"}
 	}
 	return nil
 }
@@ -525,9 +525,9 @@ func (d *device) encodeTexture(f *frame, c driver.Command) error {
 	case driver.CopyTexture:
 		return d.copyTexture(f, c)
 	case driver.GenerateMips:
-		return &driver.UnsupportedError{Capability: "GenerateMips", Expected: "mip generation", Actual: "not implemented on Direct3D 12 yet"}
+		return &driver.UnsupportedError{Capability: driver.CapabilityGenerateMips, Detail: "expected mip generation; actual not implemented on Direct3D 12 yet"}
 	}
-	return &driver.UnsupportedError{Capability: "Command", Expected: "a compute or copy command", Actual: fmt.Sprintf("%T", c)}
+	return &driver.UnsupportedError{Capability: driver.CapabilityCommand, Detail: "expected a compute or copy command; actual " + fmt.Sprintf("%T", c)}
 }
 
 // copyBufferTexture copies between a buffer range of any row pitch and offset and a texture region. Direct3D 12 wants a
@@ -537,8 +537,8 @@ func (d *device) copyBufferTexture(f *frame, b *buffer, t *texture, r driver.Tex
 	if err := t.checkDepthRegion(r); err != nil {
 		return err
 	}
-	if t.desc.Format == driver.Depth32FloatStencil8 {
-		return &driver.UnsupportedError{Capability: "Depth32FloatStencil8", Expected: "buffer copies of an interleaved depth-stencil texel", Actual: "Direct3D 12 copies the depth and stencil planes separately"}
+	if t.desc.Format == driver.FormatDepth32FloatStencil8 {
+		return &driver.UnsupportedError{Capability: driver.CapabilityDepth32FloatStencil8, Detail: "expected buffer copies of an interleaved depth-stencil texel; actual Direct3D 12 copies the depth and stencil planes separately"}
 	}
 	pl := t.planes()[0]
 	rowBytes := uint64(r.Width) * uint64(pl.bpt)
@@ -603,7 +603,7 @@ func (d *device) copyBufferTexture(f *frame, b *buffer, t *texture, r driver.Tex
 func (d *device) copyTexture(f *frame, c driver.CopyTexture) error {
 	src, dst := c.Src.(*texture), c.Dst.(*texture)
 	if src == dst {
-		return &driver.UnsupportedError{Capability: "CopyWithinTexture", Expected: "a copy between regions of one texture", Actual: "Direct3D 12 cannot hold one resource in the copy-source and copy-destination states together"}
+		return &driver.UnsupportedError{Capability: driver.CapabilityCopyWithinTexture, Detail: "expected a copy between regions of one texture; actual Direct3D 12 cannot hold one resource in the copy-source and copy-destination states together"}
 	}
 	for _, rg := range c.Regions {
 		if err := src.checkDepthRegion(rg.Src); err != nil {

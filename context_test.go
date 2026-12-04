@@ -13,7 +13,7 @@ import (
 
 func TestContextTwinsRefuseDoneContext(t *testing.T) {
 	d := openCPU(t)
-	b, err := d.CreateBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.UsageStorage | onegpu.UsageCopyDst | onegpu.UsageCopySrc})
+	b, err := d.CreateBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.BufferStorage | onegpu.BufferCopyDst | onegpu.BufferCopySrc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ var lastAcquireTimeout atomic.Int64
 
 type fakeSwapchain struct{}
 
-func (*fakeSwapchain) Format() driver.Format  { return driver.Bgra8Unorm }
+func (*fakeSwapchain) Format() driver.Format  { return driver.FormatBgra8Unorm }
 func (*fakeSwapchain) Size() (uint32, uint32) { return 4, 4 }
 func (*fakeSwapchain) ImageCount() int        { return 2 }
 func (*fakeSwapchain) Resize(uint32, uint32)  {}

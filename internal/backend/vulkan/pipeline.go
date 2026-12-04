@@ -8,8 +8,8 @@ import (
 	"unsafe"
 
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/spirv"
 	"recursiveai.org/go/onegpu/internal/backend/vulkan/internal/vk"
+	"recursiveai.org/go/onegpu/internal/spirv"
 )
 
 // vkPipeline implements driver.ComputePipeline.
@@ -29,7 +29,7 @@ func (d *vkDevice) CreateComputePipeline(desc driver.ComputePipelineDesc) (drive
 	}
 	code := desc.Code[driver.CodeSPIRV]
 	if len(code) == 0 {
-		return nil, &driver.UnsupportedError{Capability: "ShaderCode", Expected: "SPIR-V", Actual: "no SPIR-V code"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilityShaderCode, Detail: "expected SPIR-V; actual no SPIR-V code"}
 	}
 	m, err := spirv.Parse(code)
 	if err != nil {

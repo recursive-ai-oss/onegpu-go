@@ -107,7 +107,7 @@ func (backend) Open(ctx context.Context, opts driver.OpenOptions) (dd driver.Dev
 	})
 	dev.Call("addEventListener", "uncapturederror", errFn)
 	lostFn := js.FuncOf(func(_ js.Value, a []js.Value) any {
-		info := driver.LostInfo{Reason: driver.LostUnknown, Message: "the device was lost"}
+		info := driver.LostInfo{Reason: driver.LostUnknown, Msg: "the device was lost"}
 		if len(a) > 0 {
 			if r := a[0].Get("reason"); r.Type() == js.TypeString && r.String() == "destroyed" {
 				info.Reason = driver.LostDestroyed
@@ -115,7 +115,7 @@ func (backend) Open(ctx context.Context, opts driver.OpenOptions) (dd driver.Dev
 				info.Reason = driver.LostReported
 			}
 			if m := a[0].Get("message"); m.Type() == js.TypeString {
-				info.Message = m.String()
+				info.Msg = m.String()
 			}
 		}
 		d.mu.Lock()
@@ -153,7 +153,7 @@ func (d *device) lostErr(op string) error {
 		return nil
 	}
 	i := *d.lost
-	i.Operation = op
+	i.Op = op
 	return &driver.LostError{Info: i}
 }
 
@@ -188,7 +188,7 @@ func bufferUsage(u driver.BufferUsage) int {
 	for _, m := range [...]struct {
 		u driver.BufferUsage
 		f int
-	}{{driver.UsageVertex, bufVertex}, {driver.UsageIndex, bufIndex}, {driver.UsageUniform, bufUniform}, {driver.UsageStorage, bufStorage}, {driver.UsageIndirect, bufIndirect}} {
+	}{{driver.BufferVertex, bufVertex}, {driver.BufferIndex, bufIndex}, {driver.BufferUniform, bufUniform}, {driver.BufferStorage, bufStorage}, {driver.BufferIndirect, bufIndirect}} {
 		if u&m.u != 0 {
 			f |= m.f
 		}
@@ -236,8 +236,7 @@ func (b *buffer) Close() error {
 
 // byteGranularity is the refusal for a write that is not in whole four-byte words (WebGPU 3.6.4, GPUQueue.writeBuffer).
 func byteGranularity(op string, offset, n uint64) error {
-	return &driver.UnsupportedError{Capability: "ByteGranularity", Expected: "offset and size in multiples of 4 bytes",
-		Actual: op + ": offset " + u64(offset) + ", size " + u64(n)}
+	return &driver.UnsupportedError{Capability: driver.CapabilityByteGranularity, Detail: "expected offset and size in multiples of 4 bytes; actual " + op + ": offset " + u64(offset) + ", size " + u64(n)}
 }
 
 func u64(n uint64) string { return js.Global().Get("String").Invoke(float64(n)).String() }

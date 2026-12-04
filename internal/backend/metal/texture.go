@@ -8,36 +8,36 @@ import (
 	"unsafe"
 
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/ffi"
 	"recursiveai.org/go/onegpu/internal/backend/metal/internal/objc"
+	"recursiveai.org/go/onegpu/internal/ffi"
 )
 
 // MTLPixelFormat values (MTLPixelFormat.h).
 var mtlPixelFormats = [driver.FormatCount]uintptr{
-	driver.R8Unorm:              10,
-	driver.Rg8Unorm:             30,
-	driver.Rgba8Unorm:           70,
-	driver.Rgba8UnormSrgb:       71,
-	driver.Bgra8Unorm:           80,
-	driver.Bgra8UnormSrgb:       81,
-	driver.R16Float:             25,
-	driver.Rg16Float:            65,
-	driver.Rgba16Float:          115,
-	driver.R32Float:             55,
-	driver.Rg32Float:            105,
-	driver.Rgba32Float:          125,
-	driver.R32Uint:              53,
-	driver.Rg11B10Float:         92,
-	driver.Rgb10A2Unorm:         90,
-	driver.Depth16Unorm:         250,
-	driver.Depth32Float:         252,
-	driver.Depth32FloatStencil8: 260,
-	driver.R8Uint:               13,
-	driver.R16Uint:              23,
-	driver.Rgba8Uint:            73,
-	driver.Rg32Uint:             103,
-	driver.Rgba32Uint:           123,
-	driver.R32Sint:              54,
+	driver.FormatR8Unorm:              10,
+	driver.FormatRg8Unorm:             30,
+	driver.FormatRgba8Unorm:           70,
+	driver.FormatRgba8UnormSrgb:       71,
+	driver.FormatBgra8Unorm:           80,
+	driver.FormatBgra8UnormSrgb:       81,
+	driver.FormatR16Float:             25,
+	driver.FormatRg16Float:            65,
+	driver.FormatRgba16Float:          115,
+	driver.FormatR32Float:             55,
+	driver.FormatRg32Float:            105,
+	driver.FormatRgba32Float:          125,
+	driver.FormatR32Uint:              53,
+	driver.FormatRg11B10Float:         92,
+	driver.FormatRgb10A2Unorm:         90,
+	driver.FormatDepth16Unorm:         250,
+	driver.FormatDepth32Float:         252,
+	driver.FormatDepth32FloatStencil8: 260,
+	driver.FormatR8Uint:               13,
+	driver.FormatR16Uint:              23,
+	driver.FormatRgba8Uint:            73,
+	driver.FormatRg32Uint:             103,
+	driver.FormatRgba32Uint:           123,
+	driver.FormatR32Sint:              54,
 }
 
 // MTLTextureType values (MTLTexture.h).
@@ -258,14 +258,14 @@ func (r mtlRegionOf) slice() uintptr { return uintptr(r.Layer) }
 func (d *mtlDevice) encodeTexture(cb objc.ID, c driver.Command) error {
 	switch c := c.(type) {
 	case driver.CopyBufferToTexture:
-		if c.Dst.(*mtlTexture).desc.Format == driver.Depth32FloatStencil8 {
+		if c.Dst.(*mtlTexture).desc.Format == driver.FormatDepth32FloatStencil8 {
 			return mtlDepthStencilCopy()
 		}
 		enc := objc.Msg(cb, sBlitEncoder)
 		d.blitBufferToTexture(enc, c.Src.(*mtlBuffer).id, c.Layout, c.Dst.(*mtlTexture), c.Region)
 		objc.Msg(enc, sEndEncoding)
 	case driver.CopyTextureToBuffer:
-		if c.Src.(*mtlTexture).desc.Format == driver.Depth32FloatStencil8 {
+		if c.Src.(*mtlTexture).desc.Format == driver.FormatDepth32FloatStencil8 {
 			return mtlDepthStencilCopy()
 		}
 		enc := objc.Msg(cb, sBlitEncoder)
@@ -296,7 +296,7 @@ func (d *mtlDevice) encodeTexture(cb objc.ID, c driver.Command) error {
 // buffer layout interleaves the two planes in one 8-byte texel, which Metal's blits (one plane at a time) cannot read or
 // write in place. The host-side WriteTexture and ReadTexture split and join the planes themselves.
 func mtlDepthStencilCopy() error {
-	return &driver.UnsupportedError{Capability: "DepthStencilBufferCopy", Expected: "a buffer copy of the interleaved depth and stencil planes", Actual: "Metal copies one plane at a time"}
+	return &driver.UnsupportedError{Capability: driver.CapabilityDepthStencilBufferCopy, Detail: "expected a buffer copy of the interleaved depth and stencil planes; actual Metal copies one plane at a time"}
 }
 
 func (d *mtlDevice) blitBufferToTexture(enc, buf objc.ID, l driver.BufferTextureCopy, t *mtlTexture, r driver.TextureRegion) {
@@ -328,7 +328,7 @@ func (d *mtlDevice) WriteTexture(dst driver.Texture, r driver.TextureRegion, dat
 		return err
 	}
 	t := dst.(*mtlTexture)
-	if t.desc.Format == driver.Depth32FloatStencil8 {
+	if t.desc.Format == driver.FormatDepth32FloatStencil8 {
 		return d.writeDepthStencil(t, r, data)
 	}
 	var err error
@@ -471,7 +471,7 @@ func (d *mtlDevice) ReadTexture(src driver.Texture, r driver.TextureRegion, into
 		return nil, err
 	}
 	t := src.(*mtlTexture)
-	if t.desc.Format == driver.Depth32FloatStencil8 {
+	if t.desc.Format == driver.FormatDepth32FloatStencil8 {
 		return d.readDepthStencil(t, r, into)
 	}
 	var st, cb objc.ID

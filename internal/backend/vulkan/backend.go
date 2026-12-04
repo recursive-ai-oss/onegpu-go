@@ -274,7 +274,7 @@ func (d *vkDevice) Close(lost bool) error {
 	}
 	if lost {
 		// Reads still waiting must end now rather than at the no-progress limit.
-		d.setLost(driver.LostInfo{Reason: driver.LostUnknown, Operation: "Close", Message: "the device was declared lost"})
+		d.setLost(driver.LostInfo{Reason: driver.LostUnknown, Op: "Close", Msg: "the device was declared lost"})
 	}
 	wait := d.opts.LostTimeout
 	var werr error

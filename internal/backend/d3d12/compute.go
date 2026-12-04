@@ -58,7 +58,7 @@ func (d *device) CreateComputePipeline(desc driver.ComputePipelineDesc) (driver.
 	}
 	code := desc.Code[driver.CodeDXIL]
 	if len(code) == 0 {
-		return nil, &driver.UnsupportedError{Capability: "ShaderCode", Expected: "DXIL", Actual: "no DXIL code"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilityShaderCode, Detail: "expected DXIL; actual no DXIL code"}
 	}
 	l := desc.Layout.(*layout)
 	rs, err := d.buildRoot(l, 0, []stageRegs{{vis: visAll, dx: desc.DXIL}})
@@ -237,7 +237,7 @@ type querySet struct {
 // CreateQuerySet implements driver.ComputeDevice.
 func (d *device) CreateQuerySet(count uint32) (driver.QuerySet, error) {
 	if !d.caps.Timestamps {
-		return nil, &driver.UnsupportedError{Capability: "Timestamps", Expected: "timestamp queries", Actual: "the device reports none"}
+		return nil, &driver.UnsupportedError{Capability: driver.CapabilityTimestamps, Detail: "expected timestamp queries; actual the device reports none"}
 	}
 	if err := d.lostError("CreateQuerySet"); err != nil {
 		return nil, err

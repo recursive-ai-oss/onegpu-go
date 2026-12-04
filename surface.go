@@ -104,8 +104,8 @@ var ErrSurfaceLost = errors.New("onegpu: surface lost")
 // the background. Close the swapchain and make a new one once the window has a surface again. It matches
 // [ErrSurfaceLost] under errors.Is.
 type SurfaceLostError struct {
-	Op      string // the call that saw it
-	Message string
+	Op  string // the call that saw it
+	Msg string
 }
 
 // Error implements error.
@@ -114,8 +114,8 @@ func (e *SurfaceLostError) Error() string {
 	if e.Op != "" {
 		s += " in " + e.Op
 	}
-	if e.Message != "" {
-		s += ": " + e.Message
+	if e.Msg != "" {
+		s += ": " + e.Msg
 	}
 	return s
 }
@@ -129,7 +129,7 @@ func (d *Device) surfaceBackend(op string) (driver.SurfaceDevice, error) {
 	}
 	sd, ok := d.be.(driver.SurfaceDevice)
 	if !ok {
-		return nil, &UnsupportedError{Capability: "Surface", Expected: "presentation to a window", Actual: "backend " + d.backend + " has none"}
+		return nil, &UnsupportedError{Capability: CapabilitySurface, Detail: "expected presentation to a window; actual " + "backend " + d.backend + " has none"}
 	}
 	return sd, nil
 }
@@ -137,7 +137,7 @@ func (d *Device) surfaceBackend(op string) (driver.SurfaceDevice, error) {
 // wrapSurface turns a presentation error into the library's values.
 func (d *Device) wrapSurface(op string, err error) error {
 	if errors.Is(err, driver.ErrSurfaceLost) {
-		return &SurfaceLostError{Op: op, Message: err.Error()}
+		return &SurfaceLostError{Op: op, Msg: err.Error()}
 	}
 	return d.wrapCompute(op, err)
 }

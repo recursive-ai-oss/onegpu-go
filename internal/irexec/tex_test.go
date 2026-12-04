@@ -74,8 +74,8 @@ void main(uint3 id : SV_DispatchThreadID)
     W[uint2(id.x, 0)] = v * 2;
     Out[id.x] = float4(v.x, w, h, levels);
 }`, "main")
-	src := irImage(t, driver.Rgba32Float, driver.Dimension2D, 4, 2, 1, 1, 2)
-	dst := irImage(t, driver.Rgba32Float, driver.Dimension2D, 4, 2, 1, 1, 1)
+	src := irImage(t, driver.FormatRgba32Float, driver.Dimension2D, 4, 2, 1, 1, 2)
+	dst := irImage(t, driver.FormatRgba32Float, driver.Dimension2D, 4, 2, 1, 1, 1)
 	for x := 0; x < 4; x++ {
 		src.Put(0, 0, x, 1, 0, 0, texel.Texel{F: [4]float64{float64(x + 1), 0, 0, 1}})
 	}
@@ -119,7 +119,7 @@ void main(uint3 id : SV_DispatchThreadID)
     Out[4] = float4(D.SampleCmpLevelZero(C, float2(0.25, 0.25), 0.5), 0, 0, 0);
     Out[5] = T.SampleLevel(S, float2(0.375, 0.25), 0, int2(1, 0));
 }`, "main")
-	img := irImage(t, driver.R32Float, driver.Dimension2D, 4, 2, 1, 1, 2)
+	img := irImage(t, driver.FormatR32Float, driver.Dimension2D, 4, 2, 1, 1, 2)
 	for y := 0; y < 2; y++ {
 		for x := 0; x < 4; x++ {
 			img.Put(0, 0, x, y, 0, 0, texel.Texel{F: [4]float64{float64(10*y + x)}})
@@ -127,7 +127,7 @@ void main(uint3 id : SV_DispatchThreadID)
 	}
 	img.Put(1, 0, 0, 0, 0, 0, texel.Texel{F: [4]float64{100}})
 	img.Put(1, 0, 1, 0, 0, 0, texel.Texel{F: [4]float64{200}})
-	depth := irImage(t, driver.Depth32Float, driver.Dimension2D, 2, 2, 1, 1, 1)
+	depth := irImage(t, driver.FormatDepth32Float, driver.Dimension2D, 2, 2, 1, 1, 1)
 	for i, d := range []float64{0.1, 0.9, 0.9, 0.9} {
 		depth.Put(0, 0, i%2, i/2, 0, 0, texel.Texel{F: [4]float64{d}})
 	}
@@ -160,11 +160,11 @@ void main(uint3 id : SV_DispatchThreadID)
     InterlockedAdd(A[uint2(1, 0)], 1);
     if (id.x < 2) { Out[id.x] = Ts[id.x].SampleLevel(Ss[id.x], float2(0.5, 0.5), 0); }
 }`, "main")
-	a := irImage(t, driver.R8Unorm, driver.Dimension2D, 1, 1, 1, 1, 1)
-	b := irImage(t, driver.R8Unorm, driver.Dimension2D, 1, 1, 1, 1, 1)
+	a := irImage(t, driver.FormatR8Unorm, driver.Dimension2D, 1, 1, 1, 1, 1)
+	b := irImage(t, driver.FormatR8Unorm, driver.Dimension2D, 1, 1, 1, 1, 1)
 	a.Put(0, 0, 0, 0, 0, 0, texel.Texel{F: [4]float64{1}})
 	b.Put(0, 0, 0, 0, 0, 0, texel.Texel{F: [4]float64{0.5}})
-	counter := irImage(t, driver.R32Uint, driver.Dimension2D, 2, 1, 1, 1, 1)
+	counter := irImage(t, driver.FormatR32Uint, driver.Dimension2D, 2, 1, 1, 1, 1)
 	s := &texel.Sampler{MaxLod: driver.LodUnbounded}
 	out := newBuf(8)
 	irTexRun(t, p, [3]uint32{4, 1, 1}, map[uint32][]*texel.View{0: {irView(a, driver.View2D), irView(b, driver.View2D)}, 4: {irView(counter, driver.View2D)}},
@@ -212,7 +212,7 @@ func fuzzJob(p *irexec.Program) (func(set, binding, i uint32) *texel.View, func(
 		if ri.Kind != irexec.ResImage {
 			continue
 		}
-		d := driver.TextureDesc{Width: 8, Height: 8, Depth: 1, Layers: 1, Mips: 3, Samples: 1, Format: driver.R32Float}
+		d := driver.TextureDesc{Width: 8, Height: 8, Depth: 1, Layers: 1, Mips: 3, Samples: 1, Format: driver.FormatR32Float}
 		kind := ri.Image.ViewKind()
 		switch kind {
 		case driver.View1D:

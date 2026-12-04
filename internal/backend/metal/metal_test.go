@@ -55,7 +55,7 @@ func TestAdaptersAndCapabilities(t *testing.T) {
 func TestBufferWriteCopyRead(t *testing.T) {
 	d := mtlTestDevice(t)
 	mk := func(n uint64) driver.Buffer {
-		b, err := d.CreateBuffer(driver.BufferDesc{Size: n, Usage: driver.UsageStorage | driver.UsageCopySrc | driver.UsageCopyDst})
+		b, err := d.CreateBuffer(driver.BufferDesc{Size: n, Usage: driver.BufferStorage | driver.BufferCopySrc | driver.BufferCopyDst})
 		if err != nil {
 			t.Fatal(err)
 		}

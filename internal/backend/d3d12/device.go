@@ -206,7 +206,7 @@ func (d *device) MemoryStats() driver.MemoryStats {
 func (d *device) lostError(op string) error {
 	if li := d.lostInfo.Load(); li != nil {
 		l := *li
-		l.Operation = op
+		l.Op = op
 		return &driver.LostError{Info: l}
 	}
 	return nil
@@ -228,7 +228,7 @@ func (d *device) checkRemoved(op string) error {
 		return err
 	}
 	if r := hres(int32(d.dev.call(37))); r != 0 {
-		info := driver.LostInfo{Reason: driver.LostReported, Operation: op, Message: "the device was removed: " + r.Error()}
+		info := driver.LostInfo{Reason: driver.LostReported, Op: op, Msg: "the device was removed: " + r.Error()}
 		d.declareLost(info)
 		return &driver.LostError{Info: info}
 	}
@@ -274,7 +274,7 @@ func (d *device) waitValue(ctx context.Context, op string, value uint64) error {
 			return l
 		}
 		if d.opts.LostTimeout != driver.Infinite && time.Since(lastAt) > d.opts.LostTimeout {
-			info := driver.LostInfo{Reason: driver.LostNoProgress, Operation: op, Message: fmt.Sprintf("no submission finished within %s", d.opts.LostTimeout)}
+			info := driver.LostInfo{Reason: driver.LostNoProgress, Op: op, Msg: fmt.Sprintf("no submission finished within %s", d.opts.LostTimeout)}
 			d.declareLost(info)
 			return &driver.LostError{Info: info}
 		}
@@ -408,7 +408,7 @@ func (d *device) failure(op string, err error) error {
 	if errors.As(err, &h) {
 		switch uint32(h) {
 		case dxgiErrorDeviceRemoved, 0x887A0006, 0x887A0007, 0x887A0020:
-			info := driver.LostInfo{Reason: driver.LostReported, Operation: op, Message: h.Error()}
+			info := driver.LostInfo{Reason: driver.LostReported, Op: op, Msg: h.Error()}
 			d.declareLost(info)
 			return &driver.LostError{Info: info}
 		case 0x8007000E:

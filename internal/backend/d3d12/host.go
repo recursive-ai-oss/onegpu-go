@@ -21,9 +21,9 @@ func needsHost(c driver.Command) bool {
 	case driver.GenerateMips:
 		return true
 	case driver.CopyBufferToTexture:
-		return c.Dst.(*texture).desc.Format == driver.Depth32FloatStencil8
+		return c.Dst.(*texture).desc.Format == driver.FormatDepth32FloatStencil8
 	case driver.CopyTextureToBuffer:
-		return c.Src.(*texture).desc.Format == driver.Depth32FloatStencil8
+		return c.Src.(*texture).desc.Format == driver.FormatDepth32FloatStencil8
 	case driver.CopyTexture:
 		return c.Src == c.Dst
 	}
@@ -112,7 +112,7 @@ func (d *device) hostCommand(c driver.Command) error {
 		}
 		return nil
 	}
-	return &driver.UnsupportedError{Capability: "Command", Expected: "a host-run command", Actual: "other"}
+	return &driver.UnsupportedError{Capability: driver.CapabilityCommand, Detail: "expected a host-run command; actual other"}
 }
 
 // generateMips fills levels 1.. of every layer from level 0 with the library's reference filter (every texel the linear
@@ -121,7 +121,7 @@ func (d *device) generateMips(t *texture) error {
 	im, err := texel.NewImage(t.desc)
 	if err != nil {
 		if errors.Is(err, texel.ErrTooLarge) {
-			return &driver.UnsupportedError{Capability: "GenerateMips", Expected: "a texture the host can filter", Actual: "texture too large"}
+			return &driver.UnsupportedError{Capability: driver.CapabilityGenerateMips, Detail: "expected a texture the host can filter; actual texture too large"}
 		}
 		return err
 	}
