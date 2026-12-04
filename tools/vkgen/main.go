@@ -2,7 +2,7 @@
 // enums, structs and typed wrappers over the C functions, for the Vulkan
 // versions and extensions listed in wantExtensions.
 //
-// Usage: vkgen -xml vk.xml -out ../../vulkan/internal/vk
+// Usage: vkgen -xml vk.xml -out ../../internal/backend/vulkan/internal/vk
 package main
 
 import (

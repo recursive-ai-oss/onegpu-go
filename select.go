@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"time"
 
-	_ "recursiveai.org/go/onegpu/cpu" // the CPU backend is always present
+	_ "recursiveai.org/go/onegpu/internal/backend/cpu" // the CPU backend is always present
 	"recursiveai.org/go/onegpu/driver"
 )
 
