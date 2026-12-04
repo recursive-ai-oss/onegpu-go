@@ -89,6 +89,9 @@ type ComputeCapabilities struct {
 
 // Capabilities are everything a device reports about itself, as plain data.
 type Capabilities struct {
+	// CodeTargets is the set of shader code targets the backend takes, bit 1<<CodeSPIRV and so on. Zero means the
+	// backend does not say, and the root passes any code to it.
+	CodeTargets             uint32
 	Timestamps              bool
 	MultiDrawIndirect       bool
 	IndirectFirstInstance   bool

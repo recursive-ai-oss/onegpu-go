@@ -245,14 +245,31 @@ func (d *Device) ReadBuffer(ctx context.Context, b *Buffer, offset uint64, dst [
 // Encoder records commands for [Device.Submit]. Recording is not safe for concurrent use; use one encoder per goroutine.
 type Encoder struct {
 	dev       *Device
-	copies    []encCopy
+	cmds      []encCmd
 	submitted bool
+	// pass is the open compute pass, nil between passes; passes and dispatches count what was recorded.
+	pass       *ComputePass
+	passes     int
+	dispatches int
+	timing     *passTiming
+}
+
+// encCmd is one recorded command; lower turns it into the backend's command at submission.
+type encCmd interface {
+	lower(op string) (driver.Command, error)
 }
 
 type encCopy struct {
 	src, dst             *Buffer
 	srcOffset, dstOffset uint64
 	size                 uint64
+}
+
+func (c encCopy) lower(op string) (driver.Command, error) {
+	if c.src.isClosed() || c.dst.isClosed() {
+		return nil, &MisuseError{Op: op, Msg: "a buffer the encoder copies was closed before the submission"}
+	}
+	return driver.CopyBuffer{Src: c.src.be, Dst: c.dst.be, SrcOffset: c.srcOffset, DstOffset: c.dstOffset, Size: c.size}, nil
 }
 
 // NewEncoder starts a recording. An encoder that is never submitted costs nothing.
@@ -272,6 +289,9 @@ func (e *Encoder) CopyBuffer(src *Buffer, srcOffset uint64, dst *Buffer, dstOffs
 	if e.submitted {
 		return &MisuseError{Op: op, Msg: "the encoder was already submitted"}
 	}
+	if e.pass != nil {
+		return &MisuseError{Op: op, Msg: "a compute pass is open; end it first"}
+	}
 	if err := d.checkRange(op, src, srcOffset, size, UsageCopySrc, "source"); err != nil {
 		return err
 	}
@@ -284,7 +304,7 @@ func (e *Encoder) CopyBuffer(src *Buffer, srcOffset uint64, dst *Buffer, dstOffs
 	if src == dst && srcOffset < dstOffset+size && dstOffset < srcOffset+size {
 		return &ShapeError{Op: op, Arg: "destination", Msg: "overlaps the source range in the same buffer"}
 	}
-	e.copies = append(e.copies, encCopy{src, dst, srcOffset, dstOffset, size})
+	e.cmds = append(e.cmds, encCopy{src, dst, srcOffset, dstOffset, size})
 	return nil
 }
 
@@ -304,12 +324,16 @@ func (d *Device) Submit(e *Encoder) error {
 	if e.submitted {
 		return &MisuseError{Op: op, Msg: "the encoder was already submitted"}
 	}
-	cmds := make([]driver.Command, 0, len(e.copies))
-	for _, c := range e.copies {
-		if c.src.isClosed() || c.dst.isClosed() {
-			return &MisuseError{Op: op, Msg: "a buffer the encoder copies was closed before the submission"}
+	if e.pass != nil {
+		return &MisuseError{Op: op, Msg: "a compute pass is still open; end it before submitting"}
+	}
+	cmds := make([]driver.Command, 0, len(e.cmds))
+	for _, c := range e.cmds {
+		dc, err := c.lower(op)
+		if err != nil {
+			return err
 		}
-		cmds = append(cmds, driver.CopyBuffer{Src: c.src.be, Dst: c.dst.be, SrcOffset: c.srcOffset, DstOffset: c.dstOffset, Size: c.size})
+		cmds = append(cmds, dc)
 	}
 	e.submitted = true
 	return d.wrap(op, d.be.Submit(cmds), 0)

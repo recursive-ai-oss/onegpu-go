@@ -7,12 +7,16 @@ package cpu
 
 import (
 	"context"
+	"encoding/binary"
 	"sync"
 
 	"recursiveai.org/go/onegpu/driver"
 )
 
 func init() { driver.Register(backend{}) }
+
+// subgroupSize is the width of a subgroup: 32 consecutive invocations of a workgroup.
+const subgroupSize = 32
 
 type backend struct{}
 
@@ -36,9 +40,10 @@ func (backend) Open(ctx context.Context, opts driver.OpenOptions) (driver.Device
 }
 
 // capabilities are what the CPU backend commits to. Limits meet the Vulkan 1.3 required minimums the kit judges;
-// subgroups are one invocation wide.
+// a subgroup is 32 consecutive invocations of a workgroup.
 func capabilities() driver.Capabilities {
 	return driver.Capabilities{
+		CodeTargets:           1 << driver.CodeIR,
 		PushConstants:         true,
 		MaxSampleCount:        4,
 		MaxTextureSize:        16384,
@@ -46,11 +51,15 @@ func capabilities() driver.Capabilities {
 		MaxArrayLayers:        2048,
 		MaxResourceArrayCount: 1 << 16,
 		Compute: driver.ComputeCapabilities{
-			SubgroupSize:                 1,
-			SubgroupMinSize:              1,
-			SubgroupMaxSize:              1,
-			SubgroupOps:                  driver.SubgroupBasic,
-			ShaderFeatures:               driver.FeatureFloat64 | driver.FeatureInt64 | driver.FeatureInt16,
+			SubgroupSize:    subgroupSize,
+			SubgroupMinSize: subgroupSize,
+			SubgroupMaxSize: subgroupSize,
+			FullSubgroups:   true,
+			SubgroupOps:     driver.SubgroupBasic | driver.SubgroupVote | driver.SubgroupArithmetic | driver.SubgroupBallot | driver.SubgroupShuffle | driver.SubgroupQuad,
+			ShaderFeatures: driver.FeatureFloat16 | driver.FeatureFloat64 | driver.FeatureInt16 | driver.FeatureInt64 | driver.FeatureStorageBuffer16 |
+				driver.FeatureUniformBuffer16 | driver.FeaturePushConstant16 | driver.FeatureIntegerDotProduct,
+			Integer8:                     true,
+			Int8DotProduct:               true,
 			MaxWorkgroupSize:             [3]uint32{1024, 1024, 64},
 			MaxWorkgroupInvocations:      1024,
 			MaxWorkgroupCount:            65535,
@@ -78,9 +87,11 @@ type device struct {
 	closed  bool
 }
 
+// buffer holds its bytes as little-endian 32-bit words so shaders can use atomics on them; size is the byte size.
 type buffer struct {
-	dev  *device
-	data []byte
+	dev   *device
+	words []uint32
+	size  uint64
 }
 
 func (d *device) Adapter() driver.AdapterInfo       { return d.adapter }
@@ -92,7 +103,7 @@ func (d *device) CreateBuffer(desc driver.BufferDesc) (driver.Buffer, error) {
 	if desc.Size > maxBuffer {
 		return nil, driver.ErrOutOfMemory
 	}
-	b := &buffer{dev: d, data: make([]byte, desc.Size)}
+	b := &buffer{dev: d, words: make([]uint32, (desc.Size+3)/4), size: desc.Size}
 	d.used += desc.Size
 	d.allocs++
 	return b, nil
@@ -102,10 +113,10 @@ func (b *buffer) Close() error {
 	d := b.dev
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if b.data != nil {
-		d.used -= uint64(len(b.data))
+	if b.words != nil {
+		d.used -= b.size
 		d.allocs--
-		b.data = nil
+		b.words = nil
 	}
 	return nil
 }
@@ -113,7 +124,7 @@ func (b *buffer) Close() error {
 func (d *device) Write(dst driver.Buffer, offset uint64, data []byte) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	copy(dst.(*buffer).data[offset:], data)
+	putBytes(dst.(*buffer).words, offset, data)
 	return nil
 }
 
@@ -128,7 +139,7 @@ var closedChan = func() chan struct{} { c := make(chan struct{}); close(c); retu
 func (d *device) Read(src driver.Buffer, offset uint64, into []byte) (driver.Pending, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	copy(into, src.(*buffer).data[offset:])
+	getBytes(src.(*buffer).words, offset, into)
 	return donePending{closedChan}, nil
 }
 
@@ -138,8 +149,14 @@ func (d *device) Submit(cmds []driver.Command) error {
 	for _, c := range cmds {
 		switch c := c.(type) {
 		case driver.CopyBuffer:
-			// copy handles overlapping ranges of one buffer like memmove; the root refuses overlap anyway.
-			copy(c.Dst.(*buffer).data[c.DstOffset:c.DstOffset+c.Size], c.Src.(*buffer).data[c.SrcOffset:c.SrcOffset+c.Size])
+			// The root refuses overlapping ranges of one buffer, so a temporary copy is only for alignment.
+			tmp := make([]byte, c.Size)
+			getBytes(c.Src.(*buffer).words, c.SrcOffset, tmp)
+			putBytes(c.Dst.(*buffer).words, c.DstOffset, tmp)
+		case driver.ComputePass:
+			if err := d.runPass(c); err != nil {
+				return err
+			}
 		default:
 			return driver.ErrCommandFailed
 		}
@@ -162,4 +179,32 @@ func (d *device) Close(bool) error {
 	d.closed = true
 	d.mu.Unlock()
 	return nil
+}
+
+// putBytes copies data into the words at byte offset off.
+func putBytes(w []uint32, off uint64, data []byte) {
+	for len(data) > 0 {
+		i, sh := off>>2, (off&3)*8
+		if sh == 0 && len(data) >= 4 {
+			w[i] = binary.LittleEndian.Uint32(data)
+			data, off = data[4:], off+4
+			continue
+		}
+		w[i] = w[i]&^(0xff<<sh) | uint32(data[0])<<sh
+		data, off = data[1:], off+1
+	}
+}
+
+// getBytes copies len(into) bytes starting at byte offset off out of the words.
+func getBytes(w []uint32, off uint64, into []byte) {
+	for len(into) > 0 {
+		i, sh := off>>2, (off&3)*8
+		if sh == 0 && len(into) >= 4 {
+			binary.LittleEndian.PutUint32(into, w[i])
+			into, off = into[4:], off+4
+			continue
+		}
+		into[0] = byte(w[i] >> sh)
+		into, off = into[1:], off+1
+	}
 }
