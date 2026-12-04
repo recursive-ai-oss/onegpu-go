@@ -26,14 +26,14 @@ func TestContextTwinsRefuseDoneContext(t *testing.T) {
 	cancel()
 
 	if err := d.WriteBuffer(done, b, 0, []byte{1, 2, 3, 4}); !errors.Is(err, context.Canceled) {
-		t.Fatalf("WriteBufferContext with a done context: %v", err)
+		t.Fatalf("WriteBuffer with a done context: %v", err)
 	}
 	if err := d.WriteTexture(done, tex, rect(0, 0, 0, 0, 2, 2), make([]byte, 16)); !errors.Is(err, context.Canceled) {
-		t.Fatalf("WriteTextureContext with a done context: %v", err)
+		t.Fatalf("WriteTexture with a done context: %v", err)
 	}
 	enc, _ := d.NewEncoder()
 	if err := d.Submit(done, enc); !errors.Is(err, context.Canceled) {
-		t.Fatalf("SubmitContext with a done context: %v", err)
+		t.Fatalf("Submit with a done context: %v", err)
 	}
 	// The refused write left the buffer untouched and the refused submission left the encoder reusable.
 	got := make([]byte, 4)
@@ -41,7 +41,7 @@ func TestContextTwinsRefuseDoneContext(t *testing.T) {
 		t.Fatalf("buffer after a refused write: %v %v", got, err)
 	}
 	if enc.Submitted() {
-		t.Fatal("a refused SubmitContext marked the encoder submitted")
+		t.Fatal("a refused Submit marked the encoder submitted")
 	}
 
 	if err := d.WriteBuffer(live, b, 0, []byte{1, 2, 3, 4}); err != nil {
@@ -54,12 +54,12 @@ func TestContextTwinsRefuseDoneContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := d.ReadBuffer(live, b, 0, got); err != nil || got[3] != 4 {
-		t.Fatalf("buffer after WriteBufferContext: %v %v", got, err)
+		t.Fatalf("buffer after WriteBuffer: %v %v", got, err)
 	}
 }
 
 // surfaceBackend wraps the CPU backend with a swapchain whose Acquire records the timeout it was given and reports a
-// skipped frame, which is all AcquireContext needs.
+// skipped frame, which is all Acquire needs.
 type surfaceBackend struct{ driver.Backend }
 
 func (surfaceBackend) Name() string { return "surfacefake" }
@@ -97,7 +97,7 @@ func (s *fakeSwapchain) Acquire(timeout time.Duration) (driver.Texture, driver.A
 	return nil, driver.AcquireSkipped, nil
 }
 
-func TestAcquireContext(t *testing.T) {
+func TestAcquireWithContext(t *testing.T) {
 	cpu, ok := driver.Lookup("cpu")
 	if !ok {
 		t.Fatal("no cpu backend")
@@ -123,14 +123,14 @@ func TestAcquireContext(t *testing.T) {
 	done, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, err := sc.Acquire(done); !errors.Is(err, context.Canceled) {
-		t.Fatalf("AcquireContext with a done context: %v", err)
+		t.Fatalf("Acquire with a done context: %v", err)
 	}
 	// A deadline shortens the wait, and a frame skipped after the deadline is the context's error.
 	short, stop := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer stop()
 	time.Sleep(30 * time.Millisecond)
 	if _, err := sc.Acquire(short); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("AcquireContext past the deadline: %v", err)
+		t.Fatalf("Acquire past the deadline: %v", err)
 	}
 	long, stop2 := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer stop2()
@@ -276,7 +276,7 @@ func TestWriteContextEndsBackendWait(t *testing.T) {
 	ctx2, cancel2 := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel2()
 	if err := d.WriteTexture(ctx2, tex, rect(0, 0, 0, 0, 1, 1), make([]byte, 4)); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("WriteTextureContext: %v", err)
+		t.Fatalf("WriteTexture: %v", err)
 	}
 }
 

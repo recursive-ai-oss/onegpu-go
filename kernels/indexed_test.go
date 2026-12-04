@@ -263,7 +263,7 @@ func refConv(x, w []float32, n, c, h, wd, m, kh, kw, sh, sw, dh, dw, pt, pl, gro
 func TestConvMatchesReference(t *testing.T) {
 	eachDevice(t, func(t *testing.T, d *onegpu.Device) {
 		p := kernels.ConvProblem{Batch: 2, InChannels: 6, Height: 9, Width: 8, OutChannels: 4, KernelHeight: 3, KernelWidth: 2, StrideH: 2, StrideW: 1, DilationH: 1, DilationW: 2,
-			PadTop: 1, PadBottom: 2, PadLeft: 1, PadRight: 0, Groups: 2, Activation: kernels.Activation{Op: kernels.Relu}}
+			PadTop: 1, PadBottom: 2, PadLeft: 1, PadRight: 0, Groups: 2, Activation: kernels.Activation{Op: kernels.UnaryRelu}}
 		g, err := p.Geometry()
 		if err != nil {
 			t.Fatal(err)
@@ -520,7 +520,7 @@ func TestBadIndexedCallsRecordNothing(t *testing.T) {
 func withGroups(p kernels.ConvProblem, g int) kernels.ConvProblem { p.Groups = g; return p }
 
 func withAct(p kernels.ConvProblem) kernels.ConvProblem {
-	p.Activation = kernels.Activation{Op: kernels.Relu}
+	p.Activation = kernels.Activation{Op: kernels.UnaryRelu}
 	return p
 }
 
@@ -552,7 +552,7 @@ func TestWindowExtents(t *testing.T) {
 func TestConvMatrixKernelMatchesReference(t *testing.T) {
 	eachDevice(t, func(t *testing.T, d *onegpu.Device) {
 		p := kernels.ConvProblem{Batch: 2, InChannels: 32, Height: 11, Width: 9, OutChannels: 40, KernelHeight: 3, KernelWidth: 3, StrideH: 2, StrideW: 1, DilationH: 1, DilationW: 2,
-			PadTop: 1, PadBottom: 1, PadLeft: 2, PadRight: 2, Groups: 2, Activation: kernels.Activation{Op: kernels.Relu}}
+			PadTop: 1, PadBottom: 1, PadLeft: 2, PadRight: 2, Groups: 2, Activation: kernels.Activation{Op: kernels.UnaryRelu}}
 		g, err := p.Geometry()
 		if err != nil {
 			t.Fatal(err)

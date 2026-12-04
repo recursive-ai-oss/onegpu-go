@@ -146,7 +146,7 @@ func ExampleConv_Encode() {
 	defer c.Close()
 
 	p := kernels.NewConvProblem(1, 1, 3, 3, 1, 2, 2)
-	p.Activation = kernels.Activation{Op: kernels.Relu}
+	p.Activation = kernels.Activation{Op: kernels.UnaryRelu}
 	b := kernels.Span{Buffer: bias, Type: kernels.Float32}
 	enc, _ := dev.NewEncoder()
 	if err := c.Encode(enc, p, kernels.ConvArgs{X: kernels.Span{Buffer: x, Type: kernels.Float32}, W: kernels.Span{Buffer: w, Type: kernels.Float32},
@@ -231,7 +231,7 @@ func ExampleRecurrent() {
 	}
 	defer rnn.Close()
 	enc, _ := dev.NewEncoder()
-	p := kernels.RecurrentProblem{Cell: kernels.RNN, Seq: 1, Batch: 1, Input: 1, Hid: 1}
+	p := kernels.RecurrentProblem{Cell: kernels.CellRNN, Seq: 1, Batch: 1, Input: 1, Hid: 1}
 	if err := rnn.Encode(enc, p, ops); err != nil {
 		panic(err)
 	}

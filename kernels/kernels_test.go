@@ -598,7 +598,7 @@ func TestElementwiseTransposeLayout(t *testing.T) {
 		defer ew.Close()
 		out := zeroBuf(t, d, 4*4*33)
 		run(t, d, func(enc *onegpu.Encoder) error {
-			return ew.Binary(enc, kernels.Add, kernels.Tensor{Buffer: a, Type: kernels.Float32, Shape: []int{4, 33}},
+			return ew.Binary(enc, kernels.BinaryAdd, kernels.Tensor{Buffer: a, Type: kernels.Float32, Shape: []int{4, 33}},
 				kernels.Tensor{Buffer: b, Type: kernels.Float32, Shape: []int{33}}, kernels.Span{Buffer: out, Type: kernels.Float32}, nil)
 		})
 		got := readF32(t, d, out, 4*33)
@@ -798,7 +798,7 @@ func TestBindGroupsAreCached(t *testing.T) {
 		x, y := zeroBuf(t, d, 64), zeroBuf(t, d, 64)
 		for i := 0; i < 3; i++ {
 			run(t, d, func(enc *onegpu.Encoder) error {
-				return ew.Unary(enc, kernels.Neg, kernels.Span{Buffer: x, Type: kernels.Float32}, kernels.Span{Buffer: y, Type: kernels.Float32}, 16, 0, 0)
+				return ew.Unary(enc, kernels.UnaryNeg, kernels.Span{Buffer: x, Type: kernels.Float32}, kernels.Span{Buffer: y, Type: kernels.Float32}, 16, 0, 0)
 			})
 		}
 		if n := ew.Bindings().Created(); n != 1 {
@@ -806,7 +806,7 @@ func TestBindGroupsAreCached(t *testing.T) {
 		}
 		ew.ReleaseBindings()
 		run(t, d, func(enc *onegpu.Encoder) error {
-			return ew.Unary(enc, kernels.Neg, kernels.Span{Buffer: x, Type: kernels.Float32}, kernels.Span{Buffer: y, Type: kernels.Float32}, 16, 0, 0)
+			return ew.Unary(enc, kernels.UnaryNeg, kernels.Span{Buffer: x, Type: kernels.Float32}, kernels.Span{Buffer: y, Type: kernels.Float32}, 16, 0, 0)
 		})
 		if n := ew.Bindings().Created(); n != 2 {
 			t.Errorf("after ReleaseBindings the next call built %d groups in all", n)

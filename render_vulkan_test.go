@@ -177,7 +177,7 @@ func TestVulkanSwapchainX11(t *testing.T) {
 	done, cancelDone := context.WithCancel(context.Background())
 	cancelDone()
 	if _, err := sc.Acquire(done); !errors.Is(err, context.Canceled) {
-		t.Fatalf("AcquireContext with a done context: %v", err)
+		t.Fatalf("Acquire with a done context: %v", err)
 	}
 	live, cancelLive := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancelLive()

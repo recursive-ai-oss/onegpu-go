@@ -10,6 +10,14 @@
 // [Backend.Available], [Backend.Adapters] and [Backend.Open].
 //
 // Every method of [Backend], [Device] and [Pending] is safe for concurrent use. The package imports no unsafe.
+//
+// # Stability
+//
+// The types the root package re-exports as aliases or constants (formats, usages, descriptions, capabilities, the
+// enumerations, [UnsupportedError] and the values they hold) are part of onegpu's compatibility promise and change
+// only in a new major version. The backend interfaces ([Backend], [Device] and the optional device interfaces, [Register],
+// [Lookup], the [Command] family and the rest) are not: they change with the library's needs, and a backend written
+// outside this module is unsupported.
 package driver
 
 import (
@@ -214,9 +222,11 @@ type Device interface {
 
 // Errors a backend returns. The root maps them onto its own error values.
 var (
-	// ErrOutOfMemory: the platform or host has no memory left. Wrap it with fmt.Errorf("...: %w") to add detail.
+	// ErrOutOfMemory: the platform or host has no memory left. Wrap it with fmt.Errorf("...: %w") to add detail. The
+	// root package turns it into its own ErrOutOfMemory error; callers of the root never see this value.
 	ErrOutOfMemory = errors.New("onegpu/driver: out of memory")
-	// ErrCommandFailed: the platform ended a submission with an error that does not lose the device.
+	// ErrCommandFailed: the platform ended a submission with an error that does not lose the device. The root package
+	// turns it into its own ErrCommandFailed error; callers of the root never see this value.
 	ErrCommandFailed = errors.New("onegpu/driver: command failed")
 )
 
@@ -263,12 +273,12 @@ func (e *LostError) Error() string {
 }
 
 // ErrValidationUnavailable is returned by [Backend.Open] when [OpenOptions.RequireValidation] is set and the platform's
-// validation layer is not installed. The root turns it into an UnsupportedError.
+// validation layer is not installed. The root turns it into an UnsupportedError; callers of the root never see this value.
 var ErrValidationUnavailable = errors.New("onegpu/driver: validation layer unavailable")
 
 // ContextDevice is implemented by a [Device] whose Write or WriteTexture can wait on the GPU (the Vulkan backend waits
-// for staging memory when its budget is full). The root package uses it for Device.WriteBufferContext and
-// WriteTextureContext; a backend without it never waits in those calls, so the plain methods already return promptly.
+// for staging memory when its budget is full). The root package uses it for Device.WriteBuffer and
+// Device.WriteTexture; a backend without it never waits in those calls, so the plain methods already return promptly.
 type ContextDevice interface {
 	// WriteContext is [Device.Write] that returns ctx.Err() when ctx ends during a wait. Part of the range may have been
 	// written then, and the device stays usable. Nothing the GPU may still use is released.
