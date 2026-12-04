@@ -83,17 +83,17 @@ const (
 
 // CoopGemmBf16Bindings lists every resource of the shader in declaration order, with the stages that use each.
 var CoopGemmBf16Bindings = []shader.Resource{
-	{Name: "GA", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 1},
-	{Name: "GB", Kind: shader.StorageBuffer, Set: 0, Binding: 1, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 2},
-	{Name: "GC", Kind: shader.StorageBuffer, Set: 0, Binding: 2, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 3},
-	{Name: "GBias", Kind: shader.StorageBuffer, Set: 0, Binding: 3, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 4},
+	{Name: "GA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}}},
+	{Name: "GB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}}},
+	{Name: "GC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}}},
+	{Name: "GBias", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}}},
 }
 
 // CoopGemmBf16ReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var CoopGemmBf16ReflectionJSON = genCoopGemmBf16Blob0
 
 // CoopGemmBf16PushConstantsBlock says how the push-constant block gp is delivered on each target.
-var CoopGemmBf16PushConstantsBlock = shader.PushBlock{Name: "gp", Size: 112, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 0}
+var CoopGemmBf16PushConstantsBlock = shader.PushBlock{Name: "gp", Size: 112, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.MSL: {Valid: true, Set: 0, Binding: 0}}}
 
 // CoopGemmBf16GemmCoopBF16 is the compute entry point GemmCoopBF16 with its compiled code and interface.
 var CoopGemmBf16GemmCoopBF16 = &shader.Entry{
@@ -103,12 +103,12 @@ var CoopGemmBf16GemmCoopBF16 = &shader.Entry{
 	MSLFunction: "GemmCoopBF16",
 	Workgroup:   [3]uint32{128, 1, 1},
 	Used: []shader.Resource{
-		{Name: "GA", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 1},
-		{Name: "GB", Kind: shader.StorageBuffer, Set: 0, Binding: 1, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 2},
-		{Name: "GC", Kind: shader.StorageBuffer, Set: 0, Binding: 2, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 3},
-		{Name: "GBias", Kind: shader.StorageBuffer, Set: 0, Binding: 3, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 4},
+		{Name: "GA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}}},
+		{Name: "GB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}}},
+		{Name: "GC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}}},
+		{Name: "GBias", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}}},
 	},
-	Push:     &shader.PushBlock{Name: "gp", Size: 112, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 0},
+	Push:     &shader.PushBlock{Name: "gp", Size: 112, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.MSL: {Valid: true, Set: 0, Binding: 0}}},
 	Features: 192512,
 }
 

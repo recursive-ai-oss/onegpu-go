@@ -135,21 +135,21 @@ const (
 
 // I8TileBindings lists every resource of the shader in declaration order, with the stages that use each.
 var I8TileBindings = []shader.Resource{
-	{Name: "IA", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 1, HasDXIL: true, DXILSpace: 0, DXILRegister: 0},
-	{Name: "IB", Kind: shader.StorageBuffer, Set: 0, Binding: 1, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 2, HasDXIL: true, DXILSpace: 0, DXILRegister: 1},
-	{Name: "IC", Kind: shader.StorageBuffer, Set: 0, Binding: 2, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 3, HasDXIL: true, DXILSpace: 0, DXILRegister: 2},
-	{Name: "IZA", Kind: shader.StorageBuffer, Set: 0, Binding: 3, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 4, HasDXIL: true, DXILSpace: 0, DXILRegister: 3},
-	{Name: "IZB", Kind: shader.StorageBuffer, Set: 0, Binding: 4, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 5, HasDXIL: true, DXILSpace: 0, DXILRegister: 4},
-	{Name: "IBI", Kind: shader.StorageBuffer, Set: 0, Binding: 5, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 6, HasDXIL: true, DXILSpace: 0, DXILRegister: 5},
-	{Name: "ISC", Kind: shader.StorageBuffer, Set: 0, Binding: 6, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 7, HasDXIL: true, DXILSpace: 0, DXILRegister: 6},
-	{Name: "IFB", Kind: shader.StorageBuffer, Set: 0, Binding: 7, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 8, HasDXIL: true, DXILSpace: 0, DXILRegister: 7},
+	{Name: "IA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
+	{Name: "IB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
+	{Name: "IC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
+	{Name: "IZA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}},
+	{Name: "IZB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 4}, shader.MSL: {Valid: true, Set: 0, Binding: 5}, shader.WGSL: {Valid: true, Set: 0, Binding: 4}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 4}}},
+	{Name: "IBI", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 5}, shader.MSL: {Valid: true, Set: 0, Binding: 6}, shader.WGSL: {Valid: true, Set: 0, Binding: 5}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 5}}},
+	{Name: "ISC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 6}, shader.MSL: {Valid: true, Set: 0, Binding: 7}, shader.WGSL: {Valid: true, Set: 0, Binding: 6}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 6}}},
+	{Name: "IFB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 7}, shader.MSL: {Valid: true, Set: 0, Binding: 8}, shader.WGSL: {Valid: true, Set: 0, Binding: 7}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 7}}},
 }
 
 // I8TileReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var I8TileReflectionJSON = genI8TileBlob0
 
 // I8TilePushConstantsBlock says how the push-constant block ip is delivered on each target.
-var I8TilePushConstantsBlock = shader.PushBlock{Name: "ip", Size: 112, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 0, HasWGSL: true, WGSLGroup: 0, WGSLBinding: 8, HasDXIL: true, DXILSpace: 4294967264, DXILRegister: 0}
+var I8TilePushConstantsBlock = shader.PushBlock{Name: "ip", Size: 112, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.MSL: {Valid: true, Set: 0, Binding: 0}, shader.WGSL: {Valid: true, Set: 0, Binding: 8}, shader.DXIL: {Valid: true, Set: 4294967264, Binding: 0}}}
 
 // I8TileI8Tile is the compute entry point I8Tile with its compiled code and interface.
 var I8TileI8Tile = &shader.Entry{
@@ -160,16 +160,16 @@ var I8TileI8Tile = &shader.Entry{
 	WGSLFunction: "I8Tile",
 	Workgroup:    [3]uint32{256, 1, 1},
 	Used: []shader.Resource{
-		{Name: "IA", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 1, HasDXIL: true, DXILSpace: 0, DXILRegister: 0},
-		{Name: "IB", Kind: shader.StorageBuffer, Set: 0, Binding: 1, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 2, HasDXIL: true, DXILSpace: 0, DXILRegister: 1},
-		{Name: "IC", Kind: shader.StorageBuffer, Set: 0, Binding: 2, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 3, HasDXIL: true, DXILSpace: 0, DXILRegister: 2},
-		{Name: "IZA", Kind: shader.StorageBuffer, Set: 0, Binding: 3, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 4, HasDXIL: true, DXILSpace: 0, DXILRegister: 3},
-		{Name: "IZB", Kind: shader.StorageBuffer, Set: 0, Binding: 4, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 5, HasDXIL: true, DXILSpace: 0, DXILRegister: 4},
-		{Name: "IBI", Kind: shader.StorageBuffer, Set: 0, Binding: 5, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 6, HasDXIL: true, DXILSpace: 0, DXILRegister: 5},
-		{Name: "ISC", Kind: shader.StorageBuffer, Set: 0, Binding: 6, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 7, HasDXIL: true, DXILSpace: 0, DXILRegister: 6},
-		{Name: "IFB", Kind: shader.StorageBuffer, Set: 0, Binding: 7, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 8, HasDXIL: true, DXILSpace: 0, DXILRegister: 7},
+		{Name: "IA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
+		{Name: "IB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
+		{Name: "IC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
+		{Name: "IZA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}},
+		{Name: "IZB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 4}, shader.MSL: {Valid: true, Set: 0, Binding: 5}, shader.WGSL: {Valid: true, Set: 0, Binding: 4}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 4}}},
+		{Name: "IBI", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 5}, shader.MSL: {Valid: true, Set: 0, Binding: 6}, shader.WGSL: {Valid: true, Set: 0, Binding: 5}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 5}}},
+		{Name: "ISC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 6}, shader.MSL: {Valid: true, Set: 0, Binding: 7}, shader.WGSL: {Valid: true, Set: 0, Binding: 6}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 6}}},
+		{Name: "IFB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 7}, shader.MSL: {Valid: true, Set: 0, Binding: 8}, shader.WGSL: {Valid: true, Set: 0, Binding: 7}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 7}}},
 	},
-	Push: &shader.PushBlock{Name: "ip", Size: 112, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 0, HasWGSL: true, WGSLGroup: 0, WGSLBinding: 8, HasDXIL: true, DXILSpace: 4294967264, DXILRegister: 0},
+	Push: &shader.PushBlock{Name: "ip", Size: 112, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.MSL: {Valid: true, Set: 0, Binding: 0}, shader.WGSL: {Valid: true, Set: 0, Binding: 8}, shader.DXIL: {Valid: true, Set: 4294967264, Binding: 0}}},
 }
 
 // I8TileI8TileLayout describes the resources, push constants, vertex input and specialization constants of I8Tile for pipeline layouts.
