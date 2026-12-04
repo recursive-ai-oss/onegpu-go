@@ -67,16 +67,16 @@ const (
 
 // EwBinaryBindings lists every resource of the shader in declaration order, with the stages that use each.
 var EwBinaryBindings = []shader.Resource{
-	{Name: "BA", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 1, HasDXIL: true, DXILSpace: 0, DXILRegister: 0},
-	{Name: "BB", Kind: shader.StorageBuffer, Set: 0, Binding: 1, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 2, HasDXIL: true, DXILSpace: 0, DXILRegister: 1},
-	{Name: "BO", Kind: shader.StorageBuffer, Set: 0, Binding: 2, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 3, HasDXIL: true, DXILSpace: 0, DXILRegister: 2},
+	{Name: "BA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
+	{Name: "BB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
+	{Name: "BO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
 }
 
 // EwBinaryReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var EwBinaryReflectionJSON = genEwBinaryBlob0
 
 // EwBinaryPushConstantsBlock says how the push-constant block bp is delivered on each target.
-var EwBinaryPushConstantsBlock = shader.PushBlock{Name: "bp", Size: 120, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 0, HasWGSL: true, WGSLGroup: 0, WGSLBinding: 3, HasDXIL: true, DXILSpace: 4294967264, DXILRegister: 0}
+var EwBinaryPushConstantsBlock = shader.PushBlock{Name: "bp", Size: 120, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.MSL: {Valid: true, Set: 0, Binding: 0}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.DXIL: {Valid: true, Set: 4294967264, Binding: 0}}}
 
 // EwBinaryEWBinary is the compute entry point EWBinary with its compiled code and interface.
 var EwBinaryEWBinary = &shader.Entry{
@@ -87,11 +87,11 @@ var EwBinaryEWBinary = &shader.Entry{
 	WGSLFunction: "EWBinary",
 	Workgroup:    [3]uint32{256, 1, 1},
 	Used: []shader.Resource{
-		{Name: "BA", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 1, HasDXIL: true, DXILSpace: 0, DXILRegister: 0},
-		{Name: "BB", Kind: shader.StorageBuffer, Set: 0, Binding: 1, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 2, HasDXIL: true, DXILSpace: 0, DXILRegister: 1},
-		{Name: "BO", Kind: shader.StorageBuffer, Set: 0, Binding: 2, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 3, HasDXIL: true, DXILSpace: 0, DXILRegister: 2},
+		{Name: "BA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
+		{Name: "BB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
+		{Name: "BO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
 	},
-	Push: &shader.PushBlock{Name: "bp", Size: 120, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 0, HasWGSL: true, WGSLGroup: 0, WGSLBinding: 3, HasDXIL: true, DXILSpace: 4294967264, DXILRegister: 0},
+	Push: &shader.PushBlock{Name: "bp", Size: 120, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.MSL: {Valid: true, Set: 0, Binding: 0}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.DXIL: {Valid: true, Set: 4294967264, Binding: 0}}},
 }
 
 // EwBinaryEWBinaryLayout describes the resources, push constants, vertex input and specialization constants of EWBinary for pipeline layouts.

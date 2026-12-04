@@ -33,7 +33,7 @@ const (
 )
 
 // Stages is a set of pipeline stages.
-type Stages = shader.Stages
+type Stages = shader.StageSet
 
 // The stage sets.
 const (
@@ -260,14 +260,15 @@ func LayoutOf(shaders []Shader, opt LayoutOptions) (PipelineLayoutDesc, error) {
 		}
 		st := Stages(1) << sh.ShaderStage()
 		for _, r := range sh.Resources() {
-			k := key{r.Set, r.Binding}
-			b := Binding{Set: r.Set, Binding: r.Binding, Count: r.Count, Kind: bindingKindOf(r.Kind), Stages: st}
+			vk := vkSlot(&r)
+			k := key{vk.Set, vk.Binding}
+			b := Binding{Set: vk.Set, Binding: vk.Binding, Count: r.Count, Kind: bindingKindOf(r.Kind), Stages: st}
 			if b.Count == 0 {
 				b.Count = 1
 			}
 			if o, ok := seen[k]; ok {
 				if o.Kind != b.Kind || o.Count != b.Count {
-					return PipelineLayoutDesc{}, &ShapeError{Op: op, Arg: "shaders", Msg: fmt.Sprintf("set %d binding %d is declared with different kinds or array sizes by two shaders", r.Set, r.Binding)}
+					return PipelineLayoutDesc{}, &ShapeError{Op: op, Arg: "shaders", Msg: fmt.Sprintf("set %d binding %d is declared with different kinds or array sizes by two shaders", vk.Set, vk.Binding)}
 				}
 				o.Stages |= st
 				seen[k] = o
@@ -303,7 +304,7 @@ func LayoutOf(shaders []Shader, opt LayoutOptions) (PipelineLayoutDesc, error) {
 	return out, nil
 }
 
-func bindingKindOf(k shader.Kind) BindingKind {
+func bindingKindOf(k shader.ResourceKind) BindingKind {
 	switch k {
 	case shader.ConstantBuffer:
 		return BindConstantBuffer
@@ -564,9 +565,10 @@ func (p *ComputePipeline) Close() error {
 // checkLayoutFits refuses a layout that lacks a resource the shader declares, or declares it differently.
 func checkLayoutFits(op string, l *PipelineLayout, sh Shader) error {
 	for _, r := range sh.Resources() {
+		vk := vkSlot(&r)
 		var found *Binding
 		for i := range l.bindings {
-			if l.bindings[i].Set == r.Set && l.bindings[i].Binding == r.Binding {
+			if l.bindings[i].Set == vk.Set && l.bindings[i].Binding == vk.Binding {
 				found = &l.bindings[i]
 				break
 			}
@@ -576,12 +578,12 @@ func checkLayoutFits(op string, l *PipelineLayout, sh Shader) error {
 			count = 1
 		}
 		if found == nil {
-			return &ShapeError{Op: op, Arg: "layout", Msg: fmt.Sprintf("has no binding at set %d binding %d, which the shader uses (%s)", r.Set, r.Binding, r.Name)}
+			return &ShapeError{Op: op, Arg: "layout", Msg: fmt.Sprintf("has no binding at set %d binding %d, which the shader uses (%s)", vk.Set, vk.Binding, r.Name)}
 		}
 		want := bindingKindOf(r.Kind)
 		okKind := found.Kind == want || (want == BindReadOnlyStorageBuffer && found.Kind == BindStorageBuffer)
 		if !okKind || (!r.Unbounded && found.Count != count) {
-			return &ShapeError{Op: op, Arg: "layout", Msg: fmt.Sprintf("declares set %d binding %d as %s x%d; the shader uses %s as %s x%d", r.Set, r.Binding, found.Kind, found.Count, r.Name, want, count)}
+			return &ShapeError{Op: op, Arg: "layout", Msg: fmt.Sprintf("declares set %d binding %d as %s x%d; the shader uses %s as %s x%d", vk.Set, vk.Binding, found.Kind, found.Count, r.Name, want, count)}
 		}
 	}
 	if p := sh.PushConstants(); p != nil && p.Size > l.push.Size {
@@ -763,20 +765,35 @@ func (k *Kernel) Close() error {
 	return nil
 }
 
+// vkSlot is the Vulkan descriptor set and binding of a resource: its SPIR-V slot, or the WGSL one (the same
+// numbers) when only WGSL was built.
+func vkSlot(r *shader.Resource) shader.Slot {
+	if s, ok := r.Slot(shader.SPIRV); ok {
+		return s
+	}
+	s, _ := r.Slot(shader.WGSL)
+	return s
+}
+
 // mslInterface collects the Metal argument indices the shader's reflection gives (HasMSL), for backends that run MSL.
 func mslInterface(sh Shader) driver.MSLInterface {
 	var m driver.MSLInterface
 	for _, r := range sh.Resources() {
-		if !r.HasMSL {
+		ms, ok := r.Slot(shader.MSL)
+		if !ok {
 			continue
 		}
-		m.Bindings = append(m.Bindings, driver.MSLBinding{Set: r.Set, Binding: r.Binding, Index: r.MSLIndex})
-		if r.HasCounter {
-			m.Bindings = append(m.Bindings, driver.MSLBinding{Set: r.Set, Binding: r.CounterBinding, Index: r.MSLCounterIndex})
+		vk := vkSlot(&r)
+		m.Bindings = append(m.Bindings, driver.MSLBinding{Set: vk.Set, Binding: vk.Binding, Index: ms.Binding})
+		if cs, ok := r.CounterSlot(shader.MSL); ok {
+			cv, _ := r.CounterSlot(shader.SPIRV)
+			m.Bindings = append(m.Bindings, driver.MSLBinding{Set: cv.Set, Binding: cv.Binding, Index: cs.Binding})
 		}
 	}
-	if p := sh.PushConstants(); p != nil && p.HasMSL {
-		m.HasPush, m.PushIndex = true, p.MSLIndex
+	if p := sh.PushConstants(); p != nil {
+		if ps, ok := p.Slot(shader.MSL); ok {
+			m.HasPush, m.PushIndex = true, ps.Binding
+		}
 	}
 	return m
 }
