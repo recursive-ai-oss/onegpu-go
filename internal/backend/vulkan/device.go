@@ -12,8 +12,8 @@ import (
 	"unsafe"
 
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/backend/vulkan/internal/vk"
 	"recursiveai.org/go/onegpu/internal/backend/ffi"
+	"recursiveai.org/go/onegpu/internal/backend/vulkan/internal/vk"
 )
 
 const (

@@ -8,8 +8,8 @@ import (
 	"runtime"
 
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/backend/vulkan/internal/vk"
 	"recursiveai.org/go/onegpu/internal/backend/ffi"
+	"recursiveai.org/go/onegpu/internal/backend/vulkan/internal/vk"
 )
 
 // Textures live in one image layout, VK_IMAGE_LAYOUT_GENERAL, from creation on. Vulkan 1.3 12.4 allows GENERAL for

@@ -616,7 +616,7 @@ func checkLayoutFits(op string, l *PipelineLayout, sh Shader) error {
 // read-write storage binding) and array size, and a push range at least as large as the module's block; otherwise
 // [*ShapeError]. A full-subgroups or subgroup-size request the device cannot meet is [*UnsupportedError] with Capability
 // "FullSubgroups" or "RequiredSubgroupSize" (both problems at once name "FullSubgroups, RequiredSubgroupSize" jointly in
-// Expected), before anything is created. Full subgroups need a workgroup whose x size is a multiple of the pinned size,
+// Detail), before anything is created. Full subgroups need a workgroup whose x size is a multiple of the pinned size,
 // or of the device's subgroup size when none is pinned (Vulkan 1.3 VUID-VkPipelineShaderStageCreateInfo-flags-02758, -02759).
 func (d *Device) NewComputePipeline(desc ComputePipelineDesc) (*ComputePipeline, error) {
 	const op = "Device.NewComputePipeline"

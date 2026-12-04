@@ -11,8 +11,8 @@ import (
 	"unsafe"
 
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/backend/vulkan/internal/vk"
 	"recursiveai.org/go/onegpu/internal/backend/ffi"
+	"recursiveai.org/go/onegpu/internal/backend/vulkan/internal/vk"
 )
 
 // vkLoader is the system Vulkan loader library, loaded once per process.

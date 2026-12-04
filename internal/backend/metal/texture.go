@@ -8,8 +8,8 @@ import (
 	"unsafe"
 
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/backend/metal/internal/objc"
 	"recursiveai.org/go/onegpu/internal/backend/ffi"
+	"recursiveai.org/go/onegpu/internal/backend/metal/internal/objc"
 )
 
 // MTLPixelFormat values (MTLPixelFormat.h).
