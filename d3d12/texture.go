@@ -5,6 +5,7 @@ package d3d12
 import (
 	"context"
 	"fmt"
+	"math"
 	"unsafe"
 
 	"recursiveai.org/go/onegpu/driver"
@@ -173,7 +174,20 @@ func (d *device) CreateSampler(desc driver.SamplerDesc) (driver.Sampler, error) 
 	if desc.Compare != driver.CompareNone {
 		s.filter |= filterComparison
 	}
+	if s.filter&filterMipLinear == 0 && desc.MaxAnisotropy <= 1 {
+		// With a nearest mip filter the level is the clamped LOD rounded (ties down), and rounding is monotonic, so rounding the
+		// bounds first gives the same level. Some hardware floors a fractional bound instead of rounding the clamped LOD.
+		s.minLod, s.maxLod = roundLodTiesDown(s.minLod), roundLodTiesDown(s.maxLod)
+	}
 	return s, nil
+}
+
+// roundLodTiesDown is ceil(x+1/2)-1: the nearest whole level, a tie going to the lower one.
+func roundLodTiesDown(x float32) float32 {
+	if x > 1<<20 {
+		return x
+	}
+	return float32(math.Ceil(float64(x)+0.5) - 1)
 }
 
 // Close implements driver.Sampler.

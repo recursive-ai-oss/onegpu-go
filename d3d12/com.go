@@ -89,8 +89,6 @@ func (o com) release() uintptr {
 	return o.call(slotRelease)
 }
 
-func (o com) addRef() { o.call(slotAddRef) }
-
 // queryInterface asks for another interface of the same object; 0 when it has none.
 func (o com) queryInterface(iid *guid) com {
 	var out uintptr

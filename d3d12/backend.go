@@ -37,7 +37,6 @@ var (
 	debugOnce  sync.Once
 	debugOn    bool
 	debugErr   error
-	debugGBV   bool
 	debugState sync.Mutex
 )
 
@@ -99,7 +98,6 @@ func enableDebugLayer(s *system, gpuValidation bool) (bool, error) {
 			if d1 := dbg.queryInterface(&iidID3D12Debug1); d1 != 0 {
 				d1.call(4, 1) // ID3D12Debug1::SetEnableGPUBasedValidation
 				d1.release()
-				debugGBV = true
 			}
 		}
 		dbg.release()

@@ -58,7 +58,7 @@ func (d *device) capabilities() driver.Capabilities {
 
 	budget := max(d.ad.desc.dedicated, d.ad.desc.sharedS)
 	if b := d.memoryBudget(); b != 0 {
-		budget = b / 2 // half the budget the system offers, so a buffer of the largest size can be made
+		budget = b / 4 // a quarter of the budget: a buffer of the largest size plus its staging copy must both fit
 	}
 	// Buffers are capped at 4 GiB less one alignment unit so every size fits the 32-bit element counts of buffer views.
 	maxBuf := min(max(budget, 128<<20), 4<<30-256)
