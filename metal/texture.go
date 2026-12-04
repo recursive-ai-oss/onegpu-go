@@ -8,6 +8,7 @@ import (
 	"unsafe"
 
 	"recursiveai.org/go/onegpu/driver"
+	"recursiveai.org/go/onegpu/internal/ffi"
 	"recursiveai.org/go/onegpu/metal/internal/objc"
 )
 
@@ -136,7 +137,7 @@ func (d *mtlDevice) CreateTexture(desc driver.TextureDesc) (driver.Texture, erro
 	if t.id == 0 {
 		return nil, fmt.Errorf("metal: cannot create a %dx%d %s texture: %w", desc.Width, desc.Height, desc.Format, driver.ErrOutOfMemory)
 	}
-	d.own(t.id)
+	d.own(t.id, fmt.Sprintf("texture %dx%d %s", desc.Width, desc.Height, desc.Format))
 	return t, nil
 }
 
@@ -231,7 +232,7 @@ func (d *mtlDevice) CreateSampler(desc driver.SamplerDesc) (driver.Sampler, erro
 	if s.id == 0 {
 		return nil, fmt.Errorf("metal: cannot create a sampler: %w", driver.ErrOutOfMemory)
 	}
-	d.own(s.id)
+	d.own(s.id, "sampler")
 	return s, nil
 }
 
@@ -244,7 +245,9 @@ func (s *mtlSampler) Close() error {
 // ---- copies ----
 
 func (r mtlRegionOf) origin() mtlOrigin { return mtlOrigin{uintptr(r.X), uintptr(r.Y), uintptr(r.Z)} }
-func (r mtlRegionOf) size() mtlSize     { return mtlSize{uintptr(r.Width), uintptr(r.Height), uintptr(r.Depth)} }
+func (r mtlRegionOf) size() mtlSize {
+	return mtlSize{uintptr(r.Width), uintptr(r.Height), uintptr(r.Depth)}
+}
 
 type mtlRegionOf driver.TextureRegion
 
@@ -255,10 +258,16 @@ func (r mtlRegionOf) slice() uintptr { return uintptr(r.Layer) }
 func (d *mtlDevice) encodeTexture(cb objc.ID, c driver.Command) error {
 	switch c := c.(type) {
 	case driver.CopyBufferToTexture:
+		if c.Dst.(*mtlTexture).desc.Format == driver.Depth32FloatStencil8 {
+			return mtlDepthStencilCopy()
+		}
 		enc := objc.Msg(cb, sBlitEncoder)
 		d.blitBufferToTexture(enc, c.Src.(*mtlBuffer).id, c.Layout, c.Dst.(*mtlTexture), c.Region)
 		objc.Msg(enc, sEndEncoding)
 	case driver.CopyTextureToBuffer:
+		if c.Src.(*mtlTexture).desc.Format == driver.Depth32FloatStencil8 {
+			return mtlDepthStencilCopy()
+		}
 		enc := objc.Msg(cb, sBlitEncoder)
 		d.blitTextureToBuffer(enc, c.Src.(*mtlTexture), c.Region, c.Dst.(*mtlBuffer).id, c.Layout)
 		objc.Msg(enc, sEndEncoding)
@@ -281,6 +290,13 @@ func (d *mtlDevice) encodeTexture(cb objc.ID, c driver.Command) error {
 		return fmt.Errorf("metal: command %T is not supported by this backend yet: %w", c, driver.ErrCommandFailed)
 	}
 	return nil
+}
+
+// mtlDepthStencilCopy is the refusal of a GPU copy between a buffer and a combined depth-stencil texture: the library's
+// buffer layout interleaves the two planes in one 8-byte texel, which Metal's blits (one plane at a time) cannot read or
+// write in place. The host-side WriteTexture and ReadTexture split and join the planes themselves.
+func mtlDepthStencilCopy() error {
+	return &driver.UnsupportedError{Capability: "DepthStencilBufferCopy", Expected: "a buffer copy of the interleaved depth and stencil planes", Actual: "Metal copies one plane at a time"}
 }
 
 func (d *mtlDevice) blitBufferToTexture(enc, buf objc.ID, l driver.BufferTextureCopy, t *mtlTexture, r driver.TextureRegion) {
@@ -312,6 +328,9 @@ func (d *mtlDevice) WriteTexture(dst driver.Texture, r driver.TextureRegion, dat
 		return err
 	}
 	t := dst.(*mtlTexture)
+	if t.desc.Format == driver.Depth32FloatStencil8 {
+		return d.writeDepthStencil(t, r, data)
+	}
 	var err error
 	objc.Pool(func() {
 		d.mu.Lock()
@@ -335,12 +354,126 @@ func (d *mtlDevice) WriteTexture(dst driver.Texture, r driver.TextureRegion, dat
 	return err
 }
 
+// writeDepthStencil writes a region of a combined depth-stencil texture from the library's 8-byte texels (float32 depth,
+// uint8 stencil, three bytes of padding): the planes are split on the host and copied one at a time.
+func (d *mtlDevice) writeDepthStencil(t *mtlTexture, r driver.TextureRegion, data []byte) error {
+	n := int(r.Width) * int(r.Height) * int(r.Depth)
+	depth, stencil := make([]byte, 4*n), make([]byte, n)
+	for i := 0; i < n; i++ {
+		copy(depth[4*i:4*i+4], data[8*i:8*i+4])
+		stencil[i] = data[8*i+4]
+	}
+	var err error
+	objc.Pool(func() {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		d.prune()
+		if err = d.takeErr(); err != nil {
+			return
+		}
+		sd := objc.Msg(d.dev, sNewBufferBytes, uintptr(unsafe.Pointer(&depth[0])), uintptr(len(depth)), mtlStorageShared)
+		ss := objc.Msg(d.dev, sNewBufferBytes, uintptr(unsafe.Pointer(&stencil[0])), uintptr(len(stencil)), mtlStorageShared)
+		defer objc.Release(sd)
+		defer objc.Release(ss)
+		if sd == 0 || ss == 0 {
+			err = fmt.Errorf("metal: cannot allocate staging: %w", driver.ErrOutOfMemory)
+			return
+		}
+		cb := d.newCommandBuffer()
+		rr := mtlRegionOf(r)
+		sz, org := rr.size(), rr.origin()
+		for _, p := range []struct {
+			buf   objc.ID
+			bytes uint64
+			opt   uintptr
+		}{{sd, 4, mtlBlitDepthFromDS}, {ss, 1, mtlBlitStencilFrom}} {
+			enc := objc.Msg(cb, sBlitEncoder)
+			bpr := uintptr(uint64(r.Width) * p.bytes)
+			objc.Msg(enc, sCopyBufTexO, p.buf, 0, bpr, bpr*uintptr(r.Height), uintptr(unsafe.Pointer(&sz)), t.id, rr.slice(), uintptr(r.Mip),
+				uintptr(unsafe.Pointer(&org)), p.opt)
+			objc.Msg(enc, sEndEncoding)
+		}
+		d.commit(cb)
+	})
+	return err
+}
+
+// readDepthStencil starts the read of a region of a combined depth-stencil texture, joining the planes into 8-byte texels.
+func (d *mtlDevice) readDepthStencil(t *mtlTexture, r driver.TextureRegion, into []byte) (driver.Pending, error) {
+	n := uint64(r.Width) * uint64(r.Height) * uint64(r.Depth)
+	var sd, ss, cb objc.ID
+	var err error
+	objc.Pool(func() {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		d.prune()
+		if err = d.takeErr(); err != nil {
+			return
+		}
+		sd, ss = d.stagingBuffer(4*n), d.stagingBuffer(n)
+		if sd == 0 || ss == 0 {
+			objc.Release(sd)
+			objc.Release(ss)
+			err = fmt.Errorf("metal: cannot allocate staging: %w", driver.ErrOutOfMemory)
+			return
+		}
+		cb = d.newCommandBuffer()
+		rr := mtlRegionOf(r)
+		sz, org := rr.size(), rr.origin()
+		for _, p := range []struct {
+			buf   objc.ID
+			bytes uint64
+			opt   uintptr
+		}{{sd, 4, mtlBlitDepthFromDS}, {ss, 1, mtlBlitStencilFrom}} {
+			enc := objc.Msg(cb, sBlitEncoder)
+			bpr := uintptr(uint64(r.Width) * p.bytes)
+			objc.Msg(enc, sCopyTexBufO, t.id, rr.slice(), uintptr(r.Mip), uintptr(unsafe.Pointer(&org)), uintptr(unsafe.Pointer(&sz)),
+				p.buf, 0, bpr, bpr*uintptr(r.Height), p.opt)
+			objc.Msg(enc, sEndEncoding)
+		}
+		d.commit(cb)
+		objc.Retain(cb)
+		d.staging += 5 * n
+	})
+	if err != nil {
+		return nil, err
+	}
+	p := &mtlRead{done: make(chan struct{})}
+	d.readers.Add(1)
+	go func() {
+		defer d.readers.Done()
+		defer close(p.done)
+		objc.Pool(func() {
+			objc.Msg(cb, sWait)
+			if objc.Msg(cb, sStatus) == cbError {
+				p.err = d.cbFailure("ReadTexture", cb)
+			} else {
+				depth, stencil := ffi.Bytes(objc.Msg(sd, sContents), int(4*n)), ffi.Bytes(objc.Msg(ss, sContents), int(n))
+				for i := 0; i < int(n); i++ {
+					copy(into[8*i:8*i+4], depth[4*i:4*i+4])
+					into[8*i+4], into[8*i+5], into[8*i+6], into[8*i+7] = stencil[i], 0, 0, 0
+				}
+			}
+			objc.Release(cb)
+			objc.Release(sd)
+			objc.Release(ss)
+		})
+		d.mu.Lock()
+		d.staging -= 5 * n
+		d.mu.Unlock()
+	}()
+	return p, nil
+}
+
 // ReadTexture implements driver.TextureDevice.
 func (d *mtlDevice) ReadTexture(src driver.Texture, r driver.TextureRegion, into []byte) (driver.Pending, error) {
 	if err := d.lostError("ReadTexture"); err != nil {
 		return nil, err
 	}
 	t := src.(*mtlTexture)
+	if t.desc.Format == driver.Depth32FloatStencil8 {
+		return d.readDepthStencil(t, r, into)
+	}
 	var st, cb objc.ID
 	var err error
 	objc.Pool(func() {
@@ -376,4 +509,3 @@ func (d *mtlDevice) ReadTexture(src driver.Texture, r driver.TextureRegion, into
 	}()
 	return p, nil
 }
-

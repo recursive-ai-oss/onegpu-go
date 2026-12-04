@@ -8,10 +8,7 @@ import "recursiveai.org/go/onegpu/metal/internal/objc"
 var (
 	// MTLDevice
 	sName                = objc.NewSel("name")
-	sRegistryID          = objc.NewSel("registryID")
 	sHasUnifiedMemory    = objc.NewSel("hasUnifiedMemory")
-	sIsLowPower          = objc.NewSel("isLowPower")
-	sIsRemovable         = objc.NewSel("isRemovable")
 	sMaxBufferLength     = objc.NewSel("maxBufferLength")
 	sMaxTGMemory         = objc.NewSel("maxThreadgroupMemoryLength")
 	sMaxThreadsPerTG     = objc.NewSel("maxThreadsPerThreadgroup")
@@ -23,16 +20,17 @@ var (
 	sNewBuffer           = objc.NewSel("newBufferWithLength:options:")
 	sNewBufferBytes      = objc.NewSel("newBufferWithBytes:length:options:")
 	sNewLibrary          = objc.NewSel("newLibraryWithSource:options:error:")
-	sNewPipeline         = objc.NewSel("newComputePipelineStateWithFunction:error:")
+	sNewPipelineDesc     = objc.NewSel("newComputePipelineStateWithDescriptor:options:reflection:error:")
+	sSetCompFunc         = objc.NewSel("setComputeFunction:")
+	sSetMaxTotal         = objc.NewSel("setMaxTotalThreadsPerThreadgroup:")
+	sSetMultiple         = objc.NewSel("setThreadGroupSizeIsMultipleOfThreadExecutionWidth:")
 	sNewTexture          = objc.NewSel("newTextureWithDescriptor:")
 	sNewSampler          = objc.NewSel("newSamplerStateWithDescriptor:")
 	sNewCounterBuffer    = objc.NewSel("newCounterSampleBufferWithDescriptor:error:")
 	sSampleTimestamps    = objc.NewSel("sampleTimestamps:gpuTimestamp:")
-	sCurrentAllocated    = objc.NewSel("currentAllocatedSize")
 
 	// MTLBuffer
 	sContents = objc.NewSel("contents")
-	sLength   = objc.NewSel("length")
 
 	// MTLCommandQueue / MTLCommandBuffer
 	sCommandBuffer = objc.NewSel("commandBuffer")
@@ -47,7 +45,6 @@ var (
 
 	// blit encoder
 	sCopyBuf     = objc.NewSel("copyFromBuffer:sourceOffset:toBuffer:destinationOffset:size:")
-	sFillBuf     = objc.NewSel("fillBuffer:range:value:")
 	sCopyBufTex  = objc.NewSel("copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:")
 	sCopyTexBuf  = objc.NewSel("copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:")
 	sCopyTexTex  = objc.NewSel("copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:")
@@ -68,18 +65,15 @@ var (
 	// library, function, pipeline
 	sNewFunction    = objc.NewSel("newFunctionWithName:")
 	sMaxTotalThr    = objc.NewSel("maxTotalThreadsPerThreadgroup")
-	sExecWidth      = objc.NewSel("threadExecutionWidth")
 	sStaticTGMemory = objc.NewSel("staticThreadgroupMemoryLength")
 
 	// compile options
-	sNew           = objc.NewSel("new")
-	sSetLangVer    = objc.NewSel("setLanguageVersion:")
-	sSetFastMath   = objc.NewSel("setFastMathEnabled:")
-	sSetLabel      = objc.NewSel("setLabel:")
-	sSetEntryPoint = objc.NewSel("setPreserveInvariance:")
+	sNew         = objc.NewSel("new")
+	sSetLangVer  = objc.NewSel("setLanguageVersion:")
+	sSetFastMath = objc.NewSel("setFastMathEnabled:")
+	sSetLabel    = objc.NewSel("setLabel:")
 
 	// textures
-	sTexDescNew   = objc.NewSel("new")
 	sSetTexType   = objc.NewSel("setTextureType:")
 	sSetPixFmt    = objc.NewSel("setPixelFormat:")
 	sSetWidth     = objc.NewSel("setWidth:")
@@ -91,8 +85,6 @@ var (
 	sSetUsage     = objc.NewSel("setUsage:")
 	sSetStorage   = objc.NewSel("setStorageMode:")
 	sNewView      = objc.NewSel("newTextureViewWithPixelFormat:textureType:levels:slices:")
-	sGetBytes     = objc.NewSel("getBytes:bytesPerRow:bytesPerImage:fromRegion:mipmapLevel:slice:")
-	sReplace      = objc.NewSel("replaceRegion:mipmapLevel:slice:withBytes:bytesPerRow:bytesPerImage:")
 	sSetMinFilter = objc.NewSel("setMinFilter:")
 	sSetMagFilter = objc.NewSel("setMagFilter:")
 	sSetMipFilter = objc.NewSel("setMipFilter:")
@@ -103,13 +95,9 @@ var (
 	sSetLodMax    = objc.NewSel("setLodMaxClamp:")
 	sSetAniso     = objc.NewSel("setMaxAnisotropy:")
 	sSetCompare   = objc.NewSel("setCompareFunction:")
-	sSetBorder    = objc.NewSel("setBorderColor:")
-	sSetNormCoord = objc.NewSel("setNormalizedCoordinates:")
-	sSetSupportAB = objc.NewSel("setSupportArgumentBuffers:")
 
 	// counter sampling
 	sCSName          = objc.NewSel("name")
-	sCSDescNew       = objc.NewSel("new")
 	sSetCounterSet   = objc.NewSel("setCounterSet:")
 	sSetSampleCount  = objc.NewSel("setSampleCount:")
 	sSetStorageMode  = objc.NewSel("setStorageMode:")

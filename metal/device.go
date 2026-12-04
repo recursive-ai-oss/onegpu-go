@@ -5,6 +5,8 @@ package metal
 import (
 	"context"
 	"fmt"
+	"sort"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -50,7 +52,7 @@ type mtlDevice struct {
 	tsRatio float64 // nanoseconds per GPU timestamp tick, 0 until calibrated
 	tsGPU0  uint64
 	tsAt    time.Time
-	live    map[objc.ID]struct{} // owned objects not yet closed, released when the device closes
+	live    map[objc.ID]string // owned objects not yet closed (what each is), released when the device closes
 
 	lostInfo atomic.Pointer[driver.LostInfo]
 	lostOnce sync.Once
@@ -71,7 +73,7 @@ type mtlDevice struct {
 }
 
 func mtlOpen(a mtlAdapter, opts driver.OpenOptions) (driver.Device, error) {
-	d := &mtlDevice{ad: a, opts: opts, dev: a.id, unified: a.unified, live: map[objc.ID]struct{}{}}
+	d := &mtlDevice{ad: a, opts: opts, dev: a.id, unified: a.unified, live: map[objc.ID]string{}}
 	objc.Pool(func() {
 		// The queue's default limit of 64 uncommitted-or-running command buffers would make Submit block under load.
 		d.queue = objc.Msg(a.id, sNewQueue, 1024)
@@ -199,9 +201,9 @@ func (d *mtlDevice) commit(cb objc.ID) {
 func (d *mtlDevice) newCommandBuffer() objc.ID { return objc.Msg(d.queue, sCommandBuffer) }
 
 // own registers an owned object so that closing the device releases what its users left open.
-func (d *mtlDevice) own(id objc.ID) {
+func (d *mtlDevice) own(id objc.ID, what string) {
 	d.mu.Lock()
-	d.live[id] = struct{}{}
+	d.live[id] = what
 	d.mu.Unlock()
 }
 
@@ -257,7 +259,7 @@ func (d *mtlDevice) CreateBuffer(desc driver.BufferDesc) (driver.Buffer, error) 
 	d.mu.Lock()
 	d.used += desc.Size
 	d.allocs++
-	d.live[b.id] = struct{}{}
+	d.live[b.id] = fmt.Sprintf("buffer of %d bytes", desc.Size)
 	d.mu.Unlock()
 	return b, nil
 }
@@ -528,8 +530,18 @@ func (d *mtlDevice) Close(lost bool) error {
 			objc.Release(cb)
 		}
 		d.inflight = nil
-		for id := range d.live {
+		var leaks []string
+		for id, what := range d.live {
+			if strings.HasPrefix(what, "buffer") {
+				leaks = append(leaks, "WARNING: leaked at device close: "+what)
+			}
 			objc.Release(id)
+		}
+		// Like a validation layer at device destruction, name the buffers the caller never closed (in a fixed order); pipelines,
+		// textures and the like are owned by objects the root closes with the device.
+		sort.Strings(leaks)
+		for _, m := range leaks {
+			d.addMessage(m)
 		}
 		d.live = nil
 		objc.Release(d.tsSet)

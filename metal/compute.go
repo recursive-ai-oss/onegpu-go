@@ -67,7 +67,6 @@ type mtlPipeline struct {
 	slots   map[[2]uint32]uint32 // (set, binding) -> Metal argument index; nil when the shader's reflection gave none
 	push    int64                // Metal buffer index of the push-constant block, -1 for none
 	reports uint32
-	closed  bool
 }
 
 // CreateComputePipeline implements driver.ComputeDevice: MSL text is compiled with MSL 2.4 and precise math, the entry
@@ -133,8 +132,19 @@ func (d *mtlDevice) CreateComputePipeline(desc driver.ComputePipelineDesc) (driv
 			return
 		}
 		defer objc.Release(fn)
+		// A pipeline descriptor tells the compiler the largest threadgroup the pipeline will run, so it keeps register
+		// pressure low enough for it: without that, a 1024-thread group can exceed the pipeline's own limit.
+		pd := objc.Msg(objc.Class("MTLComputePipelineDescriptor"), sNew)
+		defer objc.Release(pd)
+		objc.Msg(pd, sSetCompFunc, fn)
+		if n := uintptr(desc.Workgroup[0]) * uintptr(desc.Workgroup[1]) * uintptr(desc.Workgroup[2]); n > 0 && n <= 1024 {
+			objc.Msg(pd, sSetMaxTotal, n)
+		}
+		if desc.RequireFullSubgroups {
+			objc.Msg(pd, sSetMultiple, 1)
+		}
 		nserr = 0
-		p.pso = objc.Msg(d.dev, sNewPipeline, fn, uintptr(unsafe.Pointer(&nserr)))
+		p.pso = objc.Msg(d.dev, sNewPipelineDesc, pd, 0, 0, uintptr(unsafe.Pointer(&nserr)))
 		if p.pso == 0 {
 			err = &driver.InvalidError{Arg: "shader", Msg: "the Metal pipeline could not be made: " + errText(nserr)}
 			return
@@ -151,7 +161,7 @@ func (d *mtlDevice) CreateComputePipeline(desc driver.ComputePipelineDesc) (driv
 		return nil, err
 	}
 	p.wg = mtlSize{uintptr(desc.Workgroup[0]), uintptr(desc.Workgroup[1]), uintptr(desc.Workgroup[2])}
-	d.own(p.pso)
+	d.own(p.pso, "compute pipeline")
 	return p, nil
 }
 
@@ -234,7 +244,7 @@ func (d *mtlDevice) CreateBindGroup(desc driver.BindGroupDesc) (driver.BindGroup
 		return nil, err
 	}
 	for _, id := range g.owned {
-		d.own(id)
+		d.own(id, "texture view")
 	}
 	return g, nil
 }
@@ -276,6 +286,9 @@ func (d *mtlDevice) encodeCompute(cb objc.ID, pass driver.ComputePass) error {
 	var cur *mtlPipeline
 	for i := range pass.Dispatches {
 		dp := &pass.Dispatches[i]
+		if dp.Indirect == nil && (dp.Count[0] == 0 || dp.Count[1] == 0 || dp.Count[2] == 0) {
+			continue // an empty grid does nothing; Metal refuses to encode one
+		}
 		pl := dp.Pipeline.(*mtlPipeline)
 		if pl != cur {
 			objc.Msg(enc, sSetPipeline, pl.pso)
@@ -398,7 +411,7 @@ func (d *mtlDevice) CreateQuerySet(count uint32) (driver.QuerySet, error) {
 	if err != nil {
 		return nil, err
 	}
-	d.own(q.id)
+	d.own(q.id, "timestamp query set")
 	return q, nil
 }
 
@@ -427,6 +440,10 @@ func (d *mtlDevice) ReadQueries(set driver.QuerySet, first uint32, into []uint64
 		defer q.mu.Unlock()
 		for i := range into {
 			cb := q.cbs[first+uint32(i)]
+			if cb == 0 { // nothing has written the slot: there is nothing to read yet
+				ok = false
+				return
+			}
 			if cb != 0 {
 				st := objc.Msg(cb, sStatus)
 				if st < cbCompleted {

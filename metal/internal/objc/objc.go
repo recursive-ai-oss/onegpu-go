@@ -45,12 +45,9 @@ var (
 )
 
 var (
-	selRetain      = NewSel("retain")
-	selRelease     = NewSel("release")
 	selAlloc       = NewSel("alloc")
 	selInitBytes   = NewSel("initWithBytes:length:encoding:")
 	selUTF8        = NewSel("UTF8String")
-	selLength      = NewSel("length")
 	selCount       = NewSel("count")
 	selObjectAt    = NewSel("objectAtIndex:")
 	selDescription = NewSel("localizedDescription")

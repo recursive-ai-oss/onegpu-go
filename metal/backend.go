@@ -115,10 +115,6 @@ func (backend) Open(ctx context.Context, opts driver.OpenOptions) (driver.Device
 // (AAPCS64 B.4), so a pointer to one of these is the argument.
 type mtlSize struct{ w, h, d uintptr }
 type mtlOrigin struct{ x, y, z uintptr }
-type mtlRegion struct {
-	o mtlOrigin
-	s mtlSize
-}
 
 // nsRange is NSRange: two words, passed in two registers.
 type nsRange struct{ loc, n uintptr }
