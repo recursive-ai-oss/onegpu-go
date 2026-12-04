@@ -489,3 +489,13 @@ func (v *View) QueryLod(s *Sampler, r Request, dx, dy [3]float64) (clamped, raw 
 	}
 	return c, lam
 }
+
+// SampleBias samples at the level of detail of the derivatives plus bias (Vulkan 1.3 16.8: the shader's bias is added to the
+// computed level before clamping).
+func (v *View) SampleBias(s *Sampler, r Request, dx, dy [3]float64, bias float64) Texel {
+	if v.Img.Format.IsInteger() {
+		return v.sampleInt(s, r, 0)
+	}
+	lam, st := v.lodOf(s, r, dx, dy)
+	return v.sampleLambda(s, r, lam+bias, st)
+}

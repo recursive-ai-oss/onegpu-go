@@ -79,3 +79,67 @@ func ExampleSelected() {
 	fmt.Println(name, unavailable)
 	// Output: cpu <nil>
 }
+
+// A render pass clears a target, draws a triangle with a graphics pipeline built from a vertex and a pixel shader, and
+// the pixels are read back. The CPU backend rasterizes by the Vulkan rules, so the result is the same on every device:
+// clip-space +Y is up, the framebuffer origin is the top left, and the pixel centers decide coverage.
+func ExampleRenderPass() {
+	ctx := context.Background()
+	dev, err := onegpu.Open(ctx, onegpu.WithBackend("cpu"))
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	defer dev.Close()
+
+	// exampleShaders compiles the HLSL of the examples to the vertex and pixel entry points of a pipeline.
+	vs, ps := exampleShaders()
+	layoutDesc, _ := onegpu.LayoutOf([]onegpu.Shader{vs, ps}, onegpu.LayoutOptions{})
+	layout, _ := dev.NewPipelineLayout(layoutDesc)
+	vm, _ := dev.NewShaderModule(vs)
+	pm, _ := dev.NewShaderModule(ps)
+	vertexLayout, _ := onegpu.VertexLayoutOf(vs) // positions and colors, read from the shader's reflection
+	pipeline, err := dev.NewGraphicsPipeline(onegpu.GraphicsPipelineDesc{
+		Layout: layout, Vertex: vm, Pixel: pm,
+		VertexBuffers: []onegpu.VertexBufferLayout{vertexLayout},
+		Colors:        []onegpu.ColorTarget{{Format: onegpu.FormatRgba8Unorm}},
+	})
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+
+	// Three vertices (x, y, z, r, g, b, a): the lower-left half of the target, red.
+	vertices := []float32{-1, -1, 0, 1, 0, 0, 1, -1, 1, 0, 1, 0, 0, 1, 1, -1, 0, 1, 0, 0, 1}
+	vb, _ := onegpu.NewTypedBufferFrom(dev, vertices, onegpu.WithUsage(onegpu.UsageVertex|onegpu.UsageCopyDst))
+	target, _ := dev.NewTexture(onegpu.Texture2D(4, 4, onegpu.FormatRgba8Unorm, onegpu.TextureRenderTarget|onegpu.TextureCopySrc))
+
+	enc, _ := dev.NewEncoder()
+	pass, err := enc.BeginRenderPass(onegpu.RenderPassDesc{Colors: []onegpu.ColorAttachment{
+		{Texture: target, Load: onegpu.LoadClear, Clear: [4]float64{0, 0, 0, 1}},
+	}})
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	pass.SetPipeline(pipeline)
+	pass.SetVertexBuffer(0, vb.Buffer, 0, 0)
+	pass.Draw(3, 1, 0, 0)
+	if err := pass.End(); err != nil {
+		fmt.Println(err)
+		return
+	}
+	if err := dev.Submit(enc); err != nil {
+		fmt.Println(err)
+		return
+	}
+
+	pixels := make([]byte, target.LevelBytes(0))
+	if err := dev.ReadTexture(ctx, target, target.Level(0, 0), pixels); err != nil {
+		fmt.Println(err)
+		return
+	}
+	at := func(x, y int) []byte { o := (y*4 + x) * 4; return pixels[o : o+4] }
+	fmt.Println("bottom-left:", at(0, 3), "top-right:", at(3, 0))
+	// Output: bottom-left: [255 0 0 255] top-right: [0 0 0 255]
+}
