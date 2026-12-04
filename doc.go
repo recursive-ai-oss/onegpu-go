@@ -29,6 +29,7 @@
 //	ONEGPU_VALIDATION           1 or true turns the platform's validation layer on, as [WithValidation] does
 //	ONEGPU_VALIDATION_OPTIONAL  1 or true lets [WithRequireValidation] fall back to no layer when it is not installed
 //	ONEGPU_DEVICE_LOST_TIMEOUT  seconds without progress before a device counts as lost; 0 or inf: never; used when [WithLostTimeout] is not given
+//	ONEGPU_VULKAN_LIBRARY       a path or name of a Vulkan loader to try before the system's (libvulkan.so.1, vulkan-1.dll, libvulkan.1.dylib)
 //
 // The low-level backend interface is package recursiveai.org/go/onegpu/driver.
 package onegpu
