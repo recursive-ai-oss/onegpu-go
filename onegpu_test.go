@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"runtime"
 	"testing"
 	"time"
 
@@ -401,9 +402,9 @@ func TestSelected(t *testing.T) {
 	if name, err := onegpu.Selected(); name != "cpu" || err != nil {
 		t.Fatalf("ONEGPU_BACKEND=CPU: %q %v", name, err)
 	}
-	// A recognised name is reported even when the backend is not built in (Direct3D 12 here), with the reason.
+	// A recognised name is reported even when the backend is not built in (Direct3D 12 off Windows), with the reason.
 	t.Setenv("ONEGPU_BACKEND", "d3d12")
-	if name, err := onegpu.Selected(); name != "d3d12" || err == nil {
+	if name, err := onegpu.Selected(); name != "d3d12" || (err == nil) != (runtime.GOOS == "windows" && runtime.GOARCH == "amd64") {
 		t.Fatalf("ONEGPU_BACKEND=d3d12: %q %v", name, err)
 	}
 	// An unrecognised value leaves the platform's choice.

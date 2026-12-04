@@ -354,7 +354,7 @@ func VertexStreamsOf(sh Shader, streams ...VertexStream) ([]VertexBufferLayout, 
 			if a.Location < ss[i].FirstLocation || (i+1 < len(ss) && a.Location >= ss[i+1].FirstLocation) {
 				continue
 			}
-			size, _ := pipeline.FormatSize(a.Format)
+			size, _ := shader.FormatSize(a.Format)
 			out[i].Attributes = append(out[i].Attributes, VertexAttribute{Location: a.Location, Format: a.Format, Offset: off})
 			off += size
 		}
@@ -443,7 +443,7 @@ func (d *Device) graphicsBackend(op string) (driver.GraphicsDevice, error) {
 	return gd, nil
 }
 
-func vertexFormatSize(f VertexFormat) (uint32, bool) { return pipeline.FormatSize(f) }
+func vertexFormatSize(f VertexFormat) (uint32, bool) { return shader.FormatSize(f) }
 
 // vertexClass is 0 for float-like formats, 1 for unsigned and 2 for signed integers.
 func vertexClass(f VertexFormat) int {
@@ -563,6 +563,7 @@ func (d *Device) NewGraphicsPipeline(desc GraphicsPipelineDesc) (*GraphicsPipeli
 	}
 	fill := func(sc *driver.ShaderCode, m *ShaderModule) {
 		sc.Entry = m.sh.EntryName()
+		sc.MSL = mslInterface(m.sh)
 		for t := shader.Target(0); t < shader.NumTargets && int(t) < driver.NumCodeTargets; t++ {
 			sc.Code[t] = m.sh.Code(t)
 			sc.Function[t] = m.sh.FunctionName(t)

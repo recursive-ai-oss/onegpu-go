@@ -25,35 +25,19 @@ type EwUnaryPushConstants struct {
 // EwUnaryPushConstantsSize is the size of EwUnaryPushConstants in bytes.
 const EwUnaryPushConstantsSize = 32
 
-// Binding constants of the StorageBuffer UX: Vulkan set 0 binding 0.
-const (
-	EwUnaryUXSet          = 0
-	EwUnaryUXBinding      = 0
-	EwUnaryUXCount        = 1
-	EwUnaryUXKind         = shader.StorageBuffer
-	EwUnaryUXMSLIndex     = 1
-	EwUnaryUXDXILSpace    = 0
-	EwUnaryUXDXILRegister = 0
-)
+// EwUnaryUXBinding says where the StorageBuffer UX binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var EwUnaryUXBinding = shader.Resource{Name: "UX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer UY: Vulkan set 0 binding 1.
-const (
-	EwUnaryUYSet          = 0
-	EwUnaryUYBinding      = 1
-	EwUnaryUYCount        = 1
-	EwUnaryUYKind         = shader.StorageBuffer
-	EwUnaryUYMSLIndex     = 2
-	EwUnaryUYDXILSpace    = 0
-	EwUnaryUYDXILRegister = 1
-)
+// EwUnaryUYBinding says where the StorageBuffer UY binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var EwUnaryUYBinding = shader.Resource{Name: "UY", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
 // EwUnaryBindings lists every resource of the shader in declaration order, with the stages that use each.
 var EwUnaryBindings = []shader.Resource{
-	{Name: "UX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "UY", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
+	EwUnaryUXBinding,
+	EwUnaryUYBinding,
 }
 
-// EwUnaryReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// EwUnaryReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var EwUnaryReflectionJSON = genEwUnaryBlob0
 
 // EwUnaryPushConstantsBlock says how the push-constant block up is delivered on each target.

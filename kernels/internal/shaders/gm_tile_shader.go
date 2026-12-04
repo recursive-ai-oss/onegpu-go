@@ -45,59 +45,27 @@ type GmTilePushConstants struct {
 // GmTilePushConstantsSize is the size of GmTilePushConstants in bytes.
 const GmTilePushConstantsSize = 112
 
-// Binding constants of the StorageBuffer GA: Vulkan set 0 binding 0.
-const (
-	GmTileGASet          = 0
-	GmTileGABinding      = 0
-	GmTileGACount        = 1
-	GmTileGAKind         = shader.StorageBuffer
-	GmTileGAMSLIndex     = 1
-	GmTileGADXILSpace    = 0
-	GmTileGADXILRegister = 0
-)
+// GmTileGABinding says where the StorageBuffer GA binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var GmTileGABinding = shader.Resource{Name: "GA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer GB: Vulkan set 0 binding 1.
-const (
-	GmTileGBSet          = 0
-	GmTileGBBinding      = 1
-	GmTileGBCount        = 1
-	GmTileGBKind         = shader.StorageBuffer
-	GmTileGBMSLIndex     = 2
-	GmTileGBDXILSpace    = 0
-	GmTileGBDXILRegister = 1
-)
+// GmTileGBBinding says where the StorageBuffer GB binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var GmTileGBBinding = shader.Resource{Name: "GB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
-// Binding constants of the StorageBuffer GC: Vulkan set 0 binding 2.
-const (
-	GmTileGCSet          = 0
-	GmTileGCBinding      = 2
-	GmTileGCCount        = 1
-	GmTileGCKind         = shader.StorageBuffer
-	GmTileGCMSLIndex     = 3
-	GmTileGCDXILSpace    = 0
-	GmTileGCDXILRegister = 2
-)
+// GmTileGCBinding says where the StorageBuffer GC binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var GmTileGCBinding = shader.Resource{Name: "GC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
-// Binding constants of the StorageBuffer GBias: Vulkan set 0 binding 3.
-const (
-	GmTileGBiasSet          = 0
-	GmTileGBiasBinding      = 3
-	GmTileGBiasCount        = 1
-	GmTileGBiasKind         = shader.StorageBuffer
-	GmTileGBiasMSLIndex     = 4
-	GmTileGBiasDXILSpace    = 0
-	GmTileGBiasDXILRegister = 3
-)
+// GmTileGBiasBinding says where the StorageBuffer GBias binds on each selected target (Vulkan set 0 binding 3). Treat it as read-only.
+var GmTileGBiasBinding = shader.Resource{Name: "GBias", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}}
 
 // GmTileBindings lists every resource of the shader in declaration order, with the stages that use each.
 var GmTileBindings = []shader.Resource{
-	{Name: "GA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "GB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
-	{Name: "GC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
-	{Name: "GBias", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}},
+	GmTileGABinding,
+	GmTileGBBinding,
+	GmTileGCBinding,
+	GmTileGBiasBinding,
 }
 
-// GmTileReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// GmTileReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var GmTileReflectionJSON = genGmTileBlob0
 
 // GmTilePushConstantsBlock says how the push-constant block gp is delivered on each target.

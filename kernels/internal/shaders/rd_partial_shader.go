@@ -33,47 +33,23 @@ type RdPartialPushConstants struct {
 // RdPartialPushConstantsSize is the size of RdPartialPushConstants in bytes.
 const RdPartialPushConstantsSize = 112
 
-// Binding constants of the StorageBuffer RX: Vulkan set 0 binding 0.
-const (
-	RdPartialRXSet          = 0
-	RdPartialRXBinding      = 0
-	RdPartialRXCount        = 1
-	RdPartialRXKind         = shader.StorageBuffer
-	RdPartialRXMSLIndex     = 1
-	RdPartialRXDXILSpace    = 0
-	RdPartialRXDXILRegister = 0
-)
+// RdPartialRXBinding says where the StorageBuffer RX binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var RdPartialRXBinding = shader.Resource{Name: "RX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer RP: Vulkan set 0 binding 1.
-const (
-	RdPartialRPSet          = 0
-	RdPartialRPBinding      = 1
-	RdPartialRPCount        = 1
-	RdPartialRPKind         = shader.StorageBuffer
-	RdPartialRPMSLIndex     = 2
-	RdPartialRPDXILSpace    = 0
-	RdPartialRPDXILRegister = 1
-)
+// RdPartialRPBinding says where the StorageBuffer RP binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var RdPartialRPBinding = shader.Resource{Name: "RP", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
-// Binding constants of the StorageBuffer RO: Vulkan set 0 binding 2.
-const (
-	RdPartialROSet          = 0
-	RdPartialROBinding      = 2
-	RdPartialROCount        = 1
-	RdPartialROKind         = shader.StorageBuffer
-	RdPartialROMSLIndex     = 3
-	RdPartialRODXILSpace    = 0
-	RdPartialRODXILRegister = 2
-)
+// RdPartialROBinding says where the StorageBuffer RO binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var RdPartialROBinding = shader.Resource{Name: "RO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
 // RdPartialBindings lists every resource of the shader in declaration order, with the stages that use each.
 var RdPartialBindings = []shader.Resource{
-	{Name: "RX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "RP", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
-	{Name: "RO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
+	RdPartialRXBinding,
+	RdPartialRPBinding,
+	RdPartialROBinding,
 }
 
-// RdPartialReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// RdPartialReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var RdPartialReflectionJSON = genRdPartialBlob0
 
 // RdPartialPushConstantsBlock says how the push-constant block rp is delivered on each target.

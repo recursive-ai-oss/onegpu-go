@@ -88,3 +88,91 @@ func ExampleGemm_Encode_shapeError() {
 	fmt.Println(errors.As(err, &se), se.Op, enc.ComputePassCount())
 	// Output: true Gemm 0
 }
+
+// Gather rows of a table by index; an index outside the table gives a zero row and is reported by the status.
+func ExampleGather_Axis() {
+	ctx := context.Background()
+	dev, err := onegpu.Open(ctx, onegpu.WithBackend("cpu"))
+	if err != nil {
+		panic(err)
+	}
+	defer dev.Close()
+	table := storage(dev, floatBytes(10, 11, 20, 21, 30, 31))                   // 3 rows of 2
+	indices := storage(dev, []byte{2, 0, 0, 0, 9, 0, 0, 0, 255, 255, 255, 255}) // 2, 9, -1
+	out := storage(dev, make([]byte, 3*2*4))
+	g, _ := kernels.NewGather(dev)
+	defer g.Close()
+	st, _ := kernels.NewIndexStatus(dev)
+	defer st.Close()
+
+	enc, _ := dev.NewEncoder()
+	_ = st.Reset(enc)
+	err = g.Axis(enc, kernels.Tensor{Buffer: table, Type: kernels.Float32, Shape: []int{3, 2}}, 0,
+		kernels.Span{Buffer: indices, Type: kernels.Int32}, 3, kernels.Span{Buffer: out, Type: kernels.Float32}, st)
+	if err != nil {
+		panic(err)
+	}
+	_ = dev.Submit(enc)
+
+	raw := make([]byte, 3*2*4)
+	_ = dev.ReadBuffer(ctx, out, 0, raw)
+	for i := 0; i < 6; i += 2 {
+		fmt.Println(math.Float32frombits(binary.LittleEndian.Uint32(raw[4*i:])), math.Float32frombits(binary.LittleEndian.Uint32(raw[4*i+4:])))
+	}
+	var ie *kernels.IndexError
+	if errors.As(st.Err(ctx), &ie) {
+		fmt.Println(ie.Operation, "position", ie.Position)
+	}
+	// Output:
+	// 30 31
+	// 0 0
+	// 30 31
+	// Gather position 1
+}
+
+// Convolve a 3 x 3 image with a 2 x 2 kernel of ones, add a bias and apply ReLU.
+func ExampleConv_Encode() {
+	ctx := context.Background()
+	dev, err := onegpu.Open(ctx, onegpu.WithBackend("cpu"))
+	if err != nil {
+		panic(err)
+	}
+	defer dev.Close()
+	x := storage(dev, floatBytes(1, 2, 3, 4, 5, 6, 7, 8, 9))
+	w := storage(dev, floatBytes(1, 1, 1, 1))
+	bias := storage(dev, floatBytes(-12))
+	y := storage(dev, make([]byte, 4*4))
+	c, _ := kernels.NewConv(dev)
+	defer c.Close()
+
+	p := kernels.NewConvProblem(1, 1, 3, 3, 1, 2, 2)
+	p.Activation = kernels.Activation{Op: kernels.Relu}
+	b := kernels.Span{Buffer: bias, Type: kernels.Float32}
+	enc, _ := dev.NewEncoder()
+	if err := c.Encode(enc, p, kernels.ConvArgs{X: kernels.Span{Buffer: x, Type: kernels.Float32}, W: kernels.Span{Buffer: w, Type: kernels.Float32},
+		Y: kernels.Span{Buffer: y, Type: kernels.Float32}, Bias: &b}); err != nil {
+		panic(err)
+	}
+	_ = dev.Submit(enc)
+	raw := make([]byte, 16)
+	_ = dev.ReadBuffer(ctx, y, 0, raw)
+	for i := 0; i < 4; i++ {
+		fmt.Print(math.Float32frombits(binary.LittleEndian.Uint32(raw[4*i:])), " ")
+	}
+	fmt.Println()
+	// Output:
+	// 0 4 12 16
+}
+
+func ExampleWindow_OutputExtent() {
+	w := kernels.Window{Size: 10, Kernel: 3, Stride: 2, Dilation: 1, AutoPad: kernels.PadSameUpper}
+	ext, begin, end := w.OutputExtent()
+	fmt.Println(ext, begin, end)
+	// Output: 5 0 1
+}
+
+func ExampleValidateIndices() {
+	err := kernels.ValidateIndices("Gather", []int32{-4, 3, 4}, 4)
+	fmt.Println(err)
+	// Output: kernels: Gather: index 4 at position 2 is outside an axis of length 4
+}

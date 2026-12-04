@@ -1,0 +1,205 @@
+{
+  "schemaVersion": 1,
+  "source": "qt_dynstats.hlsl",
+  "targets": ["SpirV", "Msl", "Wgsl", "Ir", "Dxil"],
+  "resources": [
+    {
+      "name": "SX",
+      "kind": "StorageBuffer",
+      "hlslType": "RWByteAddressBuffer",
+      "resourceType": "RWByteAddressBuffer",
+      "count": 1,
+      "stages": ["Compute"],
+      "slots": [
+        {
+          "target": "SpirV",
+          "set": 0,
+          "binding": 0
+        },
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 1
+        },
+        {
+          "target": "Wgsl",
+          "set": 0,
+          "binding": 0
+        },
+        {
+          "target": "Ir",
+          "set": 0,
+          "binding": 0
+        },
+        {
+          "target": "Dxil",
+          "set": 0,
+          "binding": 0
+        }
+      ]
+    },
+    {
+      "name": "SS",
+      "kind": "StorageBuffer",
+      "hlslType": "RWByteAddressBuffer",
+      "resourceType": "RWByteAddressBuffer",
+      "count": 1,
+      "stages": ["Compute"],
+      "slots": [
+        {
+          "target": "SpirV",
+          "set": 0,
+          "binding": 2
+        },
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 2
+        },
+        {
+          "target": "Wgsl",
+          "set": 0,
+          "binding": 2
+        },
+        {
+          "target": "Ir",
+          "set": 0,
+          "binding": 0
+        },
+        {
+          "target": "Dxil",
+          "set": 0,
+          "binding": 2
+        }
+      ]
+    },
+    {
+      "name": "SZ",
+      "kind": "StorageBuffer",
+      "hlslType": "RWByteAddressBuffer",
+      "resourceType": "RWByteAddressBuffer",
+      "count": 1,
+      "stages": ["Compute"],
+      "slots": [
+        {
+          "target": "SpirV",
+          "set": 0,
+          "binding": 3
+        },
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 3
+        },
+        {
+          "target": "Wgsl",
+          "set": 0,
+          "binding": 3
+        },
+        {
+          "target": "Ir",
+          "set": 0,
+          "binding": 0
+        },
+        {
+          "target": "Dxil",
+          "set": 0,
+          "binding": 3
+        }
+      ]
+    }
+  ],
+  "pushConstants": [
+    {
+      "name": "ds",
+      "stages": ["Compute"],
+      "slots": [
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 0
+        },
+        {
+          "target": "Wgsl",
+          "set": 0,
+          "binding": 4
+        },
+        {
+          "target": "Dxil",
+          "set": 4294967264,
+          "binding": 0
+        }
+      ],
+      "layout": {
+        "kind": "Struct",
+        "size": 16,
+        "alignment": 4,
+        "name": "DsParams",
+        "members": [
+          {
+            "name": "count",
+            "offset": 0,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "xoff",
+            "offset": 4,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "soff",
+            "offset": 8,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          },
+          {
+            "name": "zoff",
+            "offset": 12,
+            "type": {
+              "kind": "Scalar",
+              "size": 4,
+              "alignment": 4,
+              "scalar": "UInt"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "entryPoints": [
+    {
+      "name": "QtDynStats",
+      "stage": "Compute",
+      "workgroupSize": [256, 1, 1],
+      "inputs": [
+        {
+          "name": "tid",
+          "semantic": "SV_GroupThreadID",
+          "semanticIndex": 0,
+          "builtIn": "LocalInvocationId",
+          "scalar": "UInt",
+          "components": 3,
+          "offset": 0,
+          "interpolation": "Default"
+        }
+      ],
+      "outputs": [],
+      "usedResources": ["SX", "SS", "SZ"],
+      "pushConstant": "ds"
+    }
+  ]
+}

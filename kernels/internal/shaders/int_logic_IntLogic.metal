@@ -51,11 +51,12 @@ kernel void IntLogic(
     uint3 IntLogic_gid_in [[threadgroup_position_in_grid]],
     uint3 IntLogic_tid_in [[thread_position_in_threadgroup]])
 {
+    thread array<float, 80> kErfInv = array<float, 80>{};
     thread uint3 IntLogic_gid = uint3(IntLogic_gid_in);
     thread uint3 IntLogic_tid = uint3(IntLogic_tid_in);
-    uint3 v;
+    array<float, 80> v;
     uint3 v_1;
-    uint v_2;
+    uint3 v_2;
     uint v_3;
     uint v_4;
     uint v_5;
@@ -69,44 +70,44 @@ kernel void IntLogic(
     uint v_13;
     uint v_14;
     uint v_15;
-    bool v_16;
-    uint v_17;
+    uint v_16;
+    bool v_17;
     uint v_18;
+    uint v_19;
     uint word;
     uint l;
-    bool v_19;
-    uint v_20;
-    int v_21;
+    bool v_20;
+    uint v_21;
     int v_22;
     int v_23;
-    bool v_24;
+    int v_24;
+    bool v_25;
     bool sc;
-    int v_25;
-    bool v_26;
+    int v_26;
+    bool v_27;
     uint word_1;
-    uint v_27;
     uint v_28;
     uint v_29;
     uint v_30;
+    uint v_31;
     uint r;
     int d;
     uint ia;
     uint ib;
-    bool v_31;
+    bool v_32;
     int t;
-    uint v_32;
     uint v_33;
     uint v_34;
-    int t_1;
     uint v_35;
+    int t_1;
     uint v_36;
     uint v_37;
-    int t_2;
     uint v_38;
+    int t_2;
     uint v_39;
     uint v_40;
-    int v_41;
-    uint v_42;
+    uint v_41;
+    int v_42;
     uint v_43;
     uint v_44;
     uint v_45;
@@ -115,8 +116,8 @@ kernel void IntLogic(
     uint v_48;
     uint v_49;
     uint v_50;
-    bool v_51;
-    uint v_52;
+    uint v_51;
+    bool v_52;
     uint v_53;
     uint v_54;
     uint v_55;
@@ -125,17 +126,17 @@ kernel void IntLogic(
     uint v_58;
     uint v_59;
     uint v_60;
-    bool v_61;
-    uint v_62;
-    bool v_63;
+    uint v_61;
+    bool v_62;
+    uint v_63;
+    bool v_64;
     bool sc_1;
     bool cond;
-    bool v_64;
+    bool v_65;
     bool sc_2;
     bool cond_1;
-    bool v_65;
+    bool v_66;
     uint cond_2;
-    uint v_66;
     uint v_67;
     uint v_68;
     uint v_69;
@@ -143,132 +144,135 @@ kernel void IntLogic(
     uint v_71;
     uint v_72;
     uint v_73;
-    v = IntLogic_gid;
-    v_1 = IntLogic_tid;
+    uint v_74;
+    v = array<float, 80>{0.33333334f, 0.2f, 0.14285715f, 0.11111111f, 0.09090909f, 0.07692308f, 0.06666667f, 0.05882353f, 0.05263158f, 0.04761905f, 0.04347826f, 0.04f, 0.037037037f, 0.03448276f, 0.032258064f, 0.030303031f, 0.028571429f, 0.027027028f, 0.025641026f, 0.024390243f, 0.023255814f, 0.022222223f, 0.021276595f, 0.020408163f, 0.019607844f, 0.018867925f, 0.018181818f, 0.01754386f, 0.016949153f, 0.016393442f, 0.015873017f, 0.015384615f, 0.014925373f, 0.014492754f, 0.014084507f, 0.01369863f, 0.013333334f, 0.012987013f, 0.012658228f, 0.012345679f, 0.012048192f, 0.011764706f, 0.011494253f, 0.011235955f, 0.010989011f, 0.010752688f, 0.010526316f, 0.010309278f, 0.01010101f, 0.00990099f, 0.009708738f, 0.00952381f, 0.009345794f, 0.0091743115f, 0.009009009f, 0.0088495575f, 0.008695652f, 0.008547009f, 0.008403362f, 0.008264462f, 0.008130081f, 0.008f, 0.007874016f, 0.007751938f, 0.007633588f, 0.007518797f, 0.0074074073f, 0.00729927f, 0.007194245f, 0.0070921984f, 0.006993007f, 0.0068965517f, 0.006802721f, 0.0067114094f, 0.0066225166f, 0.006535948f, 0.006451613f, 0.006369427f, 0.006289308f, 0.0062111802f};
+    kErfInv = v;
+    v_1 = IntLogic_gid;
+    v_2 = IntLogic_tid;
     while (true) {
-        v_2 = ip.gridX;
-        v_3 = v.y;
-        v_4 = v_3 * v_2;
-        v_5 = v.x;
-        v_6 = v_4 + v_5;
-        v_7 = v_6 * 256u;
-        v_8 = v_1.x;
-        v_9 = v_7 + v_8;
-        v_10 = ip.ooff;
-        v_11 = v_10 / 4u;
-        v_12 = v_9 + v_11;
-        v_13 = v_12 * 4u;
-        v_14 = ip.n;
-        v_15 = v_10 + v_14;
-        v_16 = v_13 >= v_15;
-        if (v_16) {
+        v_3 = ip.gridX;
+        v_4 = v_1.y;
+        v_5 = v_4 * v_3;
+        v_6 = v_1.x;
+        v_7 = v_5 + v_6;
+        v_8 = v_7 * 256u;
+        v_9 = v_2.x;
+        v_10 = v_8 + v_9;
+        v_11 = ip.ooff;
+        v_12 = v_11 / 4u;
+        v_13 = v_10 + v_12;
+        v_14 = v_13 * 4u;
+        v_15 = ip.n;
+        v_16 = v_11 + v_15;
+        v_17 = v_14 >= v_16;
+        if (v_17) {
             break;
         }
-        v_17 = v_13 >> 2u;
-        v_18 = IO.data[v_17];
-        word = v_18;
+        v_18 = v_14 >> 2u;
+        v_19 = IO.data[v_18];
+        word = v_19;
         l = 0u;
         while (true) {
-            v_19 = l < 4u;
-            if (!(v_19)) {
+            v_20 = l < 4u;
+            if (!(v_20)) {
                 break;
             }
-            v_20 = v_13 + l;
-            v_21 = int(v_20);
-            v_22 = int(v_10);
-            v_23 = v_21 - v_22;
-            v_24 = v_23 < 0;
-            if (v_24) {
-                sc = v_24;
+            v_21 = v_14 + l;
+            v_22 = int(v_21);
+            v_23 = int(v_11);
+            v_24 = v_22 - v_23;
+            v_25 = v_24 < 0;
+            if (v_25) {
+                sc = v_25;
             } else {
-                v_25 = int(v_14);
-                v_26 = v_23 >= v_25;
-                sc = v_26;
+                v_26 = int(v_15);
+                v_27 = v_24 >= v_26;
+                sc = v_27;
             }
             if (sc) {
                 word_1 = word;
-                v_27 = l + 1u;
+                v_28 = l + 1u;
                 word = word_1;
-                l = v_27;
+                l = v_28;
                 continue;
             }
-            v_28 = uint(v_23);
-            v_29 = ip.aoff;
-            v_30 = ip.boff;
-            r = v_28;
+            v_29 = uint(v_24);
+            v_30 = ip.aoff;
+            v_31 = ip.boff;
+            r = v_29;
             d = 5;
-            ia = v_29;
-            ib = v_30;
+            ia = v_30;
+            ib = v_31;
             while (true) {
-                v_31 = d >= 0;
-                if (!(v_31)) {
+                v_32 = d >= 0;
+                if (!(v_32)) {
                     break;
                 }
                 t = d;
-                v_32 = ip.dims[t];
-                v_33 = r % v_32;
-                v_34 = r / v_32;
+                v_33 = ip.dims[t];
+                v_34 = r % v_33;
+                v_35 = r / v_33;
                 t_1 = d;
-                v_35 = ip.sa[t_1];
-                v_36 = v_33 * v_35;
-                v_37 = ia + v_36;
+                v_36 = ip.sa[t_1];
+                v_37 = v_34 * v_36;
+                v_38 = ia + v_37;
                 t_2 = d;
-                v_38 = ip.sb[t_2];
-                v_39 = v_33 * v_38;
-                v_40 = ib + v_39;
-                v_41 = d - 1;
-                r = v_34;
-                d = v_41;
-                ia = v_37;
-                ib = v_40;
+                v_39 = ip.sb[t_2];
+                v_40 = v_34 * v_39;
+                v_41 = ib + v_40;
+                v_42 = d - 1;
+                r = v_35;
+                d = v_42;
+                ia = v_38;
+                ib = v_41;
             }
             while (true) {
-                v_42 = ia >> 2u;
-                v_43 = v_42 * 4u;
-                v_44 = v_43 >> 2u;
-                v_45 = IA.data[v_44];
-                v_46 = ia & 3u;
-                v_47 = v_46 * 8u;
-                v_48 = v_47 & 31u;
-                v_49 = v_45 >> ((v_48 & 31u));
-                v_50 = v_49 & 255u;
+                v_43 = ia >> 2u;
+                v_44 = v_43 * 4u;
+                v_45 = v_44 >> 2u;
+                v_46 = IA.data[v_45];
+                v_47 = ia & 3u;
+                v_48 = v_47 * 8u;
+                v_49 = v_48 & 31u;
+                v_50 = v_46 >> ((v_49 & 31u));
+                v_51 = v_50 & 255u;
                 break;
             }
-            v_51 = v_50 != 0u;
+            v_52 = v_51 != 0u;
             while (true) {
-                v_52 = ib >> 2u;
-                v_53 = v_52 * 4u;
-                v_54 = v_53 >> 2u;
-                v_55 = IB.data[v_54];
-                v_56 = ib & 3u;
-                v_57 = v_56 * 8u;
-                v_58 = v_57 & 31u;
-                v_59 = v_55 >> ((v_58 & 31u));
-                v_60 = v_59 & 255u;
+                v_53 = ib >> 2u;
+                v_54 = v_53 * 4u;
+                v_55 = v_54 >> 2u;
+                v_56 = IB.data[v_55];
+                v_57 = ib & 3u;
+                v_58 = v_57 * 8u;
+                v_59 = v_58 & 31u;
+                v_60 = v_56 >> ((v_59 & 31u));
+                v_61 = v_60 & 255u;
                 break;
             }
-            v_61 = v_60 != 0u;
-            v_62 = ip.op;
-            v_63 = v_62 == 0u;
-            if (v_63) {
-                if (v_51) {
-                    sc_1 = v_61;
+            v_62 = v_61 != 0u;
+            v_63 = ip.op;
+            v_64 = v_63 == 0u;
+            if (v_64) {
+                if (v_52) {
+                    sc_1 = v_62;
                 } else {
-                    sc_1 = v_51;
+                    sc_1 = v_52;
                 }
                 cond = sc_1;
             } else {
-                v_64 = v_62 == 1u;
-                if (v_64) {
-                    if (v_51) {
-                        sc_2 = v_51;
+                v_65 = v_63 == 1u;
+                if (v_65) {
+                    if (v_52) {
+                        sc_2 = v_52;
                     } else {
-                        sc_2 = v_61;
+                        sc_2 = v_62;
                     }
                     cond_1 = sc_2;
                 } else {
-                    v_65 = v_51 != v_61;
-                    cond_1 = v_65;
+                    v_66 = v_52 != v_62;
+                    cond_1 = v_66;
                 }
                 cond = cond_1;
             }
@@ -277,20 +281,20 @@ kernel void IntLogic(
             } else {
                 cond_2 = 0u;
             }
-            v_66 = l * 8u;
-            v_67 = v_66 & 31u;
-            v_68 = 255u << ((v_67 & 31u));
-            v_69 = ~v_68;
-            v_70 = word & v_69;
-            v_71 = cond_2 << ((v_67 & 31u));
-            v_72 = v_71 & v_68;
-            v_73 = v_70 | v_72;
-            word_1 = v_73;
-            v_27 = l + 1u;
+            v_67 = l * 8u;
+            v_68 = v_67 & 31u;
+            v_69 = 255u << ((v_68 & 31u));
+            v_70 = ~v_69;
+            v_71 = word & v_70;
+            v_72 = cond_2 << ((v_68 & 31u));
+            v_73 = v_72 & v_69;
+            v_74 = v_71 | v_73;
+            word_1 = v_74;
+            v_28 = l + 1u;
             word = word_1;
-            l = v_27;
+            l = v_28;
         }
-        IO.data[v_17] = word;
+        IO.data[v_18] = word;
         break;
     }
     return;

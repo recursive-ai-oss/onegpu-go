@@ -29,47 +29,23 @@ type I8RequantPushConstants struct {
 // I8RequantPushConstantsSize is the size of I8RequantPushConstants in bytes.
 const I8RequantPushConstantsSize = 48
 
-// Binding constants of the StorageBuffer RS: Vulkan set 0 binding 0.
-const (
-	I8RequantRSSet          = 0
-	I8RequantRSBinding      = 0
-	I8RequantRSCount        = 1
-	I8RequantRSKind         = shader.StorageBuffer
-	I8RequantRSMSLIndex     = 1
-	I8RequantRSDXILSpace    = 0
-	I8RequantRSDXILRegister = 0
-)
+// I8RequantRSBinding says where the StorageBuffer RS binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var I8RequantRSBinding = shader.Resource{Name: "RS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer RM: Vulkan set 0 binding 1.
-const (
-	I8RequantRMSet          = 0
-	I8RequantRMBinding      = 1
-	I8RequantRMCount        = 1
-	I8RequantRMKind         = shader.StorageBuffer
-	I8RequantRMMSLIndex     = 2
-	I8RequantRMDXILSpace    = 0
-	I8RequantRMDXILRegister = 1
-)
+// I8RequantRMBinding says where the StorageBuffer RM binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var I8RequantRMBinding = shader.Resource{Name: "RM", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
-// Binding constants of the StorageBuffer RY: Vulkan set 0 binding 2.
-const (
-	I8RequantRYSet          = 0
-	I8RequantRYBinding      = 2
-	I8RequantRYCount        = 1
-	I8RequantRYKind         = shader.StorageBuffer
-	I8RequantRYMSLIndex     = 3
-	I8RequantRYDXILSpace    = 0
-	I8RequantRYDXILRegister = 2
-)
+// I8RequantRYBinding says where the StorageBuffer RY binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var I8RequantRYBinding = shader.Resource{Name: "RY", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
 // I8RequantBindings lists every resource of the shader in declaration order, with the stages that use each.
 var I8RequantBindings = []shader.Resource{
-	{Name: "RS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "RM", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
-	{Name: "RY", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
+	I8RequantRSBinding,
+	I8RequantRMBinding,
+	I8RequantRYBinding,
 }
 
-// I8RequantReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// I8RequantReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var I8RequantReflectionJSON = genI8RequantBlob0
 
 // I8RequantPushConstantsBlock says how the push-constant block rq is delivered on each target.

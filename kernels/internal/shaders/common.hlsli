@@ -98,21 +98,61 @@ uint FloatToBits(uint t, float f) {
 // A float element of any float type.
 float LoadF(RWByteAddressBuffer b, uint t, uint i) { return BitsToFloat(t, LoadBits(b, TSize(t), i)); }
 
+// a / b rounded to nearest even with integer arithmetic. Vulkan lets a driver divide with a reciprocal (an error of a few
+// ulp), and one-ulp scale errors are visible in quantization and in nearest-neighbour source coordinates. Operands and
+// quotients that are zero, subnormal, infinite or NaN take the ordinary division.
+float DivExact(float a, float b) {
+    uint ua = asuint(a), ub = asuint(b);
+    uint ea = (ua >> 23) & 0xFFu, eb = (ub >> 23) & 0xFFu;
+    if (ea == 0 || ea == 255 || eb == 0 || eb == 255) return a / b;
+    uint ma = (ua & 0x007FFFFFu) | 0x00800000u;
+    uint mb = (ub & 0x007FFFFFu) | 0x00800000u;
+    uint q = 0;
+    uint r = ma;
+    // q = floor(ma * 2^26 / mb), 26 or 27 bits; r is the remainder scaled to the last step
+    for (uint i = 0; i < 27; i++) {
+        q = q << 1;
+        if (r >= mb) { q |= 1u; r -= mb; }
+        r = r << 1;
+    }
+    int e = int(ea) - int(eb) + 127;
+    uint shift = 2;
+    if (q >= 0x04000000u) shift = 3; else e -= 1;
+    uint m = q >> shift;
+    uint rem = q & ((1u << shift) - 1u);
+    uint half = 1u << (shift - 1u);
+    if (rem > half || (rem == half && (r != 0 || (m & 1u) != 0))) m += 1;
+    if (m == 0x01000000u) { m = 0x00800000u; e += 1; }
+    if (e <= 0 || e >= 255) return a / b;
+    return asfloat(((ua ^ ub) & 0x80000000u) | (uint(e) << 23) | (m & 0x007FFFFFu));
+}
+
 // ---- scalar functions ----
+
+// 1 / (2n + 3) rounded to float32. A table, not a division, because a driver divides a loop-carried divisor and a
+// constant one by different means (true division, or a reciprocal once the loop is unrolled), which made the same
+// function differ by an ulp between the kernels it is inlined into.
+static const float kErfInv[80] = { 0.333333343, 0.200000003, 0.142857149, 0.111111112, 0.0909090936, 0.0769230798, 0.0666666701, 0.0588235296, 0.0526315793, 0.0476190485, 0.0434782617, 0.0399999991, 0.0370370373, 0.0344827585, 0.0322580636, 0.0303030312, 0.0285714287, 0.0270270277, 0.025641026, 0.024390243, 0.0232558139, 0.0222222228, 0.0212765951, 0.0204081628, 0.0196078438, 0.0188679248, 0.0181818176, 0.0175438598, 0.0169491526, 0.0163934417, 0.0158730168, 0.0153846154, 0.0149253728, 0.0144927539, 0.0140845068, 0.01369863, 0.0133333337, 0.012987013, 0.0126582282, 0.0123456791, 0.0120481923, 0.0117647061, 0.0114942528, 0.0112359552, 0.0109890113, 0.0107526882, 0.0105263162, 0.010309278, 0.0101010101, 0.00990098994, 0.00970873795, 0.00952380989, 0.0093457941, 0.00917431153, 0.00900900923, 0.00884955749, 0.00869565178, 0.00854700897, 0.00840336177, 0.00826446246, 0.008130081, 0.00800000038, 0.00787401572, 0.00775193796, 0.00763358781, 0.00751879718, 0.00740740728, 0.00729927002, 0.00719424477, 0.00709219836, 0.00699300691, 0.0068965517, 0.00680272095, 0.00671140943, 0.00662251655, 0.00653594779, 0.0064516128, 0.00636942685, 0.00628930796, 0.00621118024 };
 
 float ErfF(float x) {
     float ax = abs(x);
     if (ax >= 3.9f) return x < 0 ? -1.0f : 1.0f;
-    // erf(x) = 2/sqrt(pi) * exp(-x^2) * sum_n 2^n x^(2n+1) / (1 3 5 ... (2n+1)); all terms are positive
-    float x2 = ax * ax;
-    float t = ax;
-    float s = ax;
+    // erf(x) = 2/sqrt(pi) * exp(-x^2) * sum_n 2^n x^(2n+1) / (1 3 5 ... (2n+1)); all terms are positive. Every step is
+    // rounded to float32 (precise) so the result does not depend on what the kernel around it lets a compiler fuse.
+    precise float x2 = ax * ax;
+    precise float tx = 2.0f * x2;
+    precise float t = ax;
+    precise float s = ax;
     for (uint n = 0; n < 80; n++) {
-        t = t * (2.0f * x2) / float(2 * n + 3);
-        s += t;
-        if (t < s * 1e-8f) break;
+        precise float tp = t * tx;
+        t = tp * kErfInv[n];
+        s = s + t;
+        precise float lim = s * 1e-8f;
+        if (t < lim) break;
     }
-    float r = 1.1283791670955126f * exp(-x2) * s;
+    precise float ex = exp(-x2);
+    precise float c = 1.1283791670955126f * ex;
+    precise float r = c * s;
     return x < 0 ? -r : r;
 }
 

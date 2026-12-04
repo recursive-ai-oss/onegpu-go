@@ -2,6 +2,7 @@ package kernels_test
 
 import (
 	"context"
+	"encoding/binary"
 	"os"
 	"testing"
 	"time"
@@ -131,4 +132,62 @@ func BenchmarkReduce16M(b *testing.B) {
 		return r.Reduce(enc, kernels.ReduceSum, kernels.Tensor{Buffer: x, Type: kernels.Float32, Shape: []int{n}}, []int{0}, kernels.Span{Buffer: y, Type: kernels.Float32}, nil, kernels.Fast)
 	})
 	b.ReportMetric(float64(4*n)/(float64(b.Elapsed().Nanoseconds())/float64(b.N)), "GB/s")
+}
+
+// A ResNet-50 3x3 layer (256 channels, 14 x 14, batch 1), float32.
+func BenchmarkConv3x3_256x14x14(b *testing.B) {
+	d := benchDevice(b)
+	p := kernels.NewConvProblem(1, 256, 14, 14, 256, 3, 3)
+	p.PadTop, p.PadLeft, p.PadBottom, p.PadRight = 1, 1, 1, 1
+	x, w, y := zeroBuf(b, d, 4*256*14*14), zeroBuf(b, d, 4*256*256*9), zeroBuf(b, d, 4*256*14*14)
+	c, err := kernels.NewConv(d)
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer c.Close()
+	g, _ := p.Geometry()
+	args := kernels.ConvArgs{X: sp(x, kernels.Float32, 0), W: sp(w, kernels.Float32, 0), Y: sp(y, kernels.Float32, 0)}
+	timeRuns(b, d, g.Flops, func(enc *onegpu.Encoder) error { return c.Encode(enc, p, args) })
+}
+
+// Gather 65536 rows of 768 floats from a 30522-row table (an embedding lookup).
+func BenchmarkGatherEmbedding(b *testing.B) {
+	d := benchDevice(b)
+	const rows, width, count = 30522, 768, 4096
+	table, out := zeroBuf(b, d, 4*rows*width), zeroBuf(b, d, 4*count*width)
+	idx := make([]byte, 4*count)
+	for i := 0; i < count; i++ {
+		binary.LittleEndian.PutUint32(idx[4*i:], uint32(i*7%rows))
+	}
+	ib := newBuf(b, d, idx)
+	g, err := kernels.NewGather(d)
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer g.Close()
+	data := kernels.Tensor{Buffer: table, Type: kernels.Float32, Shape: []int{rows, width}}
+	timeRuns(b, d, 0, func(enc *onegpu.Encoder) error {
+		return g.Axis(enc, data, 0, sp(ib, kernels.Int32, 0), count, sp(out, kernels.Float32, 0), nil)
+	})
+	b.SetBytes(int64(4 * count * width))
+}
+
+func BenchmarkScatterAdd1M(b *testing.B) {
+	d := benchDevice(b)
+	const n, m = 1 << 20, 1 << 10
+	data, out, upd := zeroBuf(b, d, 4*m), zeroBuf(b, d, 4*m), zeroBuf(b, d, 4*n)
+	idx := make([]byte, 4*n)
+	for i := 0; i < n; i++ {
+		binary.LittleEndian.PutUint32(idx[4*i:], uint32(i%m))
+	}
+	ib := newBuf(b, d, idx)
+	s, err := kernels.NewScatter(d)
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer s.Close()
+	timeRuns(b, d, 0, func(enc *onegpu.Encoder) error {
+		return s.Elements(enc, kernels.Tensor{Buffer: data, Type: kernels.Float32, Shape: []int{m}}, 0, kernels.Tensor{Buffer: ib, Type: kernels.Int32, Shape: []int{n}},
+			sp(upd, kernels.Float32, 0), sp(out, kernels.Float32, 0), kernels.ScatterAdd, false, nil)
+	})
 }

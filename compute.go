@@ -651,6 +651,7 @@ func (d *Device) NewComputePipeline(desc ComputePipelineDesc) (*ComputePipeline,
 		dd.Function[t] = sh.FunctionName(t)
 	}
 	dd.MSL = mslInterface(sh)
+	dd.DXIL = dxilInterface(sh)
 	be, err := cd.CreateComputePipeline(dd)
 	if err != nil {
 		return nil, d.wrapCompute(op, err)
@@ -776,6 +777,29 @@ func vkSlot(r *shader.Resource) shader.Slot {
 }
 
 // mslInterface collects the Metal argument indices the shader's reflection gives (HasMSL), for backends that run MSL.
+// dxilInterface gathers the register of every resource of the shader in its DXIL module, and the push block's.
+func dxilInterface(sh Shader) driver.DXILInterface {
+	var m driver.DXILInterface
+	for _, r := range sh.Resources() {
+		ds, ok := r.Slot(shader.DXIL)
+		if !ok {
+			continue
+		}
+		vk := vkSlot(&r)
+		m.Bindings = append(m.Bindings, driver.DXILBinding{Set: vk.Set, Binding: vk.Binding, Space: ds.Set, Register: ds.Binding})
+		if cs, ok := r.CounterSlot(shader.DXIL); ok {
+			cv, _ := r.CounterSlot(shader.SPIRV)
+			m.Bindings = append(m.Bindings, driver.DXILBinding{Set: cv.Set, Binding: cv.Binding, Space: cs.Set, Register: cs.Binding})
+		}
+	}
+	if p := sh.PushConstants(); p != nil {
+		if ps, ok := p.Slot(shader.DXIL); ok {
+			m.HasPush, m.PushSpace, m.PushRegister = true, ps.Set, ps.Binding
+		}
+	}
+	return m
+}
+
 func mslInterface(sh Shader) driver.MSLInterface {
 	var m driver.MSLInterface
 	for _, r := range sh.Resources() {
