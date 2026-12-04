@@ -182,3 +182,13 @@ type UnsupportedError struct {
 func (e *UnsupportedError) Error() string {
 	return fmt.Sprintf("onegpu/driver: unsupported: %s (expected %q, actual %q)", e.Capability, e.Expected, e.Actual)
 }
+
+// InvalidError is what a backend returns for code or a request that is malformed rather than merely unsupported (code
+// that does not decode, a layout that lacks a binding the code declares). The root turns it into its ShapeError.
+type InvalidError struct {
+	Arg string
+	Msg string
+}
+
+// Error implements error.
+func (e *InvalidError) Error() string { return "onegpu/driver: invalid " + e.Arg + ": " + e.Msg }
