@@ -14,20 +14,32 @@ import (
 	"recursiveai.org/go/onegpu/kernels"
 )
 
-// devices opens the CPU backend and, where there are any, the Vulkan and Metal backends (validation on when ONEGPU_VALIDATION=1).
+// devices opens the CPU backend and, where there are any, the Vulkan, Metal and Direct3D 12 backends (validation on when
+// ONEGPU_VALIDATION=1). Direct3D 12 uses the first hardware adapter and WARP on a machine with none; ONEGPU_TEST_ADAPTER picks an
+// adapter by name for it and for Vulkan.
 func devices(t *testing.T) map[string]*onegpu.Device {
 	t.Helper()
 	out := map[string]*onegpu.Device{}
-	for _, name := range []string{"cpu", "vulkan", "metal"} {
+	for _, name := range []string{"cpu", "vulkan", "metal", "d3d12"} {
 		opts := []onegpu.Option{onegpu.WithBackend(name), onegpu.WithValidation(os.Getenv("ONEGPU_VALIDATION") == "1")}
-		if a := os.Getenv("ONEGPU_TEST_ADAPTER"); a != "" && name == "vulkan" {
+		if a := os.Getenv("ONEGPU_TEST_ADAPTER"); a != "" && name != "cpu" {
 			opts = append(opts, onegpu.WithAdapter(a))
+		} else if name == "d3d12" {
+			hw := false
+			list, _ := onegpu.Adapters(onegpu.WithBackend(name))
+			for _, a := range list {
+				hw = hw || a.Kind != onegpu.KindSoftware
+			}
+			if len(list) > 0 && !hw {
+				opts = append(opts, onegpu.WithAdapter("software"))
+			}
 		}
 		d, err := onegpu.Open(context.Background(), opts...)
 		if err != nil {
 			if name == "cpu" {
 				t.Fatal(err)
 			}
+			t.Logf("%s backend not used: %v", name, err)
 			continue
 		}
 		name := name
@@ -700,6 +712,31 @@ func TestIntegerEdgeSemantics(t *testing.T) {
 				if w := c.want(a[i], b[i]); got[i] != w {
 					t.Errorf("op %d: %d, %d -> %d, want %d", c.op, a[i], b[i], got[i], w)
 				}
+			}
+		}
+	})
+}
+
+// RangeFloat is start + i*delta as two separately rounded float32 operations on every backend: a driver that contracts the pair
+// into one fused multiply-add gives a different last bit (0.1 + 9*0.3 is 2.8000002 fused and 2.8 rounded twice).
+func TestRangeFloatRoundsTwice(t *testing.T) {
+	eachDevice(t, func(t *testing.T, d *onegpu.Device) {
+		ik, err := kernels.NewInteger(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer ik.Close()
+		const n = 1000
+		start, delta := float32(0.1), float32(0.3)
+		out := zeroBuf(t, d, 4*n)
+		run(t, d, func(enc *onegpu.Encoder) error {
+			return ik.RangeFloat(enc, kernels.Span{Buffer: out, Type: kernels.Float32}, n, start, delta)
+		})
+		got := readF32(t, d, out, n)
+		for i := range got {
+			p := float32(float32(i) * delta)
+			if want := float32(p + start); math.Float32bits(got[i]) != math.Float32bits(want) {
+				t.Fatalf("element %d: %v (%#x), want %v (%#x)", i, got[i], math.Float32bits(got[i]), want, math.Float32bits(want))
 			}
 		}
 	})

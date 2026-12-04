@@ -21,7 +21,7 @@ const dxSkipNoAdapter = "d3d12: no hardware or WARP adapter"
 
 // dxOpen opens a Direct3D 12 device with the debug layer on when the machine has it. It uses the first hardware adapter and
 // falls back to WARP, the software adapter, on a machine with none (a virtual machine without a GPU); it skips the test with
-// dxSkipNoAdapter only when neither can be opened. ONEGPU_TEST_ADAPTER picks an adapter by name ("warp" selects the
+// dxSkipNoAdapter only when neither can be opened. ONEGPU_TEST_ADAPTER picks an adapter by name ("software" selects the
 // software one). Closing the device at the end fails the test on any validation message, except the note that the debug
 // layer is not installed (it is an optional Windows feature, and a test machine may lack it).
 func dxOpen(t testing.TB) *onegpu.Device {
@@ -39,7 +39,7 @@ func dxOpen(t testing.TB) *onegpu.Device {
 			hw = hw || a.Kind != onegpu.KindSoftware
 		}
 		if !hw {
-			opts = append(opts, onegpu.WithAdapter("warp"))
+			opts = append(opts, onegpu.WithAdapter("software"))
 		}
 	}
 	d, err := onegpu.Open(context.Background(), opts...)
