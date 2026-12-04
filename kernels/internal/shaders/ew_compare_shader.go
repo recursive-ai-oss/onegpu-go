@@ -28,47 +28,23 @@ type EwComparePushConstants struct {
 // EwComparePushConstantsSize is the size of EwComparePushConstants in bytes.
 const EwComparePushConstantsSize = 104
 
-// Binding constants of the StorageBuffer CA: Vulkan set 0 binding 0.
-const (
-	EwCompareCASet          = 0
-	EwCompareCABinding      = 0
-	EwCompareCACount        = 1
-	EwCompareCAKind         = shader.StorageBuffer
-	EwCompareCAMSLIndex     = 1
-	EwCompareCADXILSpace    = 0
-	EwCompareCADXILRegister = 0
-)
+// EwCompareCABinding says where the StorageBuffer CA binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var EwCompareCABinding = shader.Resource{Name: "CA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer CB: Vulkan set 0 binding 1.
-const (
-	EwCompareCBSet          = 0
-	EwCompareCBBinding      = 1
-	EwCompareCBCount        = 1
-	EwCompareCBKind         = shader.StorageBuffer
-	EwCompareCBMSLIndex     = 2
-	EwCompareCBDXILSpace    = 0
-	EwCompareCBDXILRegister = 1
-)
+// EwCompareCBBinding says where the StorageBuffer CB binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var EwCompareCBBinding = shader.Resource{Name: "CB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
-// Binding constants of the StorageBuffer CO: Vulkan set 0 binding 2.
-const (
-	EwCompareCOSet          = 0
-	EwCompareCOBinding      = 2
-	EwCompareCOCount        = 1
-	EwCompareCOKind         = shader.StorageBuffer
-	EwCompareCOMSLIndex     = 3
-	EwCompareCODXILSpace    = 0
-	EwCompareCODXILRegister = 2
-)
+// EwCompareCOBinding says where the StorageBuffer CO binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var EwCompareCOBinding = shader.Resource{Name: "CO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
 // EwCompareBindings lists every resource of the shader in declaration order, with the stages that use each.
 var EwCompareBindings = []shader.Resource{
-	{Name: "CA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "CB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
-	{Name: "CO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
+	EwCompareCABinding,
+	EwCompareCBBinding,
+	EwCompareCOBinding,
 }
 
-// EwCompareReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// EwCompareReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var EwCompareReflectionJSON = genEwCompareBlob0
 
 // EwComparePushConstantsBlock says how the push-constant block cp is delivered on each target.

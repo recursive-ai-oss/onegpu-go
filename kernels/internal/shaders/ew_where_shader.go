@@ -29,59 +29,27 @@ type EwWherePushConstants struct {
 // EwWherePushConstantsSize is the size of EwWherePushConstants in bytes.
 const EwWherePushConstantsSize = 112
 
-// Binding constants of the StorageBuffer WC: Vulkan set 0 binding 0.
-const (
-	EwWhereWCSet          = 0
-	EwWhereWCBinding      = 0
-	EwWhereWCCount        = 1
-	EwWhereWCKind         = shader.StorageBuffer
-	EwWhereWCMSLIndex     = 1
-	EwWhereWCDXILSpace    = 0
-	EwWhereWCDXILRegister = 0
-)
+// EwWhereWCBinding says where the StorageBuffer WC binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var EwWhereWCBinding = shader.Resource{Name: "WC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer WA: Vulkan set 0 binding 1.
-const (
-	EwWhereWASet          = 0
-	EwWhereWABinding      = 1
-	EwWhereWACount        = 1
-	EwWhereWAKind         = shader.StorageBuffer
-	EwWhereWAMSLIndex     = 2
-	EwWhereWADXILSpace    = 0
-	EwWhereWADXILRegister = 1
-)
+// EwWhereWABinding says where the StorageBuffer WA binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var EwWhereWABinding = shader.Resource{Name: "WA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
-// Binding constants of the StorageBuffer WB: Vulkan set 0 binding 2.
-const (
-	EwWhereWBSet          = 0
-	EwWhereWBBinding      = 2
-	EwWhereWBCount        = 1
-	EwWhereWBKind         = shader.StorageBuffer
-	EwWhereWBMSLIndex     = 3
-	EwWhereWBDXILSpace    = 0
-	EwWhereWBDXILRegister = 2
-)
+// EwWhereWBBinding says where the StorageBuffer WB binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var EwWhereWBBinding = shader.Resource{Name: "WB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
-// Binding constants of the StorageBuffer WO: Vulkan set 0 binding 3.
-const (
-	EwWhereWOSet          = 0
-	EwWhereWOBinding      = 3
-	EwWhereWOCount        = 1
-	EwWhereWOKind         = shader.StorageBuffer
-	EwWhereWOMSLIndex     = 4
-	EwWhereWODXILSpace    = 0
-	EwWhereWODXILRegister = 3
-)
+// EwWhereWOBinding says where the StorageBuffer WO binds on each selected target (Vulkan set 0 binding 3). Treat it as read-only.
+var EwWhereWOBinding = shader.Resource{Name: "WO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}}
 
 // EwWhereBindings lists every resource of the shader in declaration order, with the stages that use each.
 var EwWhereBindings = []shader.Resource{
-	{Name: "WC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "WA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
-	{Name: "WB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
-	{Name: "WO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}},
+	EwWhereWCBinding,
+	EwWhereWABinding,
+	EwWhereWBBinding,
+	EwWhereWOBinding,
 }
 
-// EwWhereReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// EwWhereReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var EwWhereReflectionJSON = genEwWhereBlob0
 
 // EwWherePushConstantsBlock says how the push-constant block wp is delivered on each target.

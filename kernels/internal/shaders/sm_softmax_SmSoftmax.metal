@@ -36,20 +36,21 @@ kernel void SmSoftmax(
     uint3 SmSoftmax_gid_in [[threadgroup_position_in_grid]],
     uint3 SmSoftmax_tid_in [[thread_position_in_threadgroup]])
 {
+    thread array<float, 80> kErfInv = array<float, 80>{};
     threadgroup array<float, 256> ssh;
     thread uint3 SmSoftmax_gid = uint3(SmSoftmax_gid_in);
     thread uint3 SmSoftmax_tid = uint3(SmSoftmax_tid_in);
-    uint3 v;
+    array<float, 80> v;
     uint3 v_1;
-    uint v_2;
+    uint3 v_2;
     uint v_3;
     uint v_4;
     uint v_5;
     uint v_6;
     uint v_7;
     uint v_8;
-    bool v_9;
-    uint v_10;
+    uint v_9;
+    bool v_10;
     uint v_11;
     uint v_12;
     uint v_13;
@@ -61,27 +62,27 @@ kernel void SmSoftmax(
     uint v_19;
     uint v_20;
     uint v_21;
+    uint v_22;
     float m;
     uint k;
-    bool v_22;
-    uint v_23;
+    bool v_23;
     uint v_24;
     uint v_25;
-    bool v_26;
-    bool sc;
+    uint v_26;
     bool v_27;
-    uint TSize_ret;
+    bool sc;
     bool v_28;
-    bool sc_1;
+    uint TSize_ret;
     bool v_29;
+    bool sc_1;
     bool v_30;
     bool v_31;
-    uint v_32;
+    bool v_32;
     uint v_33;
     uint v_34;
+    uint v_35;
     uint LoadBits_ret;
-    bool v_35;
-    uint v_36;
+    bool v_36;
     uint v_37;
     uint v_38;
     uint v_39;
@@ -104,101 +105,101 @@ kernel void SmSoftmax(
     uint v_56;
     uint v_57;
     uint v_58;
-    bool v_59;
-    uint v_60;
+    uint v_59;
+    bool v_60;
     uint v_61;
     uint v_62;
-    float v_63;
+    uint v_63;
+    float v_64;
     float HalfToFloat_ret;
-    bool v_64;
     bool v_65;
-    float v_66;
+    bool v_66;
     float v_67;
     float v_68;
-    uint v_69;
+    float v_69;
     uint v_70;
-    float v_71;
-    uint v_72;
+    uint v_71;
+    float v_72;
     uint v_73;
     uint v_74;
     uint v_75;
     uint v_76;
-    float v_77;
+    uint v_77;
+    float v_78;
     float BitsToFloat_ret;
-    bool v_78;
-    uint v_79;
-    float v_80;
+    bool v_79;
+    uint v_80;
     float v_81;
-    uint v_82;
+    float v_82;
     uint v_83;
-    bool v_84;
-    uint v_85;
-    bool v_86;
+    uint v_84;
+    bool v_85;
+    uint v_86;
+    bool v_87;
     bool sc_2;
     float cond;
-    uint v_87;
     uint v_88;
-    bool v_89;
-    uint v_90;
-    bool v_91;
+    uint v_89;
+    bool v_90;
+    uint v_91;
+    bool v_92;
     bool sc_3;
     float cond_1;
-    float v_92;
-    uint v_93;
+    float v_93;
+    uint v_94;
     uint s;
-    bool v_94;
     bool v_95;
-    float v_96;
-    uint v_97;
-    float v_98;
-    uint v_99;
+    bool v_96;
+    float v_97;
+    uint v_98;
+    float v_99;
     uint v_100;
-    bool v_101;
-    uint v_102;
-    bool v_103;
+    uint v_101;
+    bool v_102;
+    uint v_103;
+    bool v_104;
     bool sc_4;
     float cond_2;
-    uint v_104;
     uint v_105;
-    bool v_106;
-    uint v_107;
-    bool v_108;
+    uint v_106;
+    bool v_107;
+    uint v_108;
+    bool v_109;
     bool sc_5;
     float cond_3;
-    float v_109;
-    uint v_110;
-    float v_111;
-    uint v_112;
+    float v_110;
+    uint v_111;
+    float v_112;
     uint v_113;
-    bool v_114;
-    uint v_115;
-    bool v_116;
+    uint v_114;
+    bool v_115;
+    uint v_116;
+    bool v_117;
     bool sc_6;
     bool sc_7;
-    uint v_117;
-    bool v_118;
+    uint v_118;
+    bool v_119;
     float cond_4;
     float s_1;
     uint k_1;
-    bool v_119;
-    uint v_120;
+    bool v_120;
     uint v_121;
     uint v_122;
-    bool v_123;
-    bool sc_8;
+    uint v_123;
     bool v_124;
-    uint TSize_ret_1;
+    bool sc_8;
     bool v_125;
-    bool sc_9;
+    uint TSize_ret_1;
     bool v_126;
+    bool sc_9;
     bool v_127;
     bool v_128;
-    uint v_129;
+    bool v_129;
     uint v_130;
     uint v_131;
+    uint v_132;
     uint LoadBits_ret_1;
-    bool v_132;
-    uint v_133;
+    bool v_133;
     uint v_134;
     uint v_135;
     uint v_136;
@@ -221,78 +222,78 @@ kernel void SmSoftmax(
     uint v_153;
     uint v_154;
     uint v_155;
-    bool v_156;
-    uint v_157;
+    uint v_156;
+    bool v_157;
     uint v_158;
     uint v_159;
-    float v_160;
+    uint v_160;
+    float v_161;
     float HalfToFloat_ret_1;
-    bool v_161;
     bool v_162;
-    float v_163;
+    bool v_163;
     float v_164;
     float v_165;
-    uint v_166;
+    float v_166;
     uint v_167;
-    float v_168;
-    uint v_169;
+    uint v_168;
+    float v_169;
     uint v_170;
     uint v_171;
     uint v_172;
     uint v_173;
-    float v_174;
+    uint v_174;
+    float v_175;
     float BitsToFloat_ret_1;
-    bool v_175;
-    uint v_176;
-    float v_177;
+    bool v_176;
+    uint v_177;
     float v_178;
     float v_179;
     float v_180;
     float v_181;
-    uint v_182;
+    float v_182;
+    uint v_183;
     uint s_2;
-    bool v_183;
     bool v_184;
-    float v_185;
-    uint v_186;
-    float v_187;
+    bool v_185;
+    float v_186;
+    uint v_187;
     float v_188;
-    uint v_189;
-    float v_190;
+    float v_189;
+    uint v_190;
     float v_191;
-    uint v_192;
-    bool v_193;
-    bool sc_10;
+    float v_192;
+    uint v_193;
     bool v_194;
-    uint TSize_ret_2;
+    bool sc_10;
     bool v_195;
-    bool sc_11;
+    uint TSize_ret_2;
     bool v_196;
+    bool sc_11;
     bool v_197;
     bool v_198;
-    uint v_199;
+    bool v_199;
+    uint v_200;
     uint k_2;
-    bool v_200;
+    bool v_201;
     uint word;
     uint l;
-    bool v_201;
     bool v_202;
-    uint v_203;
+    bool v_203;
     uint v_204;
+    uint v_205;
     bool sc_12;
-    bool v_205;
-    uint TSize_ret_3;
     bool v_206;
-    bool sc_13;
+    uint TSize_ret_3;
     bool v_207;
+    bool sc_13;
     bool v_208;
     bool v_209;
-    uint v_210;
+    bool v_210;
     uint v_211;
     uint v_212;
+    uint v_213;
     uint LoadBits_ret_2;
-    bool v_213;
-    uint v_214;
+    bool v_214;
     uint v_215;
     uint v_216;
     uint v_217;
@@ -315,52 +316,52 @@ kernel void SmSoftmax(
     uint v_234;
     uint v_235;
     uint v_236;
-    bool v_237;
-    uint v_238;
+    uint v_237;
+    bool v_238;
     uint v_239;
     uint v_240;
-    float v_241;
+    uint v_241;
+    float v_242;
     float HalfToFloat_ret_2;
-    bool v_242;
     bool v_243;
-    float v_244;
+    bool v_244;
     float v_245;
     float v_246;
-    uint v_247;
+    float v_247;
     uint v_248;
-    float v_249;
-    uint v_250;
+    uint v_249;
+    float v_250;
     uint v_251;
     uint v_252;
     uint v_253;
     uint v_254;
-    float v_255;
+    uint v_255;
+    float v_256;
     float BitsToFloat_ret_2;
-    bool v_256;
-    uint v_257;
-    float v_258;
+    bool v_257;
+    uint v_258;
     float v_259;
     float v_260;
-    uint v_261;
-    bool v_262;
-    float v_263;
-    float cond_5;
+    float v_261;
+    uint v_262;
+    bool v_263;
     float v_264;
+    float cond_5;
     float v_265;
+    float v_266;
     float r;
-    uint v_266;
     uint v_267;
     uint v_268;
     uint v_269;
-    bool v_270;
-    uint v_271;
+    uint v_270;
+    bool v_271;
+    uint v_272;
     uint FloatToHalf_ret;
-    bool v_272;
-    uint v_273;
-    bool v_274;
-    uint v_275;
-    bool v_276;
-    uint v_277;
+    bool v_273;
+    uint v_274;
+    bool v_275;
+    uint v_276;
+    bool v_277;
     uint v_278;
     uint v_279;
     uint v_280;
@@ -371,43 +372,43 @@ kernel void SmSoftmax(
     uint v_285;
     uint v_286;
     uint v_287;
-    bool v_288;
-    bool sc_14;
+    uint v_288;
     bool v_289;
-    uint v_290;
-    bool v_291;
+    bool sc_14;
+    bool v_290;
+    uint v_291;
+    bool v_292;
     bool sc_15;
-    uint v_292;
-    uint q;
     uint v_293;
+    uint q;
     uint v_294;
     uint v_295;
     uint v_296;
     uint v_297;
     uint v_298;
     uint v_299;
-    bool v_300;
-    bool sc_16;
+    uint v_300;
     bool v_301;
-    uint v_302;
-    bool v_303;
+    bool sc_16;
+    bool v_302;
+    uint v_303;
+    bool v_304;
     bool sc_17;
-    uint v_304;
-    uint q_1;
     uint v_305;
+    uint q_1;
+    uint v_306;
     uint FloatToBits_ret;
-    bool v_306;
-    uint v_307;
+    bool v_307;
     uint v_308;
-    bool v_309;
-    uint v_310;
-    bool v_311;
+    uint v_309;
+    bool v_310;
+    uint v_311;
+    bool v_312;
     bool sc_18;
-    uint v_312;
     uint v_313;
     uint v_314;
-    uint FloatToBF16_ret;
     uint v_315;
+    uint FloatToBF16_ret;
     uint v_316;
     uint v_317;
     uint v_318;
@@ -422,25 +423,25 @@ kernel void SmSoftmax(
     uint v_327;
     uint v_328;
     uint v_329;
+    uint v_330;
     uint k_3;
-    bool v_330;
     bool v_331;
-    uint v_332;
+    bool v_332;
     uint v_333;
+    uint v_334;
     bool sc_19;
-    bool v_334;
-    uint TSize_ret_4;
     bool v_335;
-    bool sc_20;
+    uint TSize_ret_4;
     bool v_336;
+    bool sc_20;
     bool v_337;
     bool v_338;
-    uint v_339;
+    bool v_339;
     uint v_340;
     uint v_341;
+    uint v_342;
     uint LoadBits_ret_3;
-    bool v_342;
-    uint v_343;
+    bool v_343;
     uint v_344;
     uint v_345;
     uint v_346;
@@ -463,106 +464,109 @@ kernel void SmSoftmax(
     uint v_363;
     uint v_364;
     uint v_365;
-    bool v_366;
-    uint v_367;
+    uint v_366;
+    bool v_367;
     uint v_368;
     uint v_369;
-    float v_370;
+    uint v_370;
+    float v_371;
     float HalfToFloat_ret_3;
-    bool v_371;
     bool v_372;
-    float v_373;
+    bool v_373;
     float v_374;
     float v_375;
-    uint v_376;
+    float v_376;
     uint v_377;
-    float v_378;
-    uint v_379;
+    uint v_378;
+    float v_379;
     uint v_380;
     uint v_381;
     uint v_382;
     uint v_383;
-    float v_384;
+    uint v_384;
+    float v_385;
     float BitsToFloat_ret_3;
-    bool v_385;
-    uint v_386;
-    float v_387;
+    bool v_386;
+    uint v_387;
     float v_388;
     float v_389;
-    uint v_390;
-    bool v_391;
-    float v_392;
-    float cond_6;
+    float v_390;
+    uint v_391;
+    bool v_392;
     float v_393;
+    float cond_6;
     float v_394;
+    float v_395;
     float r_1;
-    uint v_395;
     uint v_396;
     uint v_397;
     uint v_398;
     uint v_399;
     uint v_400;
-    v = SmSoftmax_gid;
-    v_1 = SmSoftmax_tid;
+    uint v_401;
+    v = array<float, 80>{0.33333334f, 0.2f, 0.14285715f, 0.11111111f, 0.09090909f, 0.07692308f, 0.06666667f, 0.05882353f, 0.05263158f, 0.04761905f, 0.04347826f, 0.04f, 0.037037037f, 0.03448276f, 0.032258064f, 0.030303031f, 0.028571429f, 0.027027028f, 0.025641026f, 0.024390243f, 0.023255814f, 0.022222223f, 0.021276595f, 0.020408163f, 0.019607844f, 0.018867925f, 0.018181818f, 0.01754386f, 0.016949153f, 0.016393442f, 0.015873017f, 0.015384615f, 0.014925373f, 0.014492754f, 0.014084507f, 0.01369863f, 0.013333334f, 0.012987013f, 0.012658228f, 0.012345679f, 0.012048192f, 0.011764706f, 0.011494253f, 0.011235955f, 0.010989011f, 0.010752688f, 0.010526316f, 0.010309278f, 0.01010101f, 0.00990099f, 0.009708738f, 0.00952381f, 0.009345794f, 0.0091743115f, 0.009009009f, 0.0088495575f, 0.008695652f, 0.008547009f, 0.008403362f, 0.008264462f, 0.008130081f, 0.008f, 0.007874016f, 0.007751938f, 0.007633588f, 0.007518797f, 0.0074074073f, 0.00729927f, 0.007194245f, 0.0070921984f, 0.006993007f, 0.0068965517f, 0.006802721f, 0.0067114094f, 0.0066225166f, 0.006535948f, 0.006451613f, 0.006369427f, 0.006289308f, 0.0062111802f};
+    kErfInv = v;
+    v_1 = SmSoftmax_gid;
+    v_2 = SmSoftmax_tid;
     while (true) {
-        v_2 = v.y;
-        v_3 = sp.gridX;
-        v_4 = v_2 * v_3;
-        v_5 = v.x;
-        v_6 = v_4 + v_5;
-        v_7 = v_1.x;
-        v_8 = sp.rows;
-        v_9 = v_6 >= v_8;
-        if (v_9) {
+        v_3 = v_1.y;
+        v_4 = sp.gridX;
+        v_5 = v_3 * v_4;
+        v_6 = v_1.x;
+        v_7 = v_5 + v_6;
+        v_8 = v_2.x;
+        v_9 = sp.rows;
+        v_10 = v_7 >= v_9;
+        if (v_10) {
             break;
         }
-        v_10 = sp.xoff;
-        v_11 = sp.inner;
-        v_12 = v_6 / v_11;
-        v_13 = sp.len;
-        v_14 = v_12 * v_13;
-        v_15 = v_14 * v_11;
-        v_16 = v_10 + v_15;
-        v_17 = v_6 % v_11;
-        v_18 = v_16 + v_17;
-        v_19 = sp.ooff;
-        v_20 = v_19 + v_15;
-        v_21 = v_20 + v_17;
+        v_11 = sp.xoff;
+        v_12 = sp.inner;
+        v_13 = v_7 / v_12;
+        v_14 = sp.len;
+        v_15 = v_13 * v_14;
+        v_16 = v_15 * v_12;
+        v_17 = v_11 + v_16;
+        v_18 = v_7 % v_12;
+        v_19 = v_17 + v_18;
+        v_20 = sp.ooff;
+        v_21 = v_20 + v_16;
+        v_22 = v_21 + v_18;
         m = as_type<float>(4286578688u);
-        k = v_7;
+        k = v_8;
         while (true) {
-            v_22 = k < v_13;
-            if (!(v_22)) {
+            v_23 = k < v_14;
+            if (!(v_23)) {
                 break;
             }
-            v_23 = sp.ty;
-            v_24 = k * v_11;
-            v_25 = v_18 + v_24;
+            v_24 = sp.ty;
+            v_25 = k * v_12;
+            v_26 = v_19 + v_25;
             while (true) {
-                v_26 = v_23 == 1u;
-                if (v_26) {
-                    sc = v_26;
-                } else {
-                    v_27 = v_23 == 2u;
+                v_27 = v_24 == 1u;
+                if (v_27) {
                     sc = v_27;
+                } else {
+                    v_28 = v_24 == 2u;
+                    sc = v_28;
                 }
                 if (sc) {
                     TSize_ret = 2u;
                     break;
                 }
-                v_28 = v_23 == 6u;
-                if (v_28) {
-                    sc_1 = v_28;
-                } else {
-                    v_29 = v_23 == 7u;
+                v_29 = v_24 == 6u;
+                if (v_29) {
                     sc_1 = v_29;
+                } else {
+                    v_30 = v_24 == 7u;
+                    sc_1 = v_30;
                 }
                 if (sc_1) {
                     TSize_ret = 1u;
                     break;
                 }
-                v_30 = v_23 == 5u;
-                if (v_30) {
+                v_31 = v_24 == 5u;
+                if (v_31) {
                     TSize_ret = 8u;
                     break;
                 }
@@ -570,240 +574,240 @@ kernel void SmSoftmax(
                 break;
             }
             while (true) {
-                v_31 = TSize_ret == 4u;
-                if (v_31) {
-                    v_32 = v_25 * 4u;
-                    v_33 = v_32 >> 2u;
-                    v_34 = SX.data[v_33];
-                    LoadBits_ret = v_34;
+                v_32 = TSize_ret == 4u;
+                if (v_32) {
+                    v_33 = v_26 * 4u;
+                    v_34 = v_33 >> 2u;
+                    v_35 = SX.data[v_34];
+                    LoadBits_ret = v_35;
                     break;
                 }
-                v_35 = TSize_ret == 2u;
-                if (v_35) {
-                    v_36 = v_25 >> 1u;
-                    v_37 = v_36 * 4u;
-                    v_38 = v_37 >> 2u;
-                    v_39 = SX.data[v_38];
-                    v_40 = v_25 & 1u;
-                    v_41 = v_40 * 16u;
-                    v_42 = v_41 & 31u;
-                    v_43 = v_39 >> ((v_42 & 31u));
-                    v_44 = v_43 & 65535u;
-                    LoadBits_ret = v_44;
+                v_36 = TSize_ret == 2u;
+                if (v_36) {
+                    v_37 = v_26 >> 1u;
+                    v_38 = v_37 * 4u;
+                    v_39 = v_38 >> 2u;
+                    v_40 = SX.data[v_39];
+                    v_41 = v_26 & 1u;
+                    v_42 = v_41 * 16u;
+                    v_43 = v_42 & 31u;
+                    v_44 = v_40 >> ((v_43 & 31u));
+                    v_45 = v_44 & 65535u;
+                    LoadBits_ret = v_45;
                     break;
                 }
-                v_45 = v_25 >> 2u;
-                v_46 = v_45 * 4u;
-                v_47 = v_46 >> 2u;
-                v_48 = SX.data[v_47];
-                v_49 = v_25 & 3u;
-                v_50 = v_49 * 8u;
-                v_51 = v_50 & 31u;
-                v_52 = v_48 >> ((v_51 & 31u));
-                v_53 = v_52 & 255u;
-                LoadBits_ret = v_53;
+                v_46 = v_26 >> 2u;
+                v_47 = v_46 * 4u;
+                v_48 = v_47 >> 2u;
+                v_49 = SX.data[v_48];
+                v_50 = v_26 & 3u;
+                v_51 = v_50 * 8u;
+                v_52 = v_51 & 31u;
+                v_53 = v_49 >> ((v_52 & 31u));
+                v_54 = v_53 & 255u;
+                LoadBits_ret = v_54;
                 break;
             }
             while (true) {
-                if (v_26) {
+                if (v_27) {
                     while (true) {
-                        v_54 = LoadBits_ret & 32768u;
-                        v_55 = v_54 << 16u;
-                        v_56 = LoadBits_ret >> 10u;
-                        v_57 = v_56 & 31u;
-                        v_58 = LoadBits_ret & 1023u;
-                        v_59 = v_57 == 31u;
-                        if (v_59) {
-                            v_60 = v_55 | 2139095040u;
-                            v_61 = v_58 << 13u;
-                            v_62 = v_60 | v_61;
-                            v_63 = as_type<float>(v_62);
-                            HalfToFloat_ret = v_63;
+                        v_55 = LoadBits_ret & 32768u;
+                        v_56 = v_55 << 16u;
+                        v_57 = LoadBits_ret >> 10u;
+                        v_58 = v_57 & 31u;
+                        v_59 = LoadBits_ret & 1023u;
+                        v_60 = v_58 == 31u;
+                        if (v_60) {
+                            v_61 = v_56 | 2139095040u;
+                            v_62 = v_59 << 13u;
+                            v_63 = v_61 | v_62;
+                            v_64 = as_type<float>(v_63);
+                            HalfToFloat_ret = v_64;
                             break;
                         }
-                        v_64 = v_57 == 0u;
-                        if (v_64) {
-                            v_65 = v_58 == 0u;
-                            if (v_65) {
-                                v_66 = as_type<float>(v_55);
-                                HalfToFloat_ret = v_66;
+                        v_65 = v_58 == 0u;
+                        if (v_65) {
+                            v_66 = v_59 == 0u;
+                            if (v_66) {
+                                v_67 = as_type<float>(v_56);
+                                HalfToFloat_ret = v_67;
                                 break;
                             }
-                            v_67 = float(v_58);
-                            v_68 = v_67 * (5.9604645e-08f);
-                            v_69 = as_type<uint>(v_68);
-                            v_70 = v_69 | v_55;
-                            v_71 = as_type<float>(v_70);
-                            HalfToFloat_ret = v_71;
+                            v_68 = float(v_59);
+                            v_69 = v_68 * (5.9604645e-08f);
+                            v_70 = as_type<uint>(v_69);
+                            v_71 = v_70 | v_56;
+                            v_72 = as_type<float>(v_71);
+                            HalfToFloat_ret = v_72;
                             break;
                         }
-                        v_72 = v_57 + 112u;
-                        v_73 = v_72 << 23u;
-                        v_74 = v_55 | v_73;
-                        v_75 = v_58 << 13u;
-                        v_76 = v_74 | v_75;
-                        v_77 = as_type<float>(v_76);
-                        HalfToFloat_ret = v_77;
+                        v_73 = v_58 + 112u;
+                        v_74 = v_73 << 23u;
+                        v_75 = v_56 | v_74;
+                        v_76 = v_59 << 13u;
+                        v_77 = v_75 | v_76;
+                        v_78 = as_type<float>(v_77);
+                        HalfToFloat_ret = v_78;
                         break;
                     }
                     BitsToFloat_ret = HalfToFloat_ret;
                     break;
                 }
-                v_78 = v_23 == 2u;
-                if (v_78) {
-                    v_79 = LoadBits_ret << 16u;
-                    v_80 = as_type<float>(v_79);
-                    BitsToFloat_ret = v_80;
+                v_79 = v_24 == 2u;
+                if (v_79) {
+                    v_80 = LoadBits_ret << 16u;
+                    v_81 = as_type<float>(v_80);
+                    BitsToFloat_ret = v_81;
                     break;
                 }
-                v_81 = as_type<float>(LoadBits_ret);
-                BitsToFloat_ret = v_81;
+                v_82 = as_type<float>(LoadBits_ret);
+                BitsToFloat_ret = v_82;
                 break;
             }
-            v_82 = as_type<uint>(m);
-            v_83 = v_82 & 2139095040u;
-            v_84 = v_83 == 2139095040u;
-            if (v_84) {
-                v_85 = v_82 & 8388607u;
-                v_86 = v_85 != 0u;
-                sc_2 = v_86;
+            v_83 = as_type<uint>(m);
+            v_84 = v_83 & 2139095040u;
+            v_85 = v_84 == 2139095040u;
+            if (v_85) {
+                v_86 = v_83 & 8388607u;
+                v_87 = v_86 != 0u;
+                sc_2 = v_87;
             } else {
-                sc_2 = v_84;
+                sc_2 = v_85;
             }
             if (sc_2) {
                 cond = m;
             } else {
-                v_87 = as_type<uint>(BitsToFloat_ret);
-                v_88 = v_87 & 2139095040u;
-                v_89 = v_88 == 2139095040u;
-                if (v_89) {
-                    v_90 = v_87 & 8388607u;
-                    v_91 = v_90 != 0u;
-                    sc_3 = v_91;
+                v_88 = as_type<uint>(BitsToFloat_ret);
+                v_89 = v_88 & 2139095040u;
+                v_90 = v_89 == 2139095040u;
+                if (v_90) {
+                    v_91 = v_88 & 8388607u;
+                    v_92 = v_91 != 0u;
+                    sc_3 = v_92;
                 } else {
-                    sc_3 = v_89;
+                    sc_3 = v_90;
                 }
                 if (sc_3) {
                     cond_1 = BitsToFloat_ret;
                 } else {
-                    v_92 = max(m, BitsToFloat_ret);
-                    cond_1 = v_92;
+                    v_93 = max(m, BitsToFloat_ret);
+                    cond_1 = v_93;
                 }
                 cond = cond_1;
             }
-            v_93 = k + 256u;
+            v_94 = k + 256u;
             m = cond;
-            k = v_93;
+            k = v_94;
         }
-        ssh[v_7] = m;
+        ssh[v_8] = m;
         threadgroup_barrier(mem_flags::mem_threadgroup);
         s = 128u;
         while (true) {
-            v_94 = s > 0u;
-            if (!(v_94)) {
+            v_95 = s > 0u;
+            if (!(v_95)) {
                 break;
             }
-            v_95 = v_7 < s;
-            if (v_95) {
-                v_96 = ssh[v_7];
-                v_97 = v_7 + s;
-                v_98 = ssh[v_97];
-                v_99 = as_type<uint>(v_96);
-                v_100 = v_99 & 2139095040u;
-                v_101 = v_100 == 2139095040u;
-                if (v_101) {
-                    v_102 = v_99 & 8388607u;
-                    v_103 = v_102 != 0u;
-                    sc_4 = v_103;
+            v_96 = v_8 < s;
+            if (v_96) {
+                v_97 = ssh[v_8];
+                v_98 = v_8 + s;
+                v_99 = ssh[v_98];
+                v_100 = as_type<uint>(v_97);
+                v_101 = v_100 & 2139095040u;
+                v_102 = v_101 == 2139095040u;
+                if (v_102) {
+                    v_103 = v_100 & 8388607u;
+                    v_104 = v_103 != 0u;
+                    sc_4 = v_104;
                 } else {
-                    sc_4 = v_101;
+                    sc_4 = v_102;
                 }
                 if (sc_4) {
-                    cond_2 = v_96;
+                    cond_2 = v_97;
                 } else {
-                    v_104 = as_type<uint>(v_98);
-                    v_105 = v_104 & 2139095040u;
-                    v_106 = v_105 == 2139095040u;
-                    if (v_106) {
-                        v_107 = v_104 & 8388607u;
-                        v_108 = v_107 != 0u;
-                        sc_5 = v_108;
+                    v_105 = as_type<uint>(v_99);
+                    v_106 = v_105 & 2139095040u;
+                    v_107 = v_106 == 2139095040u;
+                    if (v_107) {
+                        v_108 = v_105 & 8388607u;
+                        v_109 = v_108 != 0u;
+                        sc_5 = v_109;
                     } else {
-                        sc_5 = v_106;
+                        sc_5 = v_107;
                     }
                     if (sc_5) {
-                        cond_3 = v_98;
+                        cond_3 = v_99;
                     } else {
-                        v_109 = max(v_96, v_98);
-                        cond_3 = v_109;
+                        v_110 = max(v_97, v_99);
+                        cond_3 = v_110;
                     }
                     cond_2 = cond_3;
                 }
-                ssh[v_7] = cond_2;
+                ssh[v_8] = cond_2;
             }
             threadgroup_barrier(mem_flags::mem_threadgroup);
-            v_110 = s >> 1u;
-            s = v_110;
+            v_111 = s >> 1u;
+            s = v_111;
         }
-        v_111 = ssh[0];
+        v_112 = ssh[0];
         threadgroup_barrier(mem_flags::mem_threadgroup);
-        v_112 = as_type<uint>(v_111);
-        v_113 = v_112 & 2139095040u;
-        v_114 = v_113 == 2139095040u;
-        if (v_114) {
-            v_115 = v_112 & 8388607u;
-            v_116 = v_115 != 0u;
-            sc_6 = v_116;
+        v_113 = as_type<uint>(v_112);
+        v_114 = v_113 & 2139095040u;
+        v_115 = v_114 == 2139095040u;
+        if (v_115) {
+            v_116 = v_113 & 8388607u;
+            v_117 = v_116 != 0u;
+            sc_6 = v_117;
         } else {
-            sc_6 = v_114;
+            sc_6 = v_115;
         }
         if (sc_6) {
             sc_7 = sc_6;
         } else {
-            v_117 = v_112 & 2147483647u;
-            v_118 = v_117 == 2139095040u;
-            sc_7 = v_118;
+            v_118 = v_113 & 2147483647u;
+            v_119 = v_118 == 2139095040u;
+            sc_7 = v_119;
         }
         if (sc_7) {
             cond_4 = 0.0f;
         } else {
-            cond_4 = v_111;
+            cond_4 = v_112;
         }
         s_1 = 0.0f;
-        k_1 = v_7;
+        k_1 = v_8;
         while (true) {
-            v_119 = k_1 < v_13;
-            if (!(v_119)) {
+            v_120 = k_1 < v_14;
+            if (!(v_120)) {
                 break;
             }
-            v_120 = sp.ty;
-            v_121 = k_1 * v_11;
-            v_122 = v_18 + v_121;
+            v_121 = sp.ty;
+            v_122 = k_1 * v_12;
+            v_123 = v_19 + v_122;
             while (true) {
-                v_123 = v_120 == 1u;
-                if (v_123) {
-                    sc_8 = v_123;
-                } else {
-                    v_124 = v_120 == 2u;
+                v_124 = v_121 == 1u;
+                if (v_124) {
                     sc_8 = v_124;
+                } else {
+                    v_125 = v_121 == 2u;
+                    sc_8 = v_125;
                 }
                 if (sc_8) {
                     TSize_ret_1 = 2u;
                     break;
                 }
-                v_125 = v_120 == 6u;
-                if (v_125) {
-                    sc_9 = v_125;
-                } else {
-                    v_126 = v_120 == 7u;
+                v_126 = v_121 == 6u;
+                if (v_126) {
                     sc_9 = v_126;
+                } else {
+                    v_127 = v_121 == 7u;
+                    sc_9 = v_127;
                 }
                 if (sc_9) {
                     TSize_ret_1 = 1u;
                     break;
                 }
-                v_127 = v_120 == 5u;
-                if (v_127) {
+                v_128 = v_121 == 5u;
+                if (v_128) {
                     TSize_ret_1 = 8u;
                     break;
                 }
@@ -811,202 +815,202 @@ kernel void SmSoftmax(
                 break;
             }
             while (true) {
-                v_128 = TSize_ret_1 == 4u;
-                if (v_128) {
-                    v_129 = v_122 * 4u;
-                    v_130 = v_129 >> 2u;
-                    v_131 = SX.data[v_130];
-                    LoadBits_ret_1 = v_131;
+                v_129 = TSize_ret_1 == 4u;
+                if (v_129) {
+                    v_130 = v_123 * 4u;
+                    v_131 = v_130 >> 2u;
+                    v_132 = SX.data[v_131];
+                    LoadBits_ret_1 = v_132;
                     break;
                 }
-                v_132 = TSize_ret_1 == 2u;
-                if (v_132) {
-                    v_133 = v_122 >> 1u;
-                    v_134 = v_133 * 4u;
-                    v_135 = v_134 >> 2u;
-                    v_136 = SX.data[v_135];
-                    v_137 = v_122 & 1u;
-                    v_138 = v_137 * 16u;
-                    v_139 = v_138 & 31u;
-                    v_140 = v_136 >> ((v_139 & 31u));
-                    v_141 = v_140 & 65535u;
-                    LoadBits_ret_1 = v_141;
+                v_133 = TSize_ret_1 == 2u;
+                if (v_133) {
+                    v_134 = v_123 >> 1u;
+                    v_135 = v_134 * 4u;
+                    v_136 = v_135 >> 2u;
+                    v_137 = SX.data[v_136];
+                    v_138 = v_123 & 1u;
+                    v_139 = v_138 * 16u;
+                    v_140 = v_139 & 31u;
+                    v_141 = v_137 >> ((v_140 & 31u));
+                    v_142 = v_141 & 65535u;
+                    LoadBits_ret_1 = v_142;
                     break;
                 }
-                v_142 = v_122 >> 2u;
-                v_143 = v_142 * 4u;
-                v_144 = v_143 >> 2u;
-                v_145 = SX.data[v_144];
-                v_146 = v_122 & 3u;
-                v_147 = v_146 * 8u;
-                v_148 = v_147 & 31u;
-                v_149 = v_145 >> ((v_148 & 31u));
-                v_150 = v_149 & 255u;
-                LoadBits_ret_1 = v_150;
+                v_143 = v_123 >> 2u;
+                v_144 = v_143 * 4u;
+                v_145 = v_144 >> 2u;
+                v_146 = SX.data[v_145];
+                v_147 = v_123 & 3u;
+                v_148 = v_147 * 8u;
+                v_149 = v_148 & 31u;
+                v_150 = v_146 >> ((v_149 & 31u));
+                v_151 = v_150 & 255u;
+                LoadBits_ret_1 = v_151;
                 break;
             }
             while (true) {
-                if (v_123) {
+                if (v_124) {
                     while (true) {
-                        v_151 = LoadBits_ret_1 & 32768u;
-                        v_152 = v_151 << 16u;
-                        v_153 = LoadBits_ret_1 >> 10u;
-                        v_154 = v_153 & 31u;
-                        v_155 = LoadBits_ret_1 & 1023u;
-                        v_156 = v_154 == 31u;
-                        if (v_156) {
-                            v_157 = v_152 | 2139095040u;
-                            v_158 = v_155 << 13u;
-                            v_159 = v_157 | v_158;
-                            v_160 = as_type<float>(v_159);
-                            HalfToFloat_ret_1 = v_160;
+                        v_152 = LoadBits_ret_1 & 32768u;
+                        v_153 = v_152 << 16u;
+                        v_154 = LoadBits_ret_1 >> 10u;
+                        v_155 = v_154 & 31u;
+                        v_156 = LoadBits_ret_1 & 1023u;
+                        v_157 = v_155 == 31u;
+                        if (v_157) {
+                            v_158 = v_153 | 2139095040u;
+                            v_159 = v_156 << 13u;
+                            v_160 = v_158 | v_159;
+                            v_161 = as_type<float>(v_160);
+                            HalfToFloat_ret_1 = v_161;
                             break;
                         }
-                        v_161 = v_154 == 0u;
-                        if (v_161) {
-                            v_162 = v_155 == 0u;
-                            if (v_162) {
-                                v_163 = as_type<float>(v_152);
-                                HalfToFloat_ret_1 = v_163;
+                        v_162 = v_155 == 0u;
+                        if (v_162) {
+                            v_163 = v_156 == 0u;
+                            if (v_163) {
+                                v_164 = as_type<float>(v_153);
+                                HalfToFloat_ret_1 = v_164;
                                 break;
                             }
-                            v_164 = float(v_155);
-                            v_165 = v_164 * (5.9604645e-08f);
-                            v_166 = as_type<uint>(v_165);
-                            v_167 = v_166 | v_152;
-                            v_168 = as_type<float>(v_167);
-                            HalfToFloat_ret_1 = v_168;
+                            v_165 = float(v_156);
+                            v_166 = v_165 * (5.9604645e-08f);
+                            v_167 = as_type<uint>(v_166);
+                            v_168 = v_167 | v_153;
+                            v_169 = as_type<float>(v_168);
+                            HalfToFloat_ret_1 = v_169;
                             break;
                         }
-                        v_169 = v_154 + 112u;
-                        v_170 = v_169 << 23u;
-                        v_171 = v_152 | v_170;
-                        v_172 = v_155 << 13u;
-                        v_173 = v_171 | v_172;
-                        v_174 = as_type<float>(v_173);
-                        HalfToFloat_ret_1 = v_174;
+                        v_170 = v_155 + 112u;
+                        v_171 = v_170 << 23u;
+                        v_172 = v_153 | v_171;
+                        v_173 = v_156 << 13u;
+                        v_174 = v_172 | v_173;
+                        v_175 = as_type<float>(v_174);
+                        HalfToFloat_ret_1 = v_175;
                         break;
                     }
                     BitsToFloat_ret_1 = HalfToFloat_ret_1;
                     break;
                 }
-                v_175 = v_120 == 2u;
-                if (v_175) {
-                    v_176 = LoadBits_ret_1 << 16u;
-                    v_177 = as_type<float>(v_176);
-                    BitsToFloat_ret_1 = v_177;
+                v_176 = v_121 == 2u;
+                if (v_176) {
+                    v_177 = LoadBits_ret_1 << 16u;
+                    v_178 = as_type<float>(v_177);
+                    BitsToFloat_ret_1 = v_178;
                     break;
                 }
-                v_178 = as_type<float>(LoadBits_ret_1);
-                BitsToFloat_ret_1 = v_178;
+                v_179 = as_type<float>(LoadBits_ret_1);
+                BitsToFloat_ret_1 = v_179;
                 break;
             }
-            v_179 = BitsToFloat_ret_1 - cond_4;
-            v_180 = exp(v_179);
-            v_181 = s_1 + v_180;
-            v_182 = k_1 + 256u;
-            s_1 = v_181;
-            k_1 = v_182;
+            v_180 = BitsToFloat_ret_1 - cond_4;
+            v_181 = exp(v_180);
+            v_182 = s_1 + v_181;
+            v_183 = k_1 + 256u;
+            s_1 = v_182;
+            k_1 = v_183;
         }
-        ssh[v_7] = s_1;
+        ssh[v_8] = s_1;
         threadgroup_barrier(mem_flags::mem_threadgroup);
         s_2 = 128u;
         while (true) {
-            v_183 = s_2 > 0u;
-            if (!(v_183)) {
+            v_184 = s_2 > 0u;
+            if (!(v_184)) {
                 break;
             }
-            v_184 = v_7 < s_2;
-            if (v_184) {
-                v_185 = ssh[v_7];
-                v_186 = v_7 + s_2;
-                v_187 = ssh[v_186];
-                v_188 = v_185 + v_187;
-                ssh[v_7] = v_188;
+            v_185 = v_8 < s_2;
+            if (v_185) {
+                v_186 = ssh[v_8];
+                v_187 = v_8 + s_2;
+                v_188 = ssh[v_187];
+                v_189 = v_186 + v_188;
+                ssh[v_8] = v_189;
             }
             threadgroup_barrier(mem_flags::mem_threadgroup);
-            v_189 = s_2 >> 1u;
-            s_2 = v_189;
+            v_190 = s_2 >> 1u;
+            s_2 = v_190;
         }
-        v_190 = ssh[0];
+        v_191 = ssh[0];
         threadgroup_barrier(mem_flags::mem_threadgroup);
-        v_191 = log(v_190);
-        v_192 = sp.ty;
+        v_192 = log(v_191);
+        v_193 = sp.ty;
         while (true) {
-            v_193 = v_192 == 1u;
-            if (v_193) {
-                sc_10 = v_193;
-            } else {
-                v_194 = v_192 == 2u;
+            v_194 = v_193 == 1u;
+            if (v_194) {
                 sc_10 = v_194;
+            } else {
+                v_195 = v_193 == 2u;
+                sc_10 = v_195;
             }
             if (sc_10) {
                 TSize_ret_2 = 2u;
                 break;
             }
-            v_195 = v_192 == 6u;
-            if (v_195) {
-                sc_11 = v_195;
-            } else {
-                v_196 = v_192 == 7u;
+            v_196 = v_193 == 6u;
+            if (v_196) {
                 sc_11 = v_196;
+            } else {
+                v_197 = v_193 == 7u;
+                sc_11 = v_197;
             }
             if (sc_11) {
                 TSize_ret_2 = 1u;
                 break;
             }
-            v_197 = v_192 == 5u;
-            if (v_197) {
+            v_198 = v_193 == 5u;
+            if (v_198) {
                 TSize_ret_2 = 8u;
                 break;
             }
             TSize_ret_2 = 4u;
             break;
         }
-        v_198 = TSize_ret_2 == 2u;
-        if (v_198) {
-            v_199 = 2u * v_7;
-            k_2 = v_199;
+        v_199 = TSize_ret_2 == 2u;
+        if (v_199) {
+            v_200 = 2u * v_8;
+            k_2 = v_200;
             while (true) {
-                v_200 = k_2 < v_13;
-                if (!(v_200)) {
+                v_201 = k_2 < v_14;
+                if (!(v_201)) {
                     break;
                 }
                 word = 0u;
                 l = 0u;
                 while (true) {
-                    v_201 = l < 2u;
-                    if (!(v_201)) {
+                    v_202 = l < 2u;
+                    if (!(v_202)) {
                         break;
                     }
-                    v_202 = !sc_7;
-                    if (v_202) {
-                        v_203 = v_18 + k_2;
-                        v_204 = v_203 + l;
+                    v_203 = !sc_7;
+                    if (v_203) {
+                        v_204 = v_19 + k_2;
+                        v_205 = v_204 + l;
                         while (true) {
-                            if (v_193) {
-                                sc_12 = v_193;
+                            if (v_194) {
+                                sc_12 = v_194;
                             } else {
-                                v_205 = v_192 == 2u;
-                                sc_12 = v_205;
+                                v_206 = v_193 == 2u;
+                                sc_12 = v_206;
                             }
                             if (sc_12) {
                                 TSize_ret_3 = 2u;
                                 break;
                             }
-                            v_206 = v_192 == 6u;
-                            if (v_206) {
-                                sc_13 = v_206;
-                            } else {
-                                v_207 = v_192 == 7u;
+                            v_207 = v_193 == 6u;
+                            if (v_207) {
                                 sc_13 = v_207;
+                            } else {
+                                v_208 = v_193 == 7u;
+                                sc_13 = v_208;
                             }
                             if (sc_13) {
                                 TSize_ret_3 = 1u;
                                 break;
                             }
-                            v_208 = v_192 == 5u;
-                            if (v_208) {
+                            v_209 = v_193 == 5u;
+                            if (v_209) {
                                 TSize_ret_3 = 8u;
                                 break;
                             }
@@ -1014,292 +1018,292 @@ kernel void SmSoftmax(
                             break;
                         }
                         while (true) {
-                            v_209 = TSize_ret_3 == 4u;
-                            if (v_209) {
-                                v_210 = v_204 * 4u;
-                                v_211 = v_210 >> 2u;
-                                v_212 = SX.data[v_211];
-                                LoadBits_ret_2 = v_212;
+                            v_210 = TSize_ret_3 == 4u;
+                            if (v_210) {
+                                v_211 = v_205 * 4u;
+                                v_212 = v_211 >> 2u;
+                                v_213 = SX.data[v_212];
+                                LoadBits_ret_2 = v_213;
                                 break;
                             }
-                            v_213 = TSize_ret_3 == 2u;
-                            if (v_213) {
-                                v_214 = v_204 >> 1u;
-                                v_215 = v_214 * 4u;
-                                v_216 = v_215 >> 2u;
-                                v_217 = SX.data[v_216];
-                                v_218 = v_204 & 1u;
-                                v_219 = v_218 * 16u;
-                                v_220 = v_219 & 31u;
-                                v_221 = v_217 >> ((v_220 & 31u));
-                                v_222 = v_221 & 65535u;
-                                LoadBits_ret_2 = v_222;
+                            v_214 = TSize_ret_3 == 2u;
+                            if (v_214) {
+                                v_215 = v_205 >> 1u;
+                                v_216 = v_215 * 4u;
+                                v_217 = v_216 >> 2u;
+                                v_218 = SX.data[v_217];
+                                v_219 = v_205 & 1u;
+                                v_220 = v_219 * 16u;
+                                v_221 = v_220 & 31u;
+                                v_222 = v_218 >> ((v_221 & 31u));
+                                v_223 = v_222 & 65535u;
+                                LoadBits_ret_2 = v_223;
                                 break;
                             }
-                            v_223 = v_204 >> 2u;
-                            v_224 = v_223 * 4u;
-                            v_225 = v_224 >> 2u;
-                            v_226 = SX.data[v_225];
-                            v_227 = v_204 & 3u;
-                            v_228 = v_227 * 8u;
-                            v_229 = v_228 & 31u;
-                            v_230 = v_226 >> ((v_229 & 31u));
-                            v_231 = v_230 & 255u;
-                            LoadBits_ret_2 = v_231;
+                            v_224 = v_205 >> 2u;
+                            v_225 = v_224 * 4u;
+                            v_226 = v_225 >> 2u;
+                            v_227 = SX.data[v_226];
+                            v_228 = v_205 & 3u;
+                            v_229 = v_228 * 8u;
+                            v_230 = v_229 & 31u;
+                            v_231 = v_227 >> ((v_230 & 31u));
+                            v_232 = v_231 & 255u;
+                            LoadBits_ret_2 = v_232;
                             break;
                         }
                         while (true) {
-                            if (v_193) {
+                            if (v_194) {
                                 while (true) {
-                                    v_232 = LoadBits_ret_2 & 32768u;
-                                    v_233 = v_232 << 16u;
-                                    v_234 = LoadBits_ret_2 >> 10u;
-                                    v_235 = v_234 & 31u;
-                                    v_236 = LoadBits_ret_2 & 1023u;
-                                    v_237 = v_235 == 31u;
-                                    if (v_237) {
-                                        v_238 = v_233 | 2139095040u;
-                                        v_239 = v_236 << 13u;
-                                        v_240 = v_238 | v_239;
-                                        v_241 = as_type<float>(v_240);
-                                        HalfToFloat_ret_2 = v_241;
+                                    v_233 = LoadBits_ret_2 & 32768u;
+                                    v_234 = v_233 << 16u;
+                                    v_235 = LoadBits_ret_2 >> 10u;
+                                    v_236 = v_235 & 31u;
+                                    v_237 = LoadBits_ret_2 & 1023u;
+                                    v_238 = v_236 == 31u;
+                                    if (v_238) {
+                                        v_239 = v_234 | 2139095040u;
+                                        v_240 = v_237 << 13u;
+                                        v_241 = v_239 | v_240;
+                                        v_242 = as_type<float>(v_241);
+                                        HalfToFloat_ret_2 = v_242;
                                         break;
                                     }
-                                    v_242 = v_235 == 0u;
-                                    if (v_242) {
-                                        v_243 = v_236 == 0u;
-                                        if (v_243) {
-                                            v_244 = as_type<float>(v_233);
-                                            HalfToFloat_ret_2 = v_244;
+                                    v_243 = v_236 == 0u;
+                                    if (v_243) {
+                                        v_244 = v_237 == 0u;
+                                        if (v_244) {
+                                            v_245 = as_type<float>(v_234);
+                                            HalfToFloat_ret_2 = v_245;
                                             break;
                                         }
-                                        v_245 = float(v_236);
-                                        v_246 = v_245 * (5.9604645e-08f);
-                                        v_247 = as_type<uint>(v_246);
-                                        v_248 = v_247 | v_233;
-                                        v_249 = as_type<float>(v_248);
-                                        HalfToFloat_ret_2 = v_249;
+                                        v_246 = float(v_237);
+                                        v_247 = v_246 * (5.9604645e-08f);
+                                        v_248 = as_type<uint>(v_247);
+                                        v_249 = v_248 | v_234;
+                                        v_250 = as_type<float>(v_249);
+                                        HalfToFloat_ret_2 = v_250;
                                         break;
                                     }
-                                    v_250 = v_235 + 112u;
-                                    v_251 = v_250 << 23u;
-                                    v_252 = v_233 | v_251;
-                                    v_253 = v_236 << 13u;
-                                    v_254 = v_252 | v_253;
-                                    v_255 = as_type<float>(v_254);
-                                    HalfToFloat_ret_2 = v_255;
+                                    v_251 = v_236 + 112u;
+                                    v_252 = v_251 << 23u;
+                                    v_253 = v_234 | v_252;
+                                    v_254 = v_237 << 13u;
+                                    v_255 = v_253 | v_254;
+                                    v_256 = as_type<float>(v_255);
+                                    HalfToFloat_ret_2 = v_256;
                                     break;
                                 }
                                 BitsToFloat_ret_2 = HalfToFloat_ret_2;
                                 break;
                             }
-                            v_256 = v_192 == 2u;
-                            if (v_256) {
-                                v_257 = LoadBits_ret_2 << 16u;
-                                v_258 = as_type<float>(v_257);
-                                BitsToFloat_ret_2 = v_258;
+                            v_257 = v_193 == 2u;
+                            if (v_257) {
+                                v_258 = LoadBits_ret_2 << 16u;
+                                v_259 = as_type<float>(v_258);
+                                BitsToFloat_ret_2 = v_259;
                                 break;
                             }
-                            v_259 = as_type<float>(LoadBits_ret_2);
-                            BitsToFloat_ret_2 = v_259;
+                            v_260 = as_type<float>(LoadBits_ret_2);
+                            BitsToFloat_ret_2 = v_260;
                             break;
                         }
-                        v_260 = BitsToFloat_ret_2 - cond_4;
-                        v_261 = sp.isLog;
-                        v_262 = v_261 != 0u;
-                        if (v_262) {
-                            v_263 = v_260 - v_191;
-                            cond_5 = v_263;
+                        v_261 = BitsToFloat_ret_2 - cond_4;
+                        v_262 = sp.isLog;
+                        v_263 = v_262 != 0u;
+                        if (v_263) {
+                            v_264 = v_261 - v_192;
+                            cond_5 = v_264;
                         } else {
-                            v_264 = exp(v_260);
-                            v_265 = v_264 / v_190;
-                            cond_5 = v_265;
+                            v_265 = exp(v_261);
+                            v_266 = v_265 / v_191;
+                            cond_5 = v_266;
                         }
                         r = cond_5;
                     } else {
                         r = as_type<float>(2143289344u);
                     }
                     while (true) {
-                        if (v_193) {
+                        if (v_194) {
                             while (true) {
-                                v_266 = as_type<uint>(r);
-                                v_267 = v_266 >> 16u;
-                                v_268 = v_267 & 32768u;
-                                v_269 = v_266 & 2147483647u;
-                                v_270 = v_269 > 2139095040u;
-                                if (v_270) {
-                                    v_271 = v_268 | 32256u;
-                                    FloatToHalf_ret = v_271;
+                                v_267 = as_type<uint>(r);
+                                v_268 = v_267 >> 16u;
+                                v_269 = v_268 & 32768u;
+                                v_270 = v_267 & 2147483647u;
+                                v_271 = v_270 > 2139095040u;
+                                if (v_271) {
+                                    v_272 = v_269 | 32256u;
+                                    FloatToHalf_ret = v_272;
                                     break;
                                 }
-                                v_272 = v_269 >= 1199566848u;
-                                if (v_272) {
-                                    v_273 = v_268 | 31744u;
-                                    FloatToHalf_ret = v_273;
+                                v_273 = v_270 >= 1199566848u;
+                                if (v_273) {
+                                    v_274 = v_269 | 31744u;
+                                    FloatToHalf_ret = v_274;
                                     break;
                                 }
-                                v_274 = v_269 < 855638017u;
-                                if (v_274) {
-                                    FloatToHalf_ret = v_268;
+                                v_275 = v_270 < 855638017u;
+                                if (v_275) {
+                                    FloatToHalf_ret = v_269;
                                     break;
                                 }
-                                v_275 = v_269 >> 23u;
-                                v_276 = v_275 < 113u;
-                                if (v_276) {
-                                    v_277 = v_269 & 8388607u;
-                                    v_278 = v_277 | 8388608u;
-                                    v_279 = 126u - v_275;
-                                    v_280 = v_279 & 31u;
-                                    v_281 = v_278 >> ((v_280 & 31u));
-                                    v_282 = 1u << ((v_280 & 31u));
-                                    v_283 = v_282 - 1u;
-                                    v_284 = v_278 & v_283;
-                                    v_285 = v_279 - 1u;
-                                    v_286 = v_285 & 31u;
-                                    v_287 = 1u << ((v_286 & 31u));
-                                    v_288 = v_284 > v_287;
-                                    if (v_288) {
-                                        sc_14 = v_288;
+                                v_276 = v_270 >> 23u;
+                                v_277 = v_276 < 113u;
+                                if (v_277) {
+                                    v_278 = v_270 & 8388607u;
+                                    v_279 = v_278 | 8388608u;
+                                    v_280 = 126u - v_276;
+                                    v_281 = v_280 & 31u;
+                                    v_282 = v_279 >> ((v_281 & 31u));
+                                    v_283 = 1u << ((v_281 & 31u));
+                                    v_284 = v_283 - 1u;
+                                    v_285 = v_279 & v_284;
+                                    v_286 = v_280 - 1u;
+                                    v_287 = v_286 & 31u;
+                                    v_288 = 1u << ((v_287 & 31u));
+                                    v_289 = v_285 > v_288;
+                                    if (v_289) {
+                                        sc_14 = v_289;
                                     } else {
-                                        v_289 = v_284 == v_287;
-                                        if (v_289) {
-                                            v_290 = v_281 & 1u;
-                                            v_291 = v_290 != 0u;
-                                            sc_15 = v_291;
+                                        v_290 = v_285 == v_288;
+                                        if (v_290) {
+                                            v_291 = v_282 & 1u;
+                                            v_292 = v_291 != 0u;
+                                            sc_15 = v_292;
                                         } else {
-                                            sc_15 = v_289;
+                                            sc_15 = v_290;
                                         }
                                         sc_14 = sc_15;
                                     }
                                     if (sc_14) {
-                                        v_292 = v_281 + 1u;
-                                        q = v_292;
+                                        v_293 = v_282 + 1u;
+                                        q = v_293;
                                     } else {
-                                        q = v_281;
+                                        q = v_282;
                                     }
-                                    v_293 = v_268 | q;
-                                    FloatToHalf_ret = v_293;
+                                    v_294 = v_269 | q;
+                                    FloatToHalf_ret = v_294;
                                     break;
                                 }
-                                v_294 = v_269 & 8388607u;
-                                v_295 = v_275 - 112u;
-                                v_296 = v_295 << 10u;
-                                v_297 = v_294 >> 13u;
-                                v_298 = v_296 | v_297;
-                                v_299 = v_294 & 8191u;
-                                v_300 = v_299 > 4096u;
-                                if (v_300) {
-                                    sc_16 = v_300;
+                                v_295 = v_270 & 8388607u;
+                                v_296 = v_276 - 112u;
+                                v_297 = v_296 << 10u;
+                                v_298 = v_295 >> 13u;
+                                v_299 = v_297 | v_298;
+                                v_300 = v_295 & 8191u;
+                                v_301 = v_300 > 4096u;
+                                if (v_301) {
+                                    sc_16 = v_301;
                                 } else {
-                                    v_301 = v_299 == 4096u;
-                                    if (v_301) {
-                                        v_302 = v_298 & 1u;
-                                        v_303 = v_302 != 0u;
-                                        sc_17 = v_303;
+                                    v_302 = v_300 == 4096u;
+                                    if (v_302) {
+                                        v_303 = v_299 & 1u;
+                                        v_304 = v_303 != 0u;
+                                        sc_17 = v_304;
                                     } else {
-                                        sc_17 = v_301;
+                                        sc_17 = v_302;
                                     }
                                     sc_16 = sc_17;
                                 }
                                 if (sc_16) {
-                                    v_304 = v_298 + 1u;
-                                    q_1 = v_304;
+                                    v_305 = v_299 + 1u;
+                                    q_1 = v_305;
                                 } else {
-                                    q_1 = v_298;
+                                    q_1 = v_299;
                                 }
-                                v_305 = v_268 | q_1;
-                                FloatToHalf_ret = v_305;
+                                v_306 = v_269 | q_1;
+                                FloatToHalf_ret = v_306;
                                 break;
                             }
                             FloatToBits_ret = FloatToHalf_ret;
                             break;
                         }
-                        v_306 = v_192 == 2u;
-                        if (v_306) {
+                        v_307 = v_193 == 2u;
+                        if (v_307) {
                             while (true) {
-                                v_307 = as_type<uint>(r);
-                                v_308 = v_307 & 2139095040u;
-                                v_309 = v_308 == 2139095040u;
-                                if (v_309) {
-                                    v_310 = v_307 & 8388607u;
-                                    v_311 = v_310 != 0u;
-                                    sc_18 = v_311;
+                                v_308 = as_type<uint>(r);
+                                v_309 = v_308 & 2139095040u;
+                                v_310 = v_309 == 2139095040u;
+                                if (v_310) {
+                                    v_311 = v_308 & 8388607u;
+                                    v_312 = v_311 != 0u;
+                                    sc_18 = v_312;
                                 } else {
-                                    sc_18 = v_309;
+                                    sc_18 = v_310;
                                 }
                                 if (sc_18) {
-                                    v_312 = v_307 >> 16u;
-                                    v_313 = v_312 | 64u;
-                                    v_314 = v_313 & 65535u;
-                                    FloatToBF16_ret = v_314;
+                                    v_313 = v_308 >> 16u;
+                                    v_314 = v_313 | 64u;
+                                    v_315 = v_314 & 65535u;
+                                    FloatToBF16_ret = v_315;
                                     break;
                                 }
-                                v_315 = v_307 + 32767u;
-                                v_316 = v_307 >> 16u;
-                                v_317 = v_316 & 1u;
-                                v_318 = v_315 + v_317;
-                                v_319 = v_318 >> 16u;
-                                FloatToBF16_ret = v_319;
+                                v_316 = v_308 + 32767u;
+                                v_317 = v_308 >> 16u;
+                                v_318 = v_317 & 1u;
+                                v_319 = v_316 + v_318;
+                                v_320 = v_319 >> 16u;
+                                FloatToBF16_ret = v_320;
                                 break;
                             }
                             FloatToBits_ret = FloatToBF16_ret;
                             break;
                         }
-                        v_320 = as_type<uint>(r);
-                        FloatToBits_ret = v_320;
+                        v_321 = as_type<uint>(r);
+                        FloatToBits_ret = v_321;
                         break;
                     }
-                    v_321 = 16u * l;
-                    v_322 = v_321 & 31u;
-                    v_323 = FloatToBits_ret << ((v_322 & 31u));
-                    v_324 = word | v_323;
-                    v_325 = l + 1u;
-                    word = v_324;
-                    l = v_325;
+                    v_322 = 16u * l;
+                    v_323 = v_322 & 31u;
+                    v_324 = FloatToBits_ret << ((v_323 & 31u));
+                    v_325 = word | v_324;
+                    v_326 = l + 1u;
+                    word = v_325;
+                    l = v_326;
                 }
-                v_326 = v_21 + k_2;
-                v_327 = v_326 * 2u;
-                v_328 = v_327 >> 2u;
-                SO.data[v_328] = word;
-                v_329 = k_2 + 512u;
-                k_2 = v_329;
+                v_327 = v_22 + k_2;
+                v_328 = v_327 * 2u;
+                v_329 = v_328 >> 2u;
+                SO.data[v_329] = word;
+                v_330 = k_2 + 512u;
+                k_2 = v_330;
             }
             break;
         }
-        k_3 = v_7;
+        k_3 = v_8;
         while (true) {
-            v_330 = k_3 < v_13;
-            if (!(v_330)) {
+            v_331 = k_3 < v_14;
+            if (!(v_331)) {
                 break;
             }
-            v_331 = !sc_7;
-            if (v_331) {
-                v_332 = k_3 * v_11;
-                v_333 = v_18 + v_332;
+            v_332 = !sc_7;
+            if (v_332) {
+                v_333 = k_3 * v_12;
+                v_334 = v_19 + v_333;
                 while (true) {
-                    if (v_193) {
-                        sc_19 = v_193;
+                    if (v_194) {
+                        sc_19 = v_194;
                     } else {
-                        v_334 = v_192 == 2u;
-                        sc_19 = v_334;
+                        v_335 = v_193 == 2u;
+                        sc_19 = v_335;
                     }
                     if (sc_19) {
                         TSize_ret_4 = 2u;
                         break;
                     }
-                    v_335 = v_192 == 6u;
-                    if (v_335) {
-                        sc_20 = v_335;
-                    } else {
-                        v_336 = v_192 == 7u;
+                    v_336 = v_193 == 6u;
+                    if (v_336) {
                         sc_20 = v_336;
+                    } else {
+                        v_337 = v_193 == 7u;
+                        sc_20 = v_337;
                     }
                     if (sc_20) {
                         TSize_ret_4 = 1u;
                         break;
                     }
-                    v_337 = v_192 == 5u;
-                    if (v_337) {
+                    v_338 = v_193 == 5u;
+                    if (v_338) {
                         TSize_ret_4 = 8u;
                         break;
                     }
@@ -1307,119 +1311,119 @@ kernel void SmSoftmax(
                     break;
                 }
                 while (true) {
-                    v_338 = TSize_ret_4 == 4u;
-                    if (v_338) {
-                        v_339 = v_333 * 4u;
-                        v_340 = v_339 >> 2u;
-                        v_341 = SX.data[v_340];
-                        LoadBits_ret_3 = v_341;
+                    v_339 = TSize_ret_4 == 4u;
+                    if (v_339) {
+                        v_340 = v_334 * 4u;
+                        v_341 = v_340 >> 2u;
+                        v_342 = SX.data[v_341];
+                        LoadBits_ret_3 = v_342;
                         break;
                     }
-                    v_342 = TSize_ret_4 == 2u;
-                    if (v_342) {
-                        v_343 = v_333 >> 1u;
-                        v_344 = v_343 * 4u;
-                        v_345 = v_344 >> 2u;
-                        v_346 = SX.data[v_345];
-                        v_347 = v_333 & 1u;
-                        v_348 = v_347 * 16u;
-                        v_349 = v_348 & 31u;
-                        v_350 = v_346 >> ((v_349 & 31u));
-                        v_351 = v_350 & 65535u;
-                        LoadBits_ret_3 = v_351;
+                    v_343 = TSize_ret_4 == 2u;
+                    if (v_343) {
+                        v_344 = v_334 >> 1u;
+                        v_345 = v_344 * 4u;
+                        v_346 = v_345 >> 2u;
+                        v_347 = SX.data[v_346];
+                        v_348 = v_334 & 1u;
+                        v_349 = v_348 * 16u;
+                        v_350 = v_349 & 31u;
+                        v_351 = v_347 >> ((v_350 & 31u));
+                        v_352 = v_351 & 65535u;
+                        LoadBits_ret_3 = v_352;
                         break;
                     }
-                    v_352 = v_333 >> 2u;
-                    v_353 = v_352 * 4u;
-                    v_354 = v_353 >> 2u;
-                    v_355 = SX.data[v_354];
-                    v_356 = v_333 & 3u;
-                    v_357 = v_356 * 8u;
-                    v_358 = v_357 & 31u;
-                    v_359 = v_355 >> ((v_358 & 31u));
-                    v_360 = v_359 & 255u;
-                    LoadBits_ret_3 = v_360;
+                    v_353 = v_334 >> 2u;
+                    v_354 = v_353 * 4u;
+                    v_355 = v_354 >> 2u;
+                    v_356 = SX.data[v_355];
+                    v_357 = v_334 & 3u;
+                    v_358 = v_357 * 8u;
+                    v_359 = v_358 & 31u;
+                    v_360 = v_356 >> ((v_359 & 31u));
+                    v_361 = v_360 & 255u;
+                    LoadBits_ret_3 = v_361;
                     break;
                 }
                 while (true) {
-                    if (v_193) {
+                    if (v_194) {
                         while (true) {
-                            v_361 = LoadBits_ret_3 & 32768u;
-                            v_362 = v_361 << 16u;
-                            v_363 = LoadBits_ret_3 >> 10u;
-                            v_364 = v_363 & 31u;
-                            v_365 = LoadBits_ret_3 & 1023u;
-                            v_366 = v_364 == 31u;
-                            if (v_366) {
-                                v_367 = v_362 | 2139095040u;
-                                v_368 = v_365 << 13u;
-                                v_369 = v_367 | v_368;
-                                v_370 = as_type<float>(v_369);
-                                HalfToFloat_ret_3 = v_370;
+                            v_362 = LoadBits_ret_3 & 32768u;
+                            v_363 = v_362 << 16u;
+                            v_364 = LoadBits_ret_3 >> 10u;
+                            v_365 = v_364 & 31u;
+                            v_366 = LoadBits_ret_3 & 1023u;
+                            v_367 = v_365 == 31u;
+                            if (v_367) {
+                                v_368 = v_363 | 2139095040u;
+                                v_369 = v_366 << 13u;
+                                v_370 = v_368 | v_369;
+                                v_371 = as_type<float>(v_370);
+                                HalfToFloat_ret_3 = v_371;
                                 break;
                             }
-                            v_371 = v_364 == 0u;
-                            if (v_371) {
-                                v_372 = v_365 == 0u;
-                                if (v_372) {
-                                    v_373 = as_type<float>(v_362);
-                                    HalfToFloat_ret_3 = v_373;
+                            v_372 = v_365 == 0u;
+                            if (v_372) {
+                                v_373 = v_366 == 0u;
+                                if (v_373) {
+                                    v_374 = as_type<float>(v_363);
+                                    HalfToFloat_ret_3 = v_374;
                                     break;
                                 }
-                                v_374 = float(v_365);
-                                v_375 = v_374 * (5.9604645e-08f);
-                                v_376 = as_type<uint>(v_375);
-                                v_377 = v_376 | v_362;
-                                v_378 = as_type<float>(v_377);
-                                HalfToFloat_ret_3 = v_378;
+                                v_375 = float(v_366);
+                                v_376 = v_375 * (5.9604645e-08f);
+                                v_377 = as_type<uint>(v_376);
+                                v_378 = v_377 | v_363;
+                                v_379 = as_type<float>(v_378);
+                                HalfToFloat_ret_3 = v_379;
                                 break;
                             }
-                            v_379 = v_364 + 112u;
-                            v_380 = v_379 << 23u;
-                            v_381 = v_362 | v_380;
-                            v_382 = v_365 << 13u;
-                            v_383 = v_381 | v_382;
-                            v_384 = as_type<float>(v_383);
-                            HalfToFloat_ret_3 = v_384;
+                            v_380 = v_365 + 112u;
+                            v_381 = v_380 << 23u;
+                            v_382 = v_363 | v_381;
+                            v_383 = v_366 << 13u;
+                            v_384 = v_382 | v_383;
+                            v_385 = as_type<float>(v_384);
+                            HalfToFloat_ret_3 = v_385;
                             break;
                         }
                         BitsToFloat_ret_3 = HalfToFloat_ret_3;
                         break;
                     }
-                    v_385 = v_192 == 2u;
-                    if (v_385) {
-                        v_386 = LoadBits_ret_3 << 16u;
-                        v_387 = as_type<float>(v_386);
-                        BitsToFloat_ret_3 = v_387;
+                    v_386 = v_193 == 2u;
+                    if (v_386) {
+                        v_387 = LoadBits_ret_3 << 16u;
+                        v_388 = as_type<float>(v_387);
+                        BitsToFloat_ret_3 = v_388;
                         break;
                     }
-                    v_388 = as_type<float>(LoadBits_ret_3);
-                    BitsToFloat_ret_3 = v_388;
+                    v_389 = as_type<float>(LoadBits_ret_3);
+                    BitsToFloat_ret_3 = v_389;
                     break;
                 }
-                v_389 = BitsToFloat_ret_3 - cond_4;
-                v_390 = sp.isLog;
-                v_391 = v_390 != 0u;
-                if (v_391) {
-                    v_392 = v_389 - v_191;
-                    cond_6 = v_392;
+                v_390 = BitsToFloat_ret_3 - cond_4;
+                v_391 = sp.isLog;
+                v_392 = v_391 != 0u;
+                if (v_392) {
+                    v_393 = v_390 - v_192;
+                    cond_6 = v_393;
                 } else {
-                    v_393 = exp(v_389);
-                    v_394 = v_393 / v_190;
-                    cond_6 = v_394;
+                    v_394 = exp(v_390);
+                    v_395 = v_394 / v_191;
+                    cond_6 = v_395;
                 }
                 r_1 = cond_6;
             } else {
                 r_1 = as_type<float>(2143289344u);
             }
-            v_395 = k_3 * v_11;
-            v_396 = v_21 + v_395;
-            v_397 = v_396 * 4u;
-            v_398 = v_397 >> 2u;
-            v_399 = as_type<uint>(r_1);
-            SO.data[v_398] = v_399;
-            v_400 = k_3 + 256u;
-            k_3 = v_400;
+            v_396 = k_3 * v_12;
+            v_397 = v_22 + v_396;
+            v_398 = v_397 * 4u;
+            v_399 = v_398 >> 2u;
+            v_400 = as_type<uint>(r_1);
+            SO.data[v_399] = v_400;
+            v_401 = k_3 + 256u;
+            k_3 = v_401;
         }
         break;
     }

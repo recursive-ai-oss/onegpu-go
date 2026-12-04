@@ -4,6 +4,7 @@ package ffi
 
 import (
 	"errors"
+	"math"
 	"sync"
 	"unsafe"
 )
@@ -47,6 +48,7 @@ type ffiFrame struct {
 	flts   [8]uint64
 	x8     uintptr // indirect result address (AAPCS64 x8)
 	stack  [MaxArgs]uintptr
+	fret2  uint64 // d1 after the call (second member of a returned two-double structure)
 }
 
 // Frames live on the heap (which does not move) and are reused.
@@ -76,6 +78,36 @@ func callRawS(fn, sret uintptr, args []uintptr, floats []float32) uintptr {
 	r := f.ret
 	ffiFrames.Put(f)
 	return r
+}
+
+// CallD is Call for a callee whose floating-point arguments are float64 (setClearDepth:, a MTLClearColor passed as four
+// doubles in d0-d3, a CGSize in d0-d1). It returns the integer result register and d0 and d1 of the result, which hold
+// a returned double or the two members of a returned CGSize (an HFA comes back in d0-d3, AAPCS64 6.9). The arguments
+// must hold no Go pointers.
+func CallD(fn uintptr, args []uintptr, doubles []float64) (r uintptr, d0, d1 float64) {
+	if fn == 0 {
+		panic("ffi: call of nil function")
+	}
+	if len(args) > MaxArgs || len(doubles) > 8 {
+		panic("ffi: too many arguments")
+	}
+	f := ffiFrames.Get().(*ffiFrame)
+	f.fn = fn
+	f.nstack = 0
+	f.x8 = 0
+	f.ints = [8]uintptr{}
+	n := copy(f.ints[:ffiNReg], args)
+	if len(args) > n {
+		f.nstack = uintptr(copy(f.stack[:], args[n:]))
+	}
+	f.flts = [8]uint64{}
+	for i, v := range doubles {
+		f.flts[i] = math.Float64bits(v)
+	}
+	ffiSyscall(ffiTrampAddr(), uintptr(unsafe.Pointer(f)), 0, 0)
+	r, d0, d1 = f.ret, math.Float64frombits(f.fret), math.Float64frombits(f.fret2)
+	ffiFrames.Put(f)
+	return r, d0, d1
 }
 
 // CallS is Call for a callee that returns a structure larger than 16 bytes: AAPCS64 passes the address of the result

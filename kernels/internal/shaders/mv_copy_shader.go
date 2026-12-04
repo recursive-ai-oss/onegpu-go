@@ -27,35 +27,19 @@ type MvCopyPushConstants struct {
 // MvCopyPushConstantsSize is the size of MvCopyPushConstants in bytes.
 const MvCopyPushConstantsSize = 80
 
-// Binding constants of the StorageBuffer CX: Vulkan set 0 binding 0.
-const (
-	MvCopyCXSet          = 0
-	MvCopyCXBinding      = 0
-	MvCopyCXCount        = 1
-	MvCopyCXKind         = shader.StorageBuffer
-	MvCopyCXMSLIndex     = 1
-	MvCopyCXDXILSpace    = 0
-	MvCopyCXDXILRegister = 0
-)
+// MvCopyCXBinding says where the StorageBuffer CX binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var MvCopyCXBinding = shader.Resource{Name: "CX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer CO: Vulkan set 0 binding 2.
-const (
-	MvCopyCOSet          = 0
-	MvCopyCOBinding      = 2
-	MvCopyCOCount        = 1
-	MvCopyCOKind         = shader.StorageBuffer
-	MvCopyCOMSLIndex     = 2
-	MvCopyCODXILSpace    = 0
-	MvCopyCODXILRegister = 2
-)
+// MvCopyCOBinding says where the StorageBuffer CO binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var MvCopyCOBinding = shader.Resource{Name: "CO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
 // MvCopyBindings lists every resource of the shader in declaration order, with the stages that use each.
 var MvCopyBindings = []shader.Resource{
-	{Name: "CX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "CO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
+	MvCopyCXBinding,
+	MvCopyCOBinding,
 }
 
-// MvCopyReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// MvCopyReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var MvCopyReflectionJSON = genMvCopyBlob0
 
 // MvCopyPushConstantsBlock says how the push-constant block cp is delivered on each target.

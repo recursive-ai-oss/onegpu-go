@@ -27,7 +27,11 @@ func mtlCapabilities(id objc.ID) driver.Capabilities {
 	c.MaxArrayLayers = 2048
 	c.MaxResourceArrayCount = 128
 	c.MaxAnisotropy = 16
-	c.MultiDrawIndirect = false
+	// Indirect draws are issued one record at a time, so several per call work; Apple GPUs take a base instance in the record.
+	c.MultiDrawIndirect = true
+	c.IndirectFirstInstance = true
+	// Metal outlines triangles (MTLTriangleFillModeLines) but cannot fill them as points.
+	c.FillModeNonSolid = true
 	c.DepthClamp = true
 	c.DepthBiasClamp = true
 

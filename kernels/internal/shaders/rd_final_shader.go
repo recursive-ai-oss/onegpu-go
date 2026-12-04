@@ -33,35 +33,19 @@ type RdFinalPushConstants struct {
 // RdFinalPushConstantsSize is the size of RdFinalPushConstants in bytes.
 const RdFinalPushConstantsSize = 112
 
-// Binding constants of the StorageBuffer FP: Vulkan set 0 binding 1.
-const (
-	RdFinalFPSet          = 0
-	RdFinalFPBinding      = 1
-	RdFinalFPCount        = 1
-	RdFinalFPKind         = shader.StorageBuffer
-	RdFinalFPMSLIndex     = 1
-	RdFinalFPDXILSpace    = 0
-	RdFinalFPDXILRegister = 1
-)
+// RdFinalFPBinding says where the StorageBuffer FP binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var RdFinalFPBinding = shader.Resource{Name: "FP", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
-// Binding constants of the StorageBuffer FO: Vulkan set 0 binding 2.
-const (
-	RdFinalFOSet          = 0
-	RdFinalFOBinding      = 2
-	RdFinalFOCount        = 1
-	RdFinalFOKind         = shader.StorageBuffer
-	RdFinalFOMSLIndex     = 2
-	RdFinalFODXILSpace    = 0
-	RdFinalFODXILRegister = 2
-)
+// RdFinalFOBinding says where the StorageBuffer FO binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var RdFinalFOBinding = shader.Resource{Name: "FO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
 // RdFinalBindings lists every resource of the shader in declaration order, with the stages that use each.
 var RdFinalBindings = []shader.Resource{
-	{Name: "FP", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
-	{Name: "FO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
+	RdFinalFPBinding,
+	RdFinalFOBinding,
 }
 
-// RdFinalReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// RdFinalReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var RdFinalReflectionJSON = genRdFinalBlob0
 
 // RdFinalPushConstantsBlock says how the push-constant block rp is delivered on each target.
