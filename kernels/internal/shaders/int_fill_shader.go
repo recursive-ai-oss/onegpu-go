@@ -32,23 +32,15 @@ type IntFillPushConstants struct {
 // IntFillPushConstantsSize is the size of IntFillPushConstants in bytes.
 const IntFillPushConstantsSize = 120
 
-// Binding constants of the StorageBuffer IO: Vulkan set 0 binding 2.
-const (
-	IntFillIOSet          = 0
-	IntFillIOBinding      = 2
-	IntFillIOCount        = 1
-	IntFillIOKind         = shader.StorageBuffer
-	IntFillIOMSLIndex     = 1
-	IntFillIODXILSpace    = 0
-	IntFillIODXILRegister = 2
-)
+// IntFillIOBinding says where the StorageBuffer IO binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var IntFillIOBinding = shader.Resource{Name: "IO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
 // IntFillBindings lists every resource of the shader in declaration order, with the stages that use each.
 var IntFillBindings = []shader.Resource{
-	{Name: "IO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
+	IntFillIOBinding,
 }
 
-// IntFillReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// IntFillReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var IntFillReflectionJSON = genIntFillBlob0
 
 // IntFillPushConstantsBlock says how the push-constant block ip is delivered on each target.

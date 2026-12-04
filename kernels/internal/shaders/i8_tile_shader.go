@@ -45,107 +45,43 @@ type I8TilePushConstants struct {
 // I8TilePushConstantsSize is the size of I8TilePushConstants in bytes.
 const I8TilePushConstantsSize = 112
 
-// Binding constants of the StorageBuffer IA: Vulkan set 0 binding 0.
-const (
-	I8TileIASet          = 0
-	I8TileIABinding      = 0
-	I8TileIACount        = 1
-	I8TileIAKind         = shader.StorageBuffer
-	I8TileIAMSLIndex     = 1
-	I8TileIADXILSpace    = 0
-	I8TileIADXILRegister = 0
-)
+// I8TileIABinding says where the StorageBuffer IA binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var I8TileIABinding = shader.Resource{Name: "IA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer IB: Vulkan set 0 binding 1.
-const (
-	I8TileIBSet          = 0
-	I8TileIBBinding      = 1
-	I8TileIBCount        = 1
-	I8TileIBKind         = shader.StorageBuffer
-	I8TileIBMSLIndex     = 2
-	I8TileIBDXILSpace    = 0
-	I8TileIBDXILRegister = 1
-)
+// I8TileIBBinding says where the StorageBuffer IB binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var I8TileIBBinding = shader.Resource{Name: "IB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
-// Binding constants of the StorageBuffer IC: Vulkan set 0 binding 2.
-const (
-	I8TileICSet          = 0
-	I8TileICBinding      = 2
-	I8TileICCount        = 1
-	I8TileICKind         = shader.StorageBuffer
-	I8TileICMSLIndex     = 3
-	I8TileICDXILSpace    = 0
-	I8TileICDXILRegister = 2
-)
+// I8TileICBinding says where the StorageBuffer IC binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var I8TileICBinding = shader.Resource{Name: "IC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
-// Binding constants of the StorageBuffer IZA: Vulkan set 0 binding 3.
-const (
-	I8TileIZASet          = 0
-	I8TileIZABinding      = 3
-	I8TileIZACount        = 1
-	I8TileIZAKind         = shader.StorageBuffer
-	I8TileIZAMSLIndex     = 4
-	I8TileIZADXILSpace    = 0
-	I8TileIZADXILRegister = 3
-)
+// I8TileIZABinding says where the StorageBuffer IZA binds on each selected target (Vulkan set 0 binding 3). Treat it as read-only.
+var I8TileIZABinding = shader.Resource{Name: "IZA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}}
 
-// Binding constants of the StorageBuffer IZB: Vulkan set 0 binding 4.
-const (
-	I8TileIZBSet          = 0
-	I8TileIZBBinding      = 4
-	I8TileIZBCount        = 1
-	I8TileIZBKind         = shader.StorageBuffer
-	I8TileIZBMSLIndex     = 5
-	I8TileIZBDXILSpace    = 0
-	I8TileIZBDXILRegister = 4
-)
+// I8TileIZBBinding says where the StorageBuffer IZB binds on each selected target (Vulkan set 0 binding 4). Treat it as read-only.
+var I8TileIZBBinding = shader.Resource{Name: "IZB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 4}, shader.MSL: {Valid: true, Set: 0, Binding: 5}, shader.WGSL: {Valid: true, Set: 0, Binding: 4}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 4}}}
 
-// Binding constants of the StorageBuffer IBI: Vulkan set 0 binding 5.
-const (
-	I8TileIBISet          = 0
-	I8TileIBIBinding      = 5
-	I8TileIBICount        = 1
-	I8TileIBIKind         = shader.StorageBuffer
-	I8TileIBIMSLIndex     = 6
-	I8TileIBIDXILSpace    = 0
-	I8TileIBIDXILRegister = 5
-)
+// I8TileIBIBinding says where the StorageBuffer IBI binds on each selected target (Vulkan set 0 binding 5). Treat it as read-only.
+var I8TileIBIBinding = shader.Resource{Name: "IBI", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 5}, shader.MSL: {Valid: true, Set: 0, Binding: 6}, shader.WGSL: {Valid: true, Set: 0, Binding: 5}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 5}}}
 
-// Binding constants of the StorageBuffer ISC: Vulkan set 0 binding 6.
-const (
-	I8TileISCSet          = 0
-	I8TileISCBinding      = 6
-	I8TileISCCount        = 1
-	I8TileISCKind         = shader.StorageBuffer
-	I8TileISCMSLIndex     = 7
-	I8TileISCDXILSpace    = 0
-	I8TileISCDXILRegister = 6
-)
+// I8TileISCBinding says where the StorageBuffer ISC binds on each selected target (Vulkan set 0 binding 6). Treat it as read-only.
+var I8TileISCBinding = shader.Resource{Name: "ISC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 6}, shader.MSL: {Valid: true, Set: 0, Binding: 7}, shader.WGSL: {Valid: true, Set: 0, Binding: 6}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 6}}}
 
-// Binding constants of the StorageBuffer IFB: Vulkan set 0 binding 7.
-const (
-	I8TileIFBSet          = 0
-	I8TileIFBBinding      = 7
-	I8TileIFBCount        = 1
-	I8TileIFBKind         = shader.StorageBuffer
-	I8TileIFBMSLIndex     = 8
-	I8TileIFBDXILSpace    = 0
-	I8TileIFBDXILRegister = 7
-)
+// I8TileIFBBinding says where the StorageBuffer IFB binds on each selected target (Vulkan set 0 binding 7). Treat it as read-only.
+var I8TileIFBBinding = shader.Resource{Name: "IFB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 7}, shader.MSL: {Valid: true, Set: 0, Binding: 8}, shader.WGSL: {Valid: true, Set: 0, Binding: 7}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 7}}}
 
 // I8TileBindings lists every resource of the shader in declaration order, with the stages that use each.
 var I8TileBindings = []shader.Resource{
-	{Name: "IA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "IB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
-	{Name: "IC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
-	{Name: "IZA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}},
-	{Name: "IZB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 4}, shader.MSL: {Valid: true, Set: 0, Binding: 5}, shader.WGSL: {Valid: true, Set: 0, Binding: 4}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 4}}},
-	{Name: "IBI", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 5}, shader.MSL: {Valid: true, Set: 0, Binding: 6}, shader.WGSL: {Valid: true, Set: 0, Binding: 5}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 5}}},
-	{Name: "ISC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 6}, shader.MSL: {Valid: true, Set: 0, Binding: 7}, shader.WGSL: {Valid: true, Set: 0, Binding: 6}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 6}}},
-	{Name: "IFB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 7}, shader.MSL: {Valid: true, Set: 0, Binding: 8}, shader.WGSL: {Valid: true, Set: 0, Binding: 7}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 7}}},
+	I8TileIABinding,
+	I8TileIBBinding,
+	I8TileICBinding,
+	I8TileIZABinding,
+	I8TileIZBBinding,
+	I8TileIBIBinding,
+	I8TileISCBinding,
+	I8TileIFBBinding,
 }
 
-// I8TileReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// I8TileReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var I8TileReflectionJSON = genI8TileBlob0
 
 // I8TilePushConstantsBlock says how the push-constant block ip is delivered on each target.

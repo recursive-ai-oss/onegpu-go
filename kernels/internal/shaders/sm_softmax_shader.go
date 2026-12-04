@@ -25,35 +25,19 @@ type SmSoftmaxPushConstants struct {
 // SmSoftmaxPushConstantsSize is the size of SmSoftmaxPushConstants in bytes.
 const SmSoftmaxPushConstantsSize = 32
 
-// Binding constants of the StorageBuffer SX: Vulkan set 0 binding 0.
-const (
-	SmSoftmaxSXSet          = 0
-	SmSoftmaxSXBinding      = 0
-	SmSoftmaxSXCount        = 1
-	SmSoftmaxSXKind         = shader.StorageBuffer
-	SmSoftmaxSXMSLIndex     = 1
-	SmSoftmaxSXDXILSpace    = 0
-	SmSoftmaxSXDXILRegister = 0
-)
+// SmSoftmaxSXBinding says where the StorageBuffer SX binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var SmSoftmaxSXBinding = shader.Resource{Name: "SX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer SO: Vulkan set 0 binding 2.
-const (
-	SmSoftmaxSOSet          = 0
-	SmSoftmaxSOBinding      = 2
-	SmSoftmaxSOCount        = 1
-	SmSoftmaxSOKind         = shader.StorageBuffer
-	SmSoftmaxSOMSLIndex     = 2
-	SmSoftmaxSODXILSpace    = 0
-	SmSoftmaxSODXILRegister = 2
-)
+// SmSoftmaxSOBinding says where the StorageBuffer SO binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var SmSoftmaxSOBinding = shader.Resource{Name: "SO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
 // SmSoftmaxBindings lists every resource of the shader in declaration order, with the stages that use each.
 var SmSoftmaxBindings = []shader.Resource{
-	{Name: "SX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "SO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
+	SmSoftmaxSXBinding,
+	SmSoftmaxSOBinding,
 }
 
-// SmSoftmaxReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// SmSoftmaxReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var SmSoftmaxReflectionJSON = genSmSoftmaxBlob0
 
 // SmSoftmaxPushConstantsBlock says how the push-constant block sp is delivered on each target.

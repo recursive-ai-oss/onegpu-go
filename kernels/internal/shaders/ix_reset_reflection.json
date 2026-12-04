@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "source": "ix_reset.hlsl",
+  "targets": ["SpirV", "Msl", "Wgsl", "Ir", "Dxil"],
+  "resources": [
+    {
+      "name": "XS",
+      "kind": "StorageBuffer",
+      "hlslType": "RWByteAddressBuffer",
+      "resourceType": "RWByteAddressBuffer",
+      "count": 1,
+      "stages": ["Compute"],
+      "slots": [
+        {
+          "target": "SpirV",
+          "set": 0,
+          "binding": 0
+        },
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 0
+        },
+        {
+          "target": "Wgsl",
+          "set": 0,
+          "binding": 0
+        },
+        {
+          "target": "Ir",
+          "set": 0,
+          "binding": 0
+        },
+        {
+          "target": "Dxil",
+          "set": 0,
+          "binding": 0
+        }
+      ]
+    }
+  ],
+  "pushConstants": [],
+  "entryPoints": [
+    {
+      "name": "IxReset",
+      "stage": "Compute",
+      "workgroupSize": [1, 1, 1],
+      "inputs": [],
+      "outputs": [],
+      "usedResources": ["XS"]
+    }
+  ]
+}

@@ -45,51 +45,27 @@ type CoopGemmF16PushConstants struct {
 // CoopGemmF16PushConstantsSize is the size of CoopGemmF16PushConstants in bytes.
 const CoopGemmF16PushConstantsSize = 112
 
-// Binding constants of the StorageBuffer GA: Vulkan set 0 binding 0.
-const (
-	CoopGemmF16GASet      = 0
-	CoopGemmF16GABinding  = 0
-	CoopGemmF16GACount    = 1
-	CoopGemmF16GAKind     = shader.StorageBuffer
-	CoopGemmF16GAMSLIndex = 1
-)
+// CoopGemmF16GABinding says where the StorageBuffer GA binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var CoopGemmF16GABinding = shader.Resource{Name: "GA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}}}
 
-// Binding constants of the StorageBuffer GB: Vulkan set 0 binding 1.
-const (
-	CoopGemmF16GBSet      = 0
-	CoopGemmF16GBBinding  = 1
-	CoopGemmF16GBCount    = 1
-	CoopGemmF16GBKind     = shader.StorageBuffer
-	CoopGemmF16GBMSLIndex = 2
-)
+// CoopGemmF16GBBinding says where the StorageBuffer GB binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var CoopGemmF16GBBinding = shader.Resource{Name: "GB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}}}
 
-// Binding constants of the StorageBuffer GC: Vulkan set 0 binding 2.
-const (
-	CoopGemmF16GCSet      = 0
-	CoopGemmF16GCBinding  = 2
-	CoopGemmF16GCCount    = 1
-	CoopGemmF16GCKind     = shader.StorageBuffer
-	CoopGemmF16GCMSLIndex = 3
-)
+// CoopGemmF16GCBinding says where the StorageBuffer GC binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var CoopGemmF16GCBinding = shader.Resource{Name: "GC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}}}
 
-// Binding constants of the StorageBuffer GBias: Vulkan set 0 binding 3.
-const (
-	CoopGemmF16GBiasSet      = 0
-	CoopGemmF16GBiasBinding  = 3
-	CoopGemmF16GBiasCount    = 1
-	CoopGemmF16GBiasKind     = shader.StorageBuffer
-	CoopGemmF16GBiasMSLIndex = 4
-)
+// CoopGemmF16GBiasBinding says where the StorageBuffer GBias binds on each selected target (Vulkan set 0 binding 3). Treat it as read-only.
+var CoopGemmF16GBiasBinding = shader.Resource{Name: "GBias", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}}}
 
 // CoopGemmF16Bindings lists every resource of the shader in declaration order, with the stages that use each.
 var CoopGemmF16Bindings = []shader.Resource{
-	{Name: "GA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}}},
-	{Name: "GB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}}},
-	{Name: "GC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}}},
-	{Name: "GBias", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}}},
+	CoopGemmF16GABinding,
+	CoopGemmF16GBBinding,
+	CoopGemmF16GCBinding,
+	CoopGemmF16GBiasBinding,
 }
 
-// CoopGemmF16ReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// CoopGemmF16ReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var CoopGemmF16ReflectionJSON = genCoopGemmF16Blob0
 
 // CoopGemmF16PushConstantsBlock says how the push-constant block gp is delivered on each target.
