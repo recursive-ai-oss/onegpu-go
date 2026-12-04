@@ -43,15 +43,16 @@ uint Bin32(uint op, uint ua, uint ub) {
         if (b == 0) return 0;
         if (b == -1) return 0u - ua;
         return uint(a / b);
+    // The remainder is a - (a / b) * b: some drivers (NVIDIA 595) answer a signed `%` as if both operands were unsigned.
     case I_MOD: {
         if (b == 0 || b == -1) return 0;
-        int r = a % b;
+        int r = a - (a / b) * b;
         if (r != 0 && ((r < 0) != (b < 0))) r += b;
         return uint(r);
     }
     case I_FMOD:
         if (b == 0 || b == -1) return 0;
-        return uint(a % b);
+        return uint(a - (a / b) * b);
     case I_MIN: return uint(min(a, b));
     }
     return uint(max(a, b));

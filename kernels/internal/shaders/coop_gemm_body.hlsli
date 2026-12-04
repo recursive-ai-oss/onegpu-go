@@ -1,0 +1,108 @@
+// Matrix-hardware GEMM body shared by the float16 and bfloat16 entry points: C = alpha * op(A) * op(B) + beta * C
+// with 16-bit inputs and float32 products, sums and C. One 64 x 64 tile of C per workgroup of four 32-wide
+// subgroups; each subgroup owns a 32 x 32 quarter held as four 16 x 16 accumulators and walks k in steps of 32
+// through two workgroup-memory tiles (rows padded so successive rows start in different banks). Operands are
+// staged element by element so any leading dimension, offset or transpose works; edges are zero-filled.
+// The sums run in the hardware's order, so this variant is not bit-equal to the portable tile.
+struct GemmParams {
+    uint ty; uint m; uint n; uint k;
+    uint batch; uint flags; float alpha; float beta;
+    uint lda; uint ldb; uint ldc; uint oa;
+    uint ob; uint oc; uint sa; uint sb;
+    uint sc; uint hasBias; uint biasOff; uint biasRow;
+    uint act; float p0; float p1; uint gridX;
+    uint tilesM; uint tilesN; uint pad0; uint pad1;
+};
+[[vk::push_constant]] GemmParams gp;
+[[vk::binding(0, 0)]] RWByteAddressBuffer GA;
+[[vk::binding(1, 0)]] RWByteAddressBuffer GB;
+[[vk::binding(2, 0)]] RWByteAddressBuffer GC;
+[[vk::binding(3, 0)]] RWByteAddressBuffer GBias;
+
+#define AS_LD 40
+#define BS_LD 72
+
+groupshared ET As[64 * AS_LD];
+groupshared ET Bs[32 * BS_LD];
+groupshared float Cs[4 * 32 * 32];
+
+typedef CooperativeMatrix<ET, 16, 16, MatrixUse::A> MatA;
+typedef CooperativeMatrix<ET, 16, 16, MatrixUse::B> MatB;
+typedef CooperativeMatrix<float, 16, 16, MatrixUse::Accumulator> MatC;
+
+void GemmCoopMain(uint3 gid, uint t) {
+    uint g = gid.y * gp.gridX + gid.x;
+    uint per = gp.tilesM * gp.tilesN;
+    uint b = g / per;
+    uint r = g % per;
+    uint mt = r / gp.tilesN;
+    uint nt = r % gp.tilesN;
+    // Whole workgroups leave together, so the barriers below stay uniform.
+    if (b >= gp.batch) return;
+    uint sg = t / 32;
+    uint sy = sg / 2, sx = sg % 2;
+    bool ta = (gp.flags & 1u) != 0, tb = (gp.flags & 2u) != 0;
+    uint abase = gp.oa + b * gp.sa, bbase = gp.ob + b * gp.sb, cbase = gp.oc + b * gp.sc;
+
+    MatC acc00 = MatC::Zero();
+    MatC acc01 = MatC::Zero();
+    MatC acc10 = MatC::Zero();
+    MatC acc11 = MatC::Zero();
+
+    for (uint k0 = 0; k0 < gp.k; k0 += 32) {
+        [unroll] for (uint i = 0; i < 16; i++) {
+            uint idx = t + i * 128;
+            uint row = idx / 32, kk = idx % 32;
+            uint gm = mt * 64 + row, gk = k0 + kk;
+            float v = 0.0f;
+            if (gm < gp.m && gk < gp.k) v = LoadF(GA, gp.ty, abase + (ta ? gk * gp.lda + gm : gm * gp.lda + gk));
+            As[row * AS_LD + kk] = (ET)v;
+            uint kb = idx / 64, col = idx % 64;
+            uint gk2 = k0 + kb, gn = nt * 64 + col;
+            float w = 0.0f;
+            if (gk2 < gp.k && gn < gp.n) w = LoadF(GB, gp.ty, bbase + (tb ? gn * gp.ldb + gk2 : gk2 * gp.ldb + gn));
+            Bs[kb * BS_LD + col] = (ET)w;
+        }
+        GroupMemoryBarrierWithGroupSync();
+        [unroll] for (uint s = 0; s < 2; s++) {
+            MatA a0, a1;
+            MatB b0, b1;
+            a0.Load(As, (sy * 32) * AS_LD + s * 16, AS_LD, MatrixLayout::RowMajor);
+            a1.Load(As, (sy * 32 + 16) * AS_LD + s * 16, AS_LD, MatrixLayout::RowMajor);
+            b0.Load(Bs, (s * 16) * BS_LD + sx * 32, BS_LD, MatrixLayout::RowMajor);
+            b1.Load(Bs, (s * 16) * BS_LD + sx * 32 + 16, BS_LD, MatrixLayout::RowMajor);
+            acc00 = MatC::MulAdd(a0, b0, acc00);
+            acc01 = MatC::MulAdd(a0, b1, acc01);
+            acc10 = MatC::MulAdd(a1, b0, acc10);
+            acc11 = MatC::MulAdd(a1, b1, acc11);
+        }
+        GroupMemoryBarrierWithGroupSync();
+    }
+
+    acc00.Store(Cs, sg * 1024, 32, MatrixLayout::RowMajor);
+    acc01.Store(Cs, sg * 1024 + 16, 32, MatrixLayout::RowMajor);
+    acc10.Store(Cs, sg * 1024 + 16 * 32, 32, MatrixLayout::RowMajor);
+    acc11.Store(Cs, sg * 1024 + 16 * 32 + 16, 32, MatrixLayout::RowMajor);
+    GroupMemoryBarrierWithGroupSync();
+
+    for (uint i = 0; i < 32; i++) {
+        uint idx = t + i * 128;
+        uint row = idx / 64, col = idx % 64;
+        uint gm = mt * 64 + row, gn = nt * 64 + col;
+        if (gm < gp.m && gn < gp.n) {
+            float acc = Cs[((row / 32) * 2 + (col / 32)) * 1024 + (row % 32) * 32 + (col % 32)];
+            uint ci = cbase + gm * gp.ldc + gn;
+            precise float v = gp.alpha * acc;
+            if (gp.beta != 0.0f) {
+                precise float cv = gp.beta * asfloat(GC.Load(ci * 4));
+                v = v + cv;
+            }
+            if (gp.hasBias != 0) {
+                precise float bv = asfloat(GBias.Load((gp.biasOff + (gp.biasRow != 0 ? gm : gn)) * 4));
+                v = v + bv;
+            }
+            if (gp.act != U_NONE) v = ApplyUnary(gp.act, v, gp.p0, gp.p1);
+            GC.Store(ci * 4, asuint(v));
+        }
+    }
+}

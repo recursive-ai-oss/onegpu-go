@@ -43,6 +43,7 @@ type engine struct {
 	caps      onegpu.Capabilities
 	cfg       config
 	kernels   map[*shader.Entry]*onegpu.Kernel
+	pinned    map[*shader.Entry]uint32 // entries whose pipeline pins a subgroup size
 	groups    map[groupKey]*cachedGroup
 	retired   []retired
 	created   int
@@ -54,7 +55,7 @@ func newEngine(dev *onegpu.Device, opts []Option) (*engine, error) {
 	if dev == nil {
 		return nil, shapeErr("kernels.New", "device", "is nil")
 	}
-	e := &engine{dev: dev, caps: dev.Capabilities(), cfg: newConfig(opts), kernels: map[*shader.Entry]*onegpu.Kernel{}, groups: map[groupKey]*cachedGroup{}}
+	e := &engine{dev: dev, caps: dev.Capabilities(), cfg: newConfig(opts), kernels: map[*shader.Entry]*onegpu.Kernel{}, pinned: map[*shader.Entry]uint32{}, groups: map[groupKey]*cachedGroup{}}
 	e.maxGroups = e.caps.Compute.MaxWorkgroupCount
 	if e.maxGroups == 0 || e.maxGroups > 65535 {
 		e.maxGroups = 65535
@@ -110,7 +111,11 @@ func (e *engine) kernel(en *shader.Entry) (*onegpu.Kernel, error) {
 	if k, ok := e.kernels[en]; ok {
 		return k, nil
 	}
-	k, err := e.dev.NewKernel(en, onegpu.WithKernelLabel("kernels."+en.Name))
+	opts := []onegpu.KernelOption{onegpu.WithKernelLabel("kernels." + en.Name)}
+	if size := e.pinned[en]; size != 0 {
+		opts = append(opts, onegpu.WithKernelSubgroupSize(size))
+	}
+	k, err := e.dev.NewKernel(en, opts...)
 	if err != nil {
 		return nil, err
 	}

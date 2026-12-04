@@ -19,14 +19,11 @@ float U64ToF32(I64 m) {
     uint top = 63u - lz; // index of the leading one
     if (top < 24u) return float(m.lo);
     uint shift = top - 23u;
-    I64 q;
-    uint rem_hi_bits;
     // q = m >> shift (24 bits), and the discarded bits decide the rounding
     uint qv;
     bool half_set, rest_nonzero;
     if (shift >= 32u) {
         qv = m.hi >> (shift - 32u);
-        uint dropped_hi = shift - 32u == 0 ? 0u : (m.hi & ((1u << (shift - 32u)) - 1u));
         uint halfbit_pos = shift - 1u;
         half_set = halfbit_pos >= 32u ? (((m.hi >> (halfbit_pos - 32u)) & 1u) != 0) : (((m.lo >> halfbit_pos) & 1u) != 0);
         // everything below the half bit

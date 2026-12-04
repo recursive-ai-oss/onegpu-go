@@ -400,24 +400,28 @@ kernel void IntBinary(
     bool sc_15;
     bool v_258;
     int v_259;
-    bool v_260;
-    bool v_261;
+    int v_260;
+    int v_261;
     bool v_262;
     bool v_263;
+    bool v_264;
+    bool v_265;
     bool sc_16;
-    int v_264;
+    int v_266;
     int r_1;
-    uint v_265;
-    bool v_266;
+    uint v_267;
+    bool v_268;
     bool sc_17;
-    bool v_267;
-    int v_268;
-    uint v_269;
+    bool v_269;
     int v_270;
-    uint v_271;
-    uint Bin32_ret_1;
+    int v_271;
     int v_272;
     uint v_273;
+    int v_274;
+    uint v_275;
+    uint Bin32_ret_1;
+    int v_276;
+    uint v_277;
     v = IntBinary_gid;
     v_1 = IntBinary_tid;
     while (true) {
@@ -1144,52 +1148,56 @@ kernel void IntBinary(
                         Bin32_returned = true;
                         break;
                     }
-                    v_259 = v_247 % v_248;
-                    v_260 = v_259 != 0;
-                    if (v_260) {
-                        v_261 = v_259 < 0;
-                        v_262 = v_248 < 0;
-                        v_263 = v_261 != v_262;
-                        sc_16 = v_263;
+                    v_259 = v_247 / v_248;
+                    v_260 = v_259 * v_248;
+                    v_261 = v_247 - v_260;
+                    v_262 = v_261 != 0;
+                    if (v_262) {
+                        v_263 = v_261 < 0;
+                        v_264 = v_248 < 0;
+                        v_265 = v_263 != v_264;
+                        sc_16 = v_265;
                     } else {
-                        sc_16 = v_260;
+                        sc_16 = v_262;
                     }
                     if (sc_16) {
-                        v_264 = v_259 + v_248;
-                        r_1 = v_264;
+                        v_266 = v_261 + v_248;
+                        r_1 = v_266;
                     } else {
-                        r_1 = v_259;
+                        r_1 = v_261;
                     }
-                    v_265 = uint(r_1);
-                    Bin32_ret = v_265;
+                    v_267 = uint(r_1);
+                    Bin32_ret = v_267;
                     Bin32_returned = true;
                     break;
                 }
                 case 5u:
                 {
-                    v_266 = v_248 == 0;
-                    if (v_266) {
-                        sc_17 = v_266;
+                    v_268 = v_248 == 0;
+                    if (v_268) {
+                        sc_17 = v_268;
                     } else {
-                        v_267 = v_248 == ((-1));
-                        sc_17 = v_267;
+                        v_269 = v_248 == ((-1));
+                        sc_17 = v_269;
                     }
                     if (sc_17) {
                         Bin32_ret = 0u;
                         Bin32_returned = true;
                         break;
                     }
-                    v_268 = v_247 % v_248;
-                    v_269 = uint(v_268);
-                    Bin32_ret = v_269;
+                    v_270 = v_247 / v_248;
+                    v_271 = v_270 * v_248;
+                    v_272 = v_247 - v_271;
+                    v_273 = uint(v_272);
+                    Bin32_ret = v_273;
                     Bin32_returned = true;
                     break;
                 }
                 case 6u:
                 {
-                    v_270 = min(v_247, v_248);
-                    v_271 = uint(v_270);
-                    Bin32_ret = v_271;
+                    v_274 = min(v_247, v_248);
+                    v_275 = uint(v_274);
+                    Bin32_ret = v_275;
                     Bin32_returned = true;
                     break;
                 }
@@ -1198,9 +1206,9 @@ kernel void IntBinary(
                     Bin32_ret_1 = Bin32_ret;
                     break;
                 }
-                v_272 = max(v_247, v_248);
-                v_273 = uint(v_272);
-                Bin32_ret_1 = v_273;
+                v_276 = max(v_247, v_248);
+                v_277 = uint(v_276);
+                Bin32_ret_1 = v_277;
                 break;
             }
             IO.data[v_239] = Bin32_ret_1;

@@ -795,48 +795,52 @@ fn IntBinary(@builtin(workgroup_id) a_IntBinary_gid: vec3<u32>, @builtin(local_i
               p10 = true;
               break;
             }
-            let v347 = v335 % v336;
-            let v348 = (v347 != 0i);
-            if v348 {
-              let v349 = (v347 < 0i);
-              let v350 = (v336 < 0i);
-              let v351 = (v349 != v350);
-              p7 = v351;
+            let v347 = v335 / v336;
+            let v348 = v347 * v336;
+            let v349 = v335 - v348;
+            let v350 = (v349 != 0i);
+            if v350 {
+              let v351 = (v349 < 0i);
+              let v352 = (v336 < 0i);
+              let v353 = (v351 != v352);
+              p7 = v353;
             } else {
-              p7 = v348;
+              p7 = v350;
             }
             if p7 {
-              let v352 = v347 + v336;
-              p8 = v352;
+              let v354 = v349 + v336;
+              p8 = v354;
             } else {
-              p8 = v347;
+              p8 = v349;
             }
-            let v353 = u32(p8);
-            p9 = v353;
+            let v355 = u32(p8);
+            p9 = v355;
             p10 = true;
           }
           case 5u: {
-            let v354 = (v336 == 0i);
-            if v354 {
-              p5 = v354;
+            let v356 = (v336 == 0i);
+            if v356 {
+              p5 = v356;
             } else {
-              let v355 = (v336 == -1i);
-              p5 = v355;
+              let v357 = (v336 == -1i);
+              p5 = v357;
             }
             if p5 {
               p9 = 0u;
               p10 = true;
               break;
             }
-            let v356 = v335 % v336;
-            let v357 = u32(v356);
-            p9 = v357;
+            let v358 = v335 / v336;
+            let v359 = v358 * v336;
+            let v360 = v335 - v359;
+            let v361 = u32(v360);
+            p9 = v361;
             p10 = true;
           }
           case 6u: {
-            let v358 = min(v335, v336);
-            let v359 = u32(v358);
-            p9 = v359;
+            let v362 = min(v335, v336);
+            let v363 = u32(v362);
+            p9 = v363;
             p10 = true;
           }
           default: {
@@ -848,9 +852,9 @@ fn IntBinary(@builtin(workgroup_id) a_IntBinary_gid: vec3<u32>, @builtin(local_i
           p11 = p9;
           break;
         }
-        let v360 = max(v335, v336);
-        let v361 = u32(v360);
-        p11 = v361;
+        let v364 = max(v335, v336);
+        let v365 = u32(v364);
+        p11 = v365;
         break;
       }
       IO[(v327 * 4u) >> 2u] = p11;

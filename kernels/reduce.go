@@ -215,7 +215,7 @@ func (k *Reduce) Reduce(enc *onegpu.Encoder, op ReduceOp, x Tensor, axes []int, 
 	pushRuns(kept)
 	pushRuns(red)
 	// kdims, kstr, rdims, rstr are laid out as four arrays of four; pushRuns wrote dims then strides per list
-	data := reorderRuns(w.b)
+	data := w.b
 	p := scratchBuf
 	if p == nil {
 		p = out.Buffer
@@ -232,9 +232,6 @@ func (k *Reduce) Reduce(enc *onegpu.Encoder, op ReduceOp, x Tensor, axes []int, 
 	}
 	return k.e.record(enc, steps...)
 }
-
-// reorderRuns is the identity: the push block is kdims, kstr, rdims, rstr in that order, as pushRuns wrote it.
-func reorderRuns(b []byte) []byte { return b }
 
 func putU32(b []byte, at int, v uint32) {
 	b[at], b[at+1], b[at+2], b[at+3] = byte(v), byte(v>>8), byte(v>>16), byte(v>>24)

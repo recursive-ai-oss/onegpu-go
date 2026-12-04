@@ -4,7 +4,9 @@ import (
 	"math"
 
 	"recursiveai.org/go/onegpu"
+	"recursiveai.org/go/onegpu/driver"
 	"recursiveai.org/go/onegpu/kernels/internal/shaders"
+	"recursiveai.org/go/oneshader/shader"
 )
 
 // GemmActivation is the activation a [GemmEpilogue] applies after the bias. The functions are those of the
@@ -74,12 +76,16 @@ func (p GemmProblem) Flops() float64 {
 }
 
 // Gemm is the matrix-multiplication family for one element type (float32, float16 or bfloat16 inputs; products,
-// sums and C are float32) and one [Mode]. Each element of C is summed by one invocation in increasing k in float32, with no
-// atomics and no subgroup arithmetic, so two runs on one device and driver give the same bits in both modes.
+// sums and C are float32) and one [Mode]. The portable kernel sums each element of C in one invocation in increasing k in
+// float32, with no atomics and no subgroup arithmetic, so two runs on one device and driver give the same bits; it is the
+// kernel of Deterministic mode and of Float32. In Fast mode Float16 and BFloat16 products run on the device's matrix
+// hardware where it lists a 16 x 16 x 16 shape (see [Gemm.Variant]); the hardware's summation order differs from the
+// portable kernel's, and two runs on one device still agree.
 type Gemm struct {
 	e    *engine
 	elem Type
 	mode Mode
+	coop *shader.Entry // the matrix-hardware kernel when this family uses it, else nil
 }
 
 // NewGemm creates the family. elem is Float32, Float16 or BFloat16.
@@ -94,7 +100,46 @@ func NewGemm(dev *onegpu.Device, elem Type, mode Mode, opts ...Option) (*Gemm, e
 	if err != nil {
 		return nil, err
 	}
-	return &Gemm{e, elem, mode}, nil
+	g := &Gemm{e: e, elem: elem, mode: mode}
+	if mode == Fast && !e.cfg.noMatrixHW {
+		g.coop = e.probeCoop(elem)
+	}
+	return g, nil
+}
+
+// probeCoop returns the cooperative-matrix GEMM entry for a 16-bit element type when the device lists a 16 x 16 x 16
+// product of that type with a float32 accumulator, can give full 32-wide subgroups, and builds the pipeline; nil otherwise,
+// and the portable tile runs. Deterministic mode never uses it: the matrix unit's summation order is the hardware's.
+func (e *engine) probeCoop(elem Type) *shader.Entry {
+	c := &e.caps.Compute
+	var entry *shader.Entry
+	var scalar driver.ScalarType
+	switch elem {
+	case Float16:
+		entry, scalar = shaders.CoopGemmF16GemmCoopF16, driver.ScalarF16
+	case BFloat16:
+		entry, scalar = shaders.CoopGemmBf16GemmCoopBF16, driver.ScalarBF
+	default:
+		return nil
+	}
+	if !c.CooperativeMatrix || !c.FullSubgroups || c.SubgroupMinSize > 32 || c.SubgroupMaxSize < 32 ||
+		(c.SubgroupMinSize != c.SubgroupMaxSize && !c.SubgroupSizeControl) {
+		return nil
+	}
+	listed := false
+	for _, s := range c.CooperativeMatrices {
+		if s.M == 16 && s.N == 16 && s.K == 16 && s.A == scalar && s.B == scalar && s.C == driver.ScalarF32 && s.Result == driver.ScalarF32 && !s.Saturating {
+			listed = true
+		}
+	}
+	if !listed {
+		return nil
+	}
+	e.pinned[entry] = 32
+	if _, err := e.kernel(entry); err != nil {
+		return nil
+	}
+	return entry
 }
 
 // ElementType returns the element type of A and B.
@@ -103,8 +148,14 @@ func (g *Gemm) ElementType() Type { return g.elem }
 // Mode returns the family's mode.
 func (g *Gemm) Mode() Mode { return g.mode }
 
-// Variant names the kernel variant in use: "tiled-64x64x16", the portable 64 x 64 tile with a 16-wide k step.
-func (g *Gemm) Variant() string { return "tiled-64x64x16" }
+// Variant names the kernel variant in use: "tiled-64x64x16", the portable 64 x 64 tile with a 16-wide k step, or
+// "cooperative-matrix" for the matrix-hardware kernel that Fast mode uses for Float16 and BFloat16 where the device has it.
+func (g *Gemm) Variant() string {
+	if g.coop != nil {
+		return "cooperative-matrix"
+	}
+	return "tiled-64x64x16"
+}
 
 // Bindings returns the family's bind-group cache report.
 func (g *Gemm) Bindings() Bindings { return g.e.bindings() }
@@ -327,5 +378,9 @@ func (g *Gemm) step(name string, q GemmProblem, lda, ldb, ldc int, a, b, c, bias
 	w.f32(0)
 	w.f32(0)
 	w.u32(gx, uint32(tilesM), uint32(tilesN), 0, 0)
-	return step{entry: shaders.GmTileGemmTile, bufs: [8]*onegpu.Buffer{a, b, c, bias}, push: w.b, gx: gx, gy: gy}, nil
+	entry := shaders.GmTileGemmTile
+	if g.coop != nil {
+		entry = g.coop
+	}
+	return step{entry: entry, bufs: [8]*onegpu.Buffer{a, b, c, bias}, push: w.b, gx: gx, gy: gy}, nil
 }
