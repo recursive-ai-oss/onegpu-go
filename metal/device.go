@@ -448,6 +448,8 @@ func (d *mtlDevice) encode(cb objc.ID, c driver.Command) error {
 		return nil
 	case driver.ComputePass:
 		return d.encodeCompute(cb, c)
+	case driver.RenderPass:
+		return d.encodeRender(cb, c)
 	}
 	return d.encodeTexture(cb, c)
 }

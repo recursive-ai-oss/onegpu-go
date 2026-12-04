@@ -205,6 +205,9 @@ type ShaderCode struct {
 	Entry    string
 	Code     [NumCodeTargets][]byte
 	Function [NumCodeTargets]string
+	// MSL is the Metal argument table of this stage's function (resource indices differ from stage to stage, since each
+	// stage is compiled on its own); backends that do not run MSL ignore it.
+	MSL MSLInterface
 }
 
 // GraphicsPipelineDesc describes a graphics pipeline. Pixel may be empty (a depth-only pipeline).
