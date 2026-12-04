@@ -62,15 +62,15 @@ const (
 
 // PlPoolBindings lists every resource of the shader in declaration order, with the stages that use each.
 var PlPoolBindings = []shader.Resource{
-	{Name: "PX", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 1, HasDXIL: true, DXILSpace: 0, DXILRegister: 0},
-	{Name: "PO", Kind: shader.StorageBuffer, Set: 0, Binding: 1, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 2, HasDXIL: true, DXILSpace: 0, DXILRegister: 1},
+	{Name: "PX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
+	{Name: "PO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
 }
 
 // PlPoolReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var PlPoolReflectionJSON = genPlPoolBlob0
 
 // PlPoolPushConstantsBlock says how the push-constant block pp is delivered on each target.
-var PlPoolPushConstantsBlock = shader.PushBlock{Name: "pp", Size: 84, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 0, HasWGSL: true, WGSLGroup: 0, WGSLBinding: 2, HasDXIL: true, DXILSpace: 4294967264, DXILRegister: 0}
+var PlPoolPushConstantsBlock = shader.PushBlock{Name: "pp", Size: 84, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.MSL: {Valid: true, Set: 0, Binding: 0}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.DXIL: {Valid: true, Set: 4294967264, Binding: 0}}}
 
 // PlPoolPlPool is the compute entry point PlPool with its compiled code and interface.
 var PlPoolPlPool = &shader.Entry{
@@ -81,10 +81,10 @@ var PlPoolPlPool = &shader.Entry{
 	WGSLFunction: "PlPool",
 	Workgroup:    [3]uint32{256, 1, 1},
 	Used: []shader.Resource{
-		{Name: "PX", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 1, HasDXIL: true, DXILSpace: 0, DXILRegister: 0},
-		{Name: "PO", Kind: shader.StorageBuffer, Set: 0, Binding: 1, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 2, HasDXIL: true, DXILSpace: 0, DXILRegister: 1},
+		{Name: "PX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
+		{Name: "PO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
 	},
-	Push: &shader.PushBlock{Name: "pp", Size: 84, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 0, HasWGSL: true, WGSLGroup: 0, WGSLBinding: 2, HasDXIL: true, DXILSpace: 4294967264, DXILRegister: 0},
+	Push: &shader.PushBlock{Name: "pp", Size: 84, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.MSL: {Valid: true, Set: 0, Binding: 0}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.DXIL: {Valid: true, Set: 4294967264, Binding: 0}}},
 }
 
 // PlPoolPlPoolLayout describes the resources, push constants, vertex input and specialization constants of PlPool for pipeline layouts.

@@ -99,18 +99,18 @@ const (
 
 // NnConvintBindings lists every resource of the shader in declaration order, with the stages that use each.
 var NnConvintBindings = []shader.Resource{
-	{Name: "IX", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 1, HasDXIL: true, DXILSpace: 0, DXILRegister: 0},
-	{Name: "IW", Kind: shader.StorageBuffer, Set: 0, Binding: 1, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 2, HasDXIL: true, DXILSpace: 0, DXILRegister: 1},
-	{Name: "IO", Kind: shader.StorageBuffer, Set: 0, Binding: 2, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 3, HasDXIL: true, DXILSpace: 0, DXILRegister: 2},
-	{Name: "IXZ", Kind: shader.StorageBuffer, Set: 0, Binding: 3, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 4, HasDXIL: true, DXILSpace: 0, DXILRegister: 3},
-	{Name: "IWZ", Kind: shader.StorageBuffer, Set: 0, Binding: 4, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 5, HasDXIL: true, DXILSpace: 0, DXILRegister: 4},
+	{Name: "IX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
+	{Name: "IW", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
+	{Name: "IO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
+	{Name: "IXZ", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}},
+	{Name: "IWZ", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 4}, shader.MSL: {Valid: true, Set: 0, Binding: 5}, shader.WGSL: {Valid: true, Set: 0, Binding: 4}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 4}}},
 }
 
 // NnConvintReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var NnConvintReflectionJSON = genNnConvintBlob0
 
 // NnConvintPushConstantsBlock says how the push-constant block ip is delivered on each target.
-var NnConvintPushConstantsBlock = shader.PushBlock{Name: "ip", Size: 100, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 0, HasWGSL: true, WGSLGroup: 0, WGSLBinding: 5, HasDXIL: true, DXILSpace: 4294967264, DXILRegister: 0}
+var NnConvintPushConstantsBlock = shader.PushBlock{Name: "ip", Size: 100, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.MSL: {Valid: true, Set: 0, Binding: 0}, shader.WGSL: {Valid: true, Set: 0, Binding: 5}, shader.DXIL: {Valid: true, Set: 4294967264, Binding: 0}}}
 
 // NnConvintCiDirect is the compute entry point CiDirect with its compiled code and interface.
 var NnConvintCiDirect = &shader.Entry{
@@ -121,13 +121,13 @@ var NnConvintCiDirect = &shader.Entry{
 	WGSLFunction: "CiDirect",
 	Workgroup:    [3]uint32{256, 1, 1},
 	Used: []shader.Resource{
-		{Name: "IX", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 1, HasDXIL: true, DXILSpace: 0, DXILRegister: 0},
-		{Name: "IW", Kind: shader.StorageBuffer, Set: 0, Binding: 1, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 2, HasDXIL: true, DXILSpace: 0, DXILRegister: 1},
-		{Name: "IO", Kind: shader.StorageBuffer, Set: 0, Binding: 2, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 3, HasDXIL: true, DXILSpace: 0, DXILRegister: 2},
-		{Name: "IXZ", Kind: shader.StorageBuffer, Set: 0, Binding: 3, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 4, HasDXIL: true, DXILSpace: 0, DXILRegister: 3},
-		{Name: "IWZ", Kind: shader.StorageBuffer, Set: 0, Binding: 4, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 5, HasDXIL: true, DXILSpace: 0, DXILRegister: 4},
+		{Name: "IX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
+		{Name: "IW", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
+		{Name: "IO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
+		{Name: "IXZ", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}},
+		{Name: "IWZ", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 4}, shader.MSL: {Valid: true, Set: 0, Binding: 5}, shader.WGSL: {Valid: true, Set: 0, Binding: 4}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 4}}},
 	},
-	Push: &shader.PushBlock{Name: "ip", Size: 100, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 0, HasWGSL: true, WGSLGroup: 0, WGSLBinding: 5, HasDXIL: true, DXILSpace: 4294967264, DXILRegister: 0},
+	Push: &shader.PushBlock{Name: "ip", Size: 100, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.MSL: {Valid: true, Set: 0, Binding: 0}, shader.WGSL: {Valid: true, Set: 0, Binding: 5}, shader.DXIL: {Valid: true, Set: 4294967264, Binding: 0}}},
 }
 
 // NnConvintCiDirectLayout describes the resources, push constants, vertex input and specialization constants of CiDirect for pipeline layouts.

@@ -23,7 +23,7 @@ const (
 
 // IxResetBindings lists every resource of the shader in declaration order, with the stages that use each.
 var IxResetBindings = []shader.Resource{
-	{Name: "XS", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 0, HasDXIL: true, DXILSpace: 0, DXILRegister: 0},
+	{Name: "XS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 0}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
 }
 
 // IxResetReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
@@ -38,7 +38,7 @@ var IxResetIxReset = &shader.Entry{
 	WGSLFunction: "IxReset",
 	Workgroup:    [3]uint32{1, 1, 1},
 	Used: []shader.Resource{
-		{Name: "XS", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 0, HasDXIL: true, DXILSpace: 0, DXILRegister: 0},
+		{Name: "XS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 0}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
 	},
 }
 

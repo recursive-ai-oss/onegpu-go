@@ -75,17 +75,17 @@ const (
 
 // QtQuantBindings lists every resource of the shader in declaration order, with the stages that use each.
 var QtQuantBindings = []shader.Resource{
-	{Name: "QX", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 1, HasDXIL: true, DXILSpace: 0, DXILRegister: 0},
-	{Name: "QS", Kind: shader.StorageBuffer, Set: 0, Binding: 1, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 2, HasDXIL: true, DXILSpace: 0, DXILRegister: 1},
-	{Name: "QZ", Kind: shader.StorageBuffer, Set: 0, Binding: 2, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 3, HasDXIL: true, DXILSpace: 0, DXILRegister: 2},
-	{Name: "QO", Kind: shader.StorageBuffer, Set: 0, Binding: 3, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 4, HasDXIL: true, DXILSpace: 0, DXILRegister: 3},
+	{Name: "QX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
+	{Name: "QS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
+	{Name: "QZ", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
+	{Name: "QO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}},
 }
 
 // QtQuantReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var QtQuantReflectionJSON = genQtQuantBlob0
 
 // QtQuantPushConstantsBlock says how the push-constant block qp is delivered on each target.
-var QtQuantPushConstantsBlock = shader.PushBlock{Name: "qp", Size: 48, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 0, HasWGSL: true, WGSLGroup: 0, WGSLBinding: 4, HasDXIL: true, DXILSpace: 4294967264, DXILRegister: 0}
+var QtQuantPushConstantsBlock = shader.PushBlock{Name: "qp", Size: 48, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.MSL: {Valid: true, Set: 0, Binding: 0}, shader.WGSL: {Valid: true, Set: 0, Binding: 4}, shader.DXIL: {Valid: true, Set: 4294967264, Binding: 0}}}
 
 // QtQuantQtQuant is the compute entry point QtQuant with its compiled code and interface.
 var QtQuantQtQuant = &shader.Entry{
@@ -96,12 +96,12 @@ var QtQuantQtQuant = &shader.Entry{
 	WGSLFunction: "QtQuant",
 	Workgroup:    [3]uint32{256, 1, 1},
 	Used: []shader.Resource{
-		{Name: "QX", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 1, HasDXIL: true, DXILSpace: 0, DXILRegister: 0},
-		{Name: "QS", Kind: shader.StorageBuffer, Set: 0, Binding: 1, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 2, HasDXIL: true, DXILSpace: 0, DXILRegister: 1},
-		{Name: "QZ", Kind: shader.StorageBuffer, Set: 0, Binding: 2, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 3, HasDXIL: true, DXILSpace: 0, DXILRegister: 2},
-		{Name: "QO", Kind: shader.StorageBuffer, Set: 0, Binding: 3, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 4, HasDXIL: true, DXILSpace: 0, DXILRegister: 3},
+		{Name: "QX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
+		{Name: "QS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
+		{Name: "QZ", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
+		{Name: "QO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}},
 	},
-	Push: &shader.PushBlock{Name: "qp", Size: 48, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 0, HasWGSL: true, WGSLGroup: 0, WGSLBinding: 4, HasDXIL: true, DXILSpace: 4294967264, DXILRegister: 0},
+	Push: &shader.PushBlock{Name: "qp", Size: 48, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.MSL: {Valid: true, Set: 0, Binding: 0}, shader.WGSL: {Valid: true, Set: 0, Binding: 4}, shader.DXIL: {Valid: true, Set: 4294967264, Binding: 0}}},
 }
 
 // QtQuantQtQuantLayout describes the resources, push constants, vertex input and specialization constants of QtQuant for pipeline layouts.

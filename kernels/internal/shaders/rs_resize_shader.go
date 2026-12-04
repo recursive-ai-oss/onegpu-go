@@ -55,15 +55,15 @@ const (
 
 // RsResizeBindings lists every resource of the shader in declaration order, with the stages that use each.
 var RsResizeBindings = []shader.Resource{
-	{Name: "RX", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 1, HasDXIL: true, DXILSpace: 0, DXILRegister: 0},
-	{Name: "RO", Kind: shader.StorageBuffer, Set: 0, Binding: 1, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 2, HasDXIL: true, DXILSpace: 0, DXILRegister: 1},
+	{Name: "RX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
+	{Name: "RO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
 }
 
 // RsResizeReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var RsResizeReflectionJSON = genRsResizeBlob0
 
 // RsResizePushConstantsBlock says how the push-constant block rp is delivered on each target.
-var RsResizePushConstantsBlock = shader.PushBlock{Name: "rp", Size: 56, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 0, HasWGSL: true, WGSLGroup: 0, WGSLBinding: 2, HasDXIL: true, DXILSpace: 4294967264, DXILRegister: 0}
+var RsResizePushConstantsBlock = shader.PushBlock{Name: "rp", Size: 56, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.MSL: {Valid: true, Set: 0, Binding: 0}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.DXIL: {Valid: true, Set: 4294967264, Binding: 0}}}
 
 // RsResizeRsResize is the compute entry point RsResize with its compiled code and interface.
 var RsResizeRsResize = &shader.Entry{
@@ -74,10 +74,10 @@ var RsResizeRsResize = &shader.Entry{
 	WGSLFunction: "RsResize",
 	Workgroup:    [3]uint32{256, 1, 1},
 	Used: []shader.Resource{
-		{Name: "RX", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 1, HasDXIL: true, DXILSpace: 0, DXILRegister: 0},
-		{Name: "RO", Kind: shader.StorageBuffer, Set: 0, Binding: 1, Count: 1, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 2, HasDXIL: true, DXILSpace: 0, DXILRegister: 1},
+		{Name: "RX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
+		{Name: "RO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
 	},
-	Push: &shader.PushBlock{Name: "rp", Size: 56, Stages: shader.StagesCompute, HasMSL: true, MSLIndex: 0, HasWGSL: true, WGSLGroup: 0, WGSLBinding: 2, HasDXIL: true, DXILSpace: 4294967264, DXILRegister: 0},
+	Push: &shader.PushBlock{Name: "rp", Size: 56, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.MSL: {Valid: true, Set: 0, Binding: 0}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.DXIL: {Valid: true, Set: 4294967264, Binding: 0}}},
 }
 
 // RsResizeRsResizeLayout describes the resources, push constants, vertex input and specialization constants of RsResize for pipeline layouts.
