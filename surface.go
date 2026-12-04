@@ -1,6 +1,7 @@
 package onegpu
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sync"
@@ -263,7 +264,27 @@ func (s *Swapchain) enter(op string) error {
 //
 // Errors: [*SurfaceLostError] when the window is gone; [*MisuseError] when a backbuffer is already acquired.
 func (s *Swapchain) Acquire() (*Texture, AcquireStatus, error) {
-	const op = "Swapchain.Acquire"
+	return s.acquire("Swapchain.Acquire", context.Background())
+}
+
+// AcquireContext is [Swapchain.Acquire] bounded by ctx. A ctx that is already done returns its error before anything
+// happens. A deadline shorter than [Swapchain.AcquireTimeout] shortens the wait for a free backbuffer; if ctx ends
+// before one is free the call returns ctx.Err() instead of [AcquireSkipped]. Cancellation without a deadline is
+// seen only before the wait begins and after it, because the platform's wait cannot be interrupted.
+func (s *Swapchain) AcquireContext(ctx context.Context) (*Texture, AcquireStatus, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, 0, err
+	}
+	t, st, err := s.acquire("Swapchain.AcquireContext", ctx)
+	if err == nil && st != AcquireReady {
+		if cerr := ctx.Err(); cerr != nil {
+			return nil, 0, cerr
+		}
+	}
+	return t, st, err
+}
+
+func (s *Swapchain) acquire(op string, ctx context.Context) (*Texture, AcquireStatus, error) {
 	if err := s.enter(op); err != nil {
 		return nil, 0, err
 	}
@@ -274,6 +295,9 @@ func (s *Swapchain) Acquire() (*Texture, AcquireStatus, error) {
 	}
 	timeout := s.timeout
 	s.mu.Unlock()
+	if dl, ok := ctx.Deadline(); ok {
+		timeout = max(min(timeout, time.Until(dl)), time.Millisecond)
+	}
 	bt, st, err := s.be.Acquire(timeout)
 	if err != nil {
 		return nil, 0, s.dev.wrapSurface(op, err)

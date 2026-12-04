@@ -143,3 +143,28 @@ func ExampleRenderPass() {
 	fmt.Println("bottom-left:", at(0, 3), "top-right:", at(3, 0))
 	// Output: bottom-left: [255 0 0 255] top-right: [0 0 0 255]
 }
+
+// The Context twins of the write and submit calls refuse to start once the caller's context is done, so a cancelled
+// request stops before it queues more work.
+func ExampleDevice_SubmitContext() {
+	dev, err := onegpu.Open(context.Background(), onegpu.WithBackend("cpu"))
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	defer dev.Close()
+	buf, err := dev.CreateBuffer(onegpu.BufferDesc{Size: 8, Usage: onegpu.DefaultComputeUsage})
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	fmt.Println(dev.WriteBufferContext(ctx, buf, 0, []byte{1, 2, 3, 4}))
+	enc, _ := dev.NewEncoder()
+	cancel()
+	err = dev.SubmitContext(ctx, enc)
+	fmt.Println(errors.Is(err, context.Canceled), enc.Submitted())
+	// Output:
+	// <nil>
+	// true false
+}
