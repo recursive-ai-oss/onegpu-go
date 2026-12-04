@@ -2,6 +2,7 @@ package onegpu
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/bits"
 
@@ -231,6 +232,18 @@ func (d *Device) NewTexture(desc TextureDesc) (*Texture, error) {
 	be, err := td.CreateTexture(driver.TextureDesc{Width: desc.Width, Height: desc.Height, Depth: desc.Depth, Layers: desc.Layers, Mips: desc.Mips,
 		Samples: desc.SampleCount, Format: desc.Format, Usage: desc.Usage, Dimension: desc.Dimension, Label: desc.Label})
 	if err != nil {
+		if errors.Is(err, driver.ErrOutOfMemory) {
+			// The memory asked for is the whole mip chain of every layer, one sample set per texel.
+			var total uint64
+			for m := uint32(0); m < desc.Mips; m++ {
+				total += LevelByteSize(desc.Format, desc.Width, desc.Height, desc.Depth, m)
+			}
+			layers := uint64(desc.Layers)
+			if desc.Dimension == Dimension3D {
+				layers = 1
+			}
+			return nil, d.wrap(op, err, total*layers*uint64(desc.SampleCount))
+		}
 		return nil, d.wrapCompute(op, err)
 	}
 	return &Texture{dev: d, be: be, desc: desc}, nil
