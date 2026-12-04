@@ -197,8 +197,8 @@ func BenchmarkVulkanRender1080pQuads10k(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		f.draw(b)
+		f.waitIdle(b) // a frame is done when the GPU is
 	}
-	f.waitIdle(b)
 }
 
 func BenchmarkVulkanRenderFillRate1080p(b *testing.B) {
@@ -208,8 +208,8 @@ func BenchmarkVulkanRenderFillRate1080p(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		f.draw(b)
+		f.waitIdle(b) // a frame is done when the GPU is
 	}
-	f.waitIdle(b)
 }
 
 func (f *benchFrame) waitIdle(b *testing.B) {
