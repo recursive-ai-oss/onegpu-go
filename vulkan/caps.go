@@ -246,6 +246,7 @@ func (p *vkProbe) capabilities() driver.Capabilities {
 	set(bf, driver.FeatureBFloat16)
 	dot := p.hasV13 && vkBool(p.f13.ShaderIntegerDotProduct)
 	set(dot, driver.FeatureIntegerDotProduct)
+	set(vkBool(p.f12.VulkanMemoryModel), driver.FeatureVulkanMemoryModel)
 	coop := len(p.shapes) > 0
 	set(coop, driver.FeatureCooperativeMatrix)
 	k.ShaderFeatures = sf

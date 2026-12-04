@@ -34,6 +34,8 @@ const (
 	FeatureBFloat16
 	FeatureIntegerDotProduct
 	FeatureCooperativeMatrix
+	// FeatureVulkanMemoryModel is the Vulkan memory model, which cooperative-matrix shaders declare.
+	FeatureVulkanMemoryModel
 )
 
 // ScalarType names an element type of a cooperative matrix.
@@ -160,7 +162,7 @@ func subgroupNames(o SubgroupOps) string {
 }
 
 var shaderFeatureNames = [...]string{"float16", "int16", "float64", "int64", "storagebuffer16", "uniformbuffer16", "pushconstant16",
-	"inputoutput16", "int64atomics", "bfloat16", "integerdotproduct", "cooperativematrix"}
+	"inputoutput16", "int64atomics", "bfloat16", "integerdotproduct", "cooperativematrix", "vulkanmemorymodel"}
 
 // Names returns the lower-case names of the features in the set, in the order of the constants.
 func (f ShaderFeatures) Names() []string {

@@ -391,6 +391,7 @@ var featureMap = []struct {
 	{sfBFloat16, "BFloat16", driver.FeatureBFloat16},
 	{sfBFloat16CooperativeMatrix, "BFloat16CooperativeMatrix", driver.FeatureBFloat16 | driver.FeatureCooperativeMatrix},
 	{sfIntegerDotProduct, "IntegerDotProduct", driver.FeatureIntegerDotProduct},
+	{sfVulkanMemoryModel, "VulkanMemoryModel", driver.FeatureVulkanMemoryModel},
 }
 
 // Features with no device-side switch in the driver interface: a shader that needs one is refused until a backend reports it.
@@ -401,7 +402,6 @@ var unreportedFeatures = []struct {
 	{sfRuntimeDescriptorArray, "RuntimeDescriptorArray"},
 	{sfNonUniformIndexing, "ShaderNonUniform"},
 	{sfMutableDescriptorType, "MutableDescriptorType"},
-	{sfVulkanMemoryModel, "VulkanMemoryModel"},
 }
 
 // subgroupSizeProblem reports whether a required subgroup size cannot be met: the size must lie in the device's range,
@@ -474,6 +474,15 @@ func (d *Device) checkShader(op string, sh Shader, size uint32) error {
 	}
 	if ops := driver.SubgroupOps(sh.SubgroupOperations()); ops&^c.SubgroupOps != 0 {
 		causes = append(causes, "SubgroupOperations")
+	}
+	// SPIR-V bytes are read whatever reflection says: bytes that are not a module are refused here, and a module that
+	// declares capabilities the device lacks is refused by name when reflection (a raw blob has none) found no cause.
+	missing, err := d.checkSPIRV(op, sh)
+	if err != nil {
+		return err
+	}
+	if len(causes) == 0 {
+		causes = append(causes, missing...)
 	}
 	if len(causes) > 1 || (len(causes) == 1 && size != 0 && subgroupSizeProblem(c, size)) {
 		limit := true

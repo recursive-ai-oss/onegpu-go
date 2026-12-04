@@ -55,6 +55,9 @@ type vkDevice struct {
 	recChunk []*vkStageChunk
 	chunks   []*vkStageChunk
 	buffers  map[*vkBuffer]struct{}
+	objs     map[uint64]func() // live compute objects and how to destroy them
+	objSeq   uint64
+	tsBits   uint32 // valid bits of a timestamp
 	deferred []vkDeferred
 	readers  []*vkRead
 	readerOn bool
@@ -378,16 +381,18 @@ func (d *vkDevice) reap() {
 		}
 	}
 	d.inflight = d.inflight[:n]
-	m := 0
-	for _, f := range d.deferred {
+	// A release may schedule another (a bind group drops its layout), so run them off a detached list.
+	list := d.deferred
+	d.deferred = nil
+	var keep []vkDeferred
+	for _, f := range list {
 		if f.value <= done {
 			f.free()
 		} else {
-			d.deferred[m] = f
-			m++
+			keep = append(keep, f)
 		}
 	}
-	d.deferred = d.deferred[:m]
+	d.deferred = append(keep, d.deferred...)
 }
 
 // ---- staging ----
@@ -543,6 +548,8 @@ func (d *vkDevice) Submit(cmds []driver.Command) error {
 			clear(d.recDst)
 			region := vk.BufferCopy{SrcOffset: vk.DeviceSize(c.SrcOffset), DstOffset: vk.DeviceSize(c.DstOffset), Size: vk.DeviceSize(c.Size)}
 			d.fns.CmdCopyBuffer(d.rec, s.buf, t.buf, 1, &region)
+		case driver.ComputePass:
+			d.recordPass(c)
 		default:
 			return fmt.Errorf("vulkan: unsupported command %T: %w", c, driver.ErrCommandFailed)
 		}
