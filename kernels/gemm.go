@@ -78,7 +78,7 @@ func (p GemmProblem) Flops() float64 {
 // Gemm is the matrix-multiplication family for one element type (float32, float16 or bfloat16 inputs; products,
 // sums and C are float32) and one [Mode]. The portable kernel sums each element of C in one invocation in increasing k in
 // float32, with no atomics and no subgroup arithmetic, so two runs on one device and driver give the same bits; it is the
-// kernel of Deterministic mode and of Float32. In Fast mode Float16 and BFloat16 products run on the device's matrix
+// kernel of Deterministic mode and of Float32 off Metal. In Fast mode Float16 and BFloat16 products (and Float32 on Metal) run on the device's matrix
 // hardware where it lists a 16 x 16 x 16 shape (see [Gemm.Variant]); the hardware's summation order differs from the
 // portable kernel's, and two runs on one device still agree.
 type Gemm struct {
@@ -119,6 +119,12 @@ func (e *engine) probeCoop(elem Type) *shader.Entry {
 		entry, scalar = shaders.CoopGemmF16GemmCoopF16, driver.ScalarF16
 	case BFloat16:
 		entry, scalar = shaders.CoopGemmBf16GemmCoopBF16, driver.ScalarBF
+	case Float32:
+		// Float32 products run on simdgroup matrices on Metal only; Vulkan's matrix units take 16-bit inputs here.
+		if e.dev.Backend() != "metal" {
+			return nil
+		}
+		entry, scalar = shaders.CoopmGemmF32GemmCoopF32, driver.ScalarF32
 	default:
 		return nil
 	}
@@ -128,7 +134,7 @@ func (e *engine) probeCoop(elem Type) *shader.Entry {
 	}
 	listed := false
 	for _, s := range c.CooperativeMatrices {
-		if s.M == 16 && s.N == 16 && s.K == 16 && s.A == scalar && s.B == scalar && s.C == driver.ScalarF32 && s.Result == driver.ScalarF32 && !s.Saturating {
+		if coopShape(e.dev.Backend(), s, scalar) {
 			listed = true
 		}
 	}

@@ -1,0 +1,122 @@
+#include "common.hlsli"
+// Matrix-hardware GEMM for float32 on Metal's simdgroup matrices: C = alpha * op(A) * op(B) + beta * C. One 64 x 64 tile
+// of C per workgroup of four 32-wide subgroups; each subgroup owns a 32 x 32 quarter held as four 16 x 16 accumulators
+// and walks k in steps of 16 through two workgroup-memory tiles. Operands are staged element by element so any leading
+// dimension, offset or transpose works; edges are zero-filled. The tiles are small (13.6 KB) because Metal's shader
+// validation counts workgroup memory twice against its 32 KB limit. The sums run in the hardware's order, so this
+// variant is not bit-equal to the portable tile; it serves Fast mode only.
+struct GemmParams {
+    uint ty; uint m; uint n; uint k;
+    uint batch; uint flags; float alpha; float beta;
+    uint lda; uint ldb; uint ldc; uint oa;
+    uint ob; uint oc; uint sa; uint sb;
+    uint sc; uint hasBias; uint biasOff; uint biasRow;
+    uint act; float p0; float p1; uint gridX;
+    uint tilesM; uint tilesN; uint pad0; uint pad1;
+};
+[[vk::push_constant]] GemmParams gp;
+[[vk::binding(0, 0)]] RWByteAddressBuffer GA;
+[[vk::binding(1, 0)]] RWByteAddressBuffer GB;
+[[vk::binding(2, 0)]] RWByteAddressBuffer GC;
+[[vk::binding(3, 0)]] RWByteAddressBuffer GBias;
+
+#define AS_LD 20
+#define BS_LD 68
+
+groupshared float As[64 * AS_LD];
+groupshared float Bs[16 * BS_LD];
+groupshared float Cs[4 * 16 * 16];
+
+typedef CooperativeMatrix<float, 16, 16, MatrixUse::A> MatA;
+typedef CooperativeMatrix<float, 16, 16, MatrixUse::B> MatB;
+typedef CooperativeMatrix<float, 16, 16, MatrixUse::Accumulator> MatC;
+
+void GemmStore(uint cbase, uint gm, uint gn, float acc) {
+    uint ci = cbase + gm * gp.ldc + gn;
+    precise float v = gp.alpha * acc;
+    if (gp.beta != 0.0f) {
+        precise float cv = gp.beta * asfloat(GC.Load(ci * 4));
+        v = v + cv;
+    }
+    if (gp.hasBias != 0) {
+        precise float bv = asfloat(GBias.Load((gp.biasOff + (gp.biasRow != 0 ? gm : gn)) * 4));
+        v = v + bv;
+    }
+    if (gp.act != U_NONE) v = ApplyUnary(gp.act, v, gp.p0, gp.p1);
+    GC.Store(ci * 4, asuint(v));
+}
+
+void GemmCoopMain(uint3 gid, uint t) {
+    uint g = gid.y * gp.gridX + gid.x;
+    uint per = gp.tilesM * gp.tilesN;
+    uint b = g / per;
+    uint r = g % per;
+    uint mt = r / gp.tilesN;
+    uint nt = r % gp.tilesN;
+    // Whole workgroups leave together, so the barriers below stay uniform.
+    if (b >= gp.batch) return;
+    uint sg = t / 32;
+    uint sy = sg / 2, sx = sg % 2;
+    bool ta = (gp.flags & 1u) != 0, tb = (gp.flags & 2u) != 0;
+    uint abase = gp.oa + b * gp.sa, bbase = gp.ob + b * gp.sb, cbase = gp.oc + b * gp.sc;
+
+    MatC acc00 = MatC::Zero();
+    MatC acc01 = MatC::Zero();
+    MatC acc10 = MatC::Zero();
+    MatC acc11 = MatC::Zero();
+
+    for (uint k0 = 0; k0 < gp.k; k0 += 16) {
+        [unroll] for (uint i = 0; i < 8; i++) {
+            uint idx = t + i * 128;
+            uint row = ta ? idx % 64 : idx / 16;
+            uint kk = ta ? idx / 64 : idx % 16;
+            uint gm = mt * 64 + row, gk = k0 + kk;
+            float av = 0.0f;
+            if (gm < gp.m && gk < gp.k) av = asfloat(GA.Load((abase + (ta ? gk * gp.lda + gm : gm * gp.lda + gk)) * 4));
+            As[row * AS_LD + kk] = av;
+            uint kb = tb ? idx % 16 : idx / 64;
+            uint col = tb ? idx / 16 : idx % 64;
+            uint gn = nt * 64 + col, gkb = k0 + kb;
+            float bv = 0.0f;
+            if (gn < gp.n && gkb < gp.k) bv = asfloat(GB.Load((bbase + (tb ? gn * gp.ldb + gkb : gkb * gp.ldb + gn)) * 4));
+            Bs[kb * BS_LD + col] = bv;
+        }
+        GroupMemoryBarrierWithGroupSync();
+        MatA a0, a1;
+        MatB b0, b1;
+        a0.Load(As, (sy * 32) * AS_LD, AS_LD, MatrixLayout::RowMajor);
+        a1.Load(As, (sy * 32 + 16) * AS_LD, AS_LD, MatrixLayout::RowMajor);
+        b0.Load(Bs, sx * 32, BS_LD, MatrixLayout::RowMajor);
+        b1.Load(Bs, sx * 32 + 16, BS_LD, MatrixLayout::RowMajor);
+        acc00 = MatC::MulAdd(a0, b0, acc00);
+        acc01 = MatC::MulAdd(a0, b1, acc01);
+        acc10 = MatC::MulAdd(a1, b0, acc10);
+        acc11 = MatC::MulAdd(a1, b1, acc11);
+        GroupMemoryBarrierWithGroupSync();
+    }
+
+    // The accumulators leave through a 16 x 16 float staging square per subgroup, one accumulator at a time, so the
+    // workgroup declares 13.8 KB: Metal's shader validation counts workgroup memory twice against its 32 KB limit.
+#define GEMM_EPILOGUE(ACC, QR, QC) \
+    ACC.Store(Cs, sg * 256, 16, MatrixLayout::RowMajor); \
+    GroupMemoryBarrierWithGroupSync(); \
+    [unroll] for (uint i = 0; i < 8; i++) { \
+        uint idx = t + i * 128; \
+        uint q = idx / 256, e = idx % 256; \
+        uint row = (q / 2) * 32 + (QR) * 16 + e / 16; \
+        uint col = (q % 2) * 32 + (QC) * 16 + e % 16; \
+        uint gm = mt * 64 + row, gn = nt * 64 + col; \
+        if (gm < gp.m && gn < gp.n) { \
+            float acc = Cs[q * 256 + e]; \
+            GemmStore(cbase, gm, gn, acc); \
+        } \
+    } \
+    GroupMemoryBarrierWithGroupSync();
+    GEMM_EPILOGUE(acc00, 0, 0)
+    GEMM_EPILOGUE(acc01, 0, 1)
+    GEMM_EPILOGUE(acc10, 1, 0)
+    GEMM_EPILOGUE(acc11, 1, 1)
+}
+
+[shader("compute")][numthreads(128, 1, 1)]
+void GemmCoopF32(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID) { GemmCoopMain(gid, tid.x); }

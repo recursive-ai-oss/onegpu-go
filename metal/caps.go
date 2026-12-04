@@ -44,7 +44,8 @@ func mtlCapabilities(id objc.ID) driver.Capabilities {
 	k.SubgroupOps = driver.SubgroupBasic | driver.SubgroupVote | driver.SubgroupArithmetic | driver.SubgroupBallot |
 		driver.SubgroupShuffle | driver.SubgroupShuffleRelative | driver.SubgroupQuad
 	k.ShaderFeatures = driver.FeatureFloat16 | driver.FeatureInt16 | driver.FeatureInt64 | driver.FeatureStorageBuffer16 |
-		driver.FeatureUniformBuffer16 | driver.FeaturePushConstant16 | driver.FeatureInputOutput16 | driver.FeatureCooperativeMatrix
+		driver.FeatureUniformBuffer16 | driver.FeaturePushConstant16 | driver.FeatureInputOutput16 | driver.FeatureCooperativeMatrix |
+		driver.FeatureVulkanMemoryModel // the declaration is SPIR-V's; MSL has no separate model and its barriers carry the ordering the kernels need
 	k.Integer8 = true
 	k.CooperativeMatrix = true
 	// SIMD-group matrices are 8x8 (Metal Shading Language spec, simdgroup_matrix): half and float elements, accumulating
@@ -52,6 +53,15 @@ func mtlCapabilities(id objc.ID) driver.Capabilities {
 	k.CooperativeMatrices = []driver.CooperativeMatrixShape{
 		{M: 8, N: 8, K: 8, A: driver.ScalarF16, B: driver.ScalarF16, C: driver.ScalarF16, Result: driver.ScalarF16},
 		{M: 8, N: 8, K: 8, A: driver.ScalarF32, B: driver.ScalarF32, C: driver.ScalarF32, Result: driver.ScalarF32},
+		// simdgroup_multiply_accumulate takes half operands with a float accumulator.
+		{M: 8, N: 8, K: 8, A: driver.ScalarF16, B: driver.ScalarF16, C: driver.ScalarF32, Result: driver.ScalarF32},
+	}
+	// bfloat is Metal Shading Language 3.1: a device counts when a kernel that uses it, and its matrices, compiles.
+	if mtlCompiles(id, mtlBFloatProbe, mtlLanguage31) {
+		k.BFloat16 = true
+		k.ShaderFeatures |= driver.FeatureBFloat16
+		k.CooperativeMatrices = append(k.CooperativeMatrices,
+			driver.CooperativeMatrixShape{M: 8, N: 8, K: 8, A: driver.ScalarBF, B: driver.ScalarBF, C: driver.ScalarF32, Result: driver.ScalarF32})
 	}
 	var sz mtlSize
 	objc.MsgS(uintptr(unsafe.Pointer(&sz)), id, sMaxThreadsPerTG)
@@ -71,3 +81,15 @@ func mtlCapabilities(id objc.ID) driver.Capabilities {
 	k.SubmissionWorkBudget = 1 << 33
 	return c
 }
+
+// mtlBFloatProbe uses bfloat storage and a bfloat simdgroup matrix product accumulated in float.
+const mtlBFloatProbe = `#include <metal_stdlib>
+using namespace metal;
+kernel void probe(device bfloat* a [[buffer(0)]], device float* o [[buffer(1)]]) {
+    simdgroup_matrix<bfloat, 8, 8> x = make_filled_simdgroup_matrix<bfloat, 8, 8>(bfloat(1.0f));
+    simdgroup_matrix<float, 8, 8> c = make_filled_simdgroup_matrix<float, 8, 8>(0.0f);
+    simdgroup_multiply_accumulate(c, x, x, c);
+    simdgroup_store(c, o, 8);
+    a[0] = bfloat(2.0f);
+}
+`

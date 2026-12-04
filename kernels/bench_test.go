@@ -11,17 +11,22 @@ import (
 	"recursiveai.org/go/onegpu/kernels"
 )
 
-// benchDevice opens the Vulkan backend (the adapter ONEGPU_TEST_ADAPTER names, else the platform's choice); the CPU
-// backend interprets shaders and its numbers say nothing about a kernel, so benchmarks skip without a Vulkan device.
+// benchDevice opens the GPU backend ONEGPU_TEST_BACKEND names (default "vulkan"; "metal" on a Mac) on the adapter
+// ONEGPU_TEST_ADAPTER names, else the platform's choice; the CPU backend interprets shaders and its numbers say nothing
+// about a kernel, so benchmarks skip without a GPU device.
 func benchDevice(b *testing.B) *onegpu.Device {
 	b.Helper()
-	opts := []onegpu.Option{onegpu.WithBackend("vulkan")}
+	backend := os.Getenv("ONEGPU_TEST_BACKEND")
+	if backend == "" {
+		backend = "vulkan"
+	}
+	opts := []onegpu.Option{onegpu.WithBackend(backend)}
 	if a := os.Getenv("ONEGPU_TEST_ADAPTER"); a != "" {
 		opts = append(opts, onegpu.WithAdapter(a))
 	}
 	d, err := onegpu.Open(context.Background(), opts...)
 	if err != nil {
-		b.Skipf("no Vulkan device: %v", err)
+		b.Skipf("no %s device: %v", backend, err)
 	}
 	b.Cleanup(func() { _ = d.Close() })
 	return d

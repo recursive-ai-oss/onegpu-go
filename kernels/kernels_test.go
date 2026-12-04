@@ -14,13 +14,13 @@ import (
 	"recursiveai.org/go/onegpu/kernels"
 )
 
-// devices opens the CPU backend and, where there are any, the Vulkan and Direct3D 12 backends (validation on when ONEGPU_VALIDATION=1).
-// Direct3D 12 uses the first hardware adapter and WARP on a machine with none; ONEGPU_TEST_ADAPTER picks an adapter by name for it
-// and for Vulkan.
+// devices opens the CPU backend and, where there are any, the Vulkan, Metal and Direct3D 12 backends (validation on when
+// ONEGPU_VALIDATION=1). Direct3D 12 uses the first hardware adapter and WARP on a machine with none; ONEGPU_TEST_ADAPTER picks an
+// adapter by name for it and for Vulkan.
 func devices(t *testing.T) map[string]*onegpu.Device {
 	t.Helper()
 	out := map[string]*onegpu.Device{}
-	for _, name := range []string{"cpu", "vulkan", "d3d12"} {
+	for _, name := range []string{"cpu", "vulkan", "metal", "d3d12"} {
 		opts := []onegpu.Option{onegpu.WithBackend(name), onegpu.WithValidation(os.Getenv("ONEGPU_VALIDATION") == "1")}
 		if a := os.Getenv("ONEGPU_TEST_ADAPTER"); a != "" && name != "cpu" {
 			opts = append(opts, onegpu.WithAdapter(a))

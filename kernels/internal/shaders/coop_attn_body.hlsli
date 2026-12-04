@@ -9,11 +9,21 @@
 // A hidden key's V is still an operand of the product: NaN or infinity there reaches every row of its workgroup.
 // The including file defines ET, FROMBITS(bits), PD (32, 64 or 128) and the element type code TYC.
 
+// NSG (default 4) subgroups per workgroup own 16 query rows each; the Metal variants use fewer subgroups and 16 keys per
+// tile so the declared workgroup memory stays under 16 KB, because Metal's shader validation counts it twice against 32 KB.
+// The bits do not depend on NSG or TK: a row's sums run in increasing key order either way.
+#ifndef NSG
+#define NSG 4
+#endif
+#define ROWS (NSG * 16)
+#define THREADS (NSG * 32)
 #define QLD (PD + 8)
+#ifndef TK
 #if PD >= 128
 #define TK 16
 #else
 #define TK 32
+#endif
 #endif
 #define SLD (TK + 8)
 #define PLD (TK + 8)
@@ -37,12 +47,12 @@ struct AttnParams {
 [[vk::binding(5, 0)]] RWByteAddressBuffer AKL;
 [[vk::binding(6, 0)]] RWByteAddressBuffer AS;
 
-groupshared ET Qs[64 * QLD];
+groupshared ET Qs[ROWS * QLD];
 groupshared ET Ks[TK * QLD];
 groupshared ET Vs[TK * QLD];
-groupshared float Ss[64 * SLD];
-groupshared ET Ps[64 * PLD];
-groupshared float Os[4 * 256];
+groupshared float Ss[ROWS * SLD];
+groupshared ET Ps[ROWS * PLD];
+groupshared float Os[NSG * 256];
 
 typedef CooperativeMatrix<ET, 16, 16, MatrixUse::A> MatA;
 typedef CooperativeMatrix<ET, 16, 16, MatrixUse::B> MatB;
@@ -50,7 +60,7 @@ typedef CooperativeMatrix<float, 16, 16, MatrixUse::Accumulator> MatC;
 
 void AttnCoop(uint3 gid, uint t) {
     uint g = gid.y * ap.gridX + gid.x;
-    uint qblocks = (ap.qlen + 63) / 64;
+    uint qblocks = (ap.qlen + ROWS - 1) / ROWS;
     uint qb = g % qblocks;
     g = g / qblocks;
     uint h = g % ap.heads;
@@ -68,14 +78,14 @@ void AttnCoop(uint3 gid, uint t) {
     uint rowL = lane & 15u;
     uint hc = lane >> 4;
     uint wr = sg * 16 + rowL;
-    uint row = qb * 64 + wr;
+    uint row = qb * ROWS + wr;
     bool live = row < ap.qlen;
     uint kvh = h / (ap.heads / ap.kvHeads);
 
-    for (uint i = t; i < 64 * PD; i += 128) {
+    for (uint i = t; i < ROWS * PD; i += THREADS) {
         uint r = i / PD, d = i % PD;
         uint bits = 0;
-        if (qb * 64 + r < ap.qlen && d < ap.hd) bits = LoadBits(AQ, 2, ap.qo + b * ap.qbs + h * ap.qhs + (qb * 64 + r) * ap.qrs + d);
+        if (qb * ROWS + r < ap.qlen && d < ap.hd) bits = LoadBits(AQ, 2, ap.qo + b * ap.qbs + h * ap.qhs + (qb * ROWS + r) * ap.qrs + d);
         Qs[r * QLD + d] = FROMBITS(bits);
     }
 
@@ -104,7 +114,7 @@ void AttnCoop(uint3 gid, uint t) {
 
     for (uint pass = 0; pass < 2; pass++) {
         for (uint kt = k0; kt < k1; kt += TK) {
-            for (uint i = t; i < TK * PD; i += 128) {
+            for (uint i = t; i < TK * PD; i += THREADS) {
                 uint j = i / PD, d = i % PD;
                 uint key = kt + j;
                 uint kbits = 0, vbits = 0;

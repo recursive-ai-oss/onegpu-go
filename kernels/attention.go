@@ -23,7 +23,9 @@ const (
 type AttentionVariant uint8
 
 const (
-	// AttentionAuto picks the best kernel the device offers; today that is "rows".
+	// AttentionAuto picks the kernel for the device: float16 and bfloat16 tensors take the matrix kernel where the
+	// device runs it ([Attention.Variant] says "cooperative-matrix"); float32 and everything else takes "pairs" on
+	// Apple GPUs (one thread per row spills registers there) and "rows" elsewhere ([Attention.FloatVariant]).
 	AttentionAuto AttentionVariant = iota
 	// AttentionRows gives one thread a whole query row; it needs nothing from the device.
 	AttentionRows
@@ -31,7 +33,8 @@ const (
 	// shuffle. It needs subgroup shuffles and is refused by a family built [WithoutSubgroups].
 	AttentionPairs
 	// AttentionCooperative runs float16 and bfloat16 tensors with head dimension up to 128 on cooperative-matrix
-	// hardware (two passes over the keys, 16 x 16 x 16 matrices); float32 and wider heads keep "rows". A device
+	// hardware (two passes over the keys, 16 x 16 x 16 matrices; on Metal the shader compiler lowers each to 2 x 2
+	// simdgroup matrices); float32 and wider heads keep "rows". A device
 	// without 32-wide subgroups, full subgroups and 16-bit matrices refuses it with an [*onegpu.UnsupportedError].
 	// It takes outputs whose offset and strides are even; others run on "rows". Unlike the scalar kernels it multiplies a hidden key's V by a zero weight, so NaN or infinity there reaches
 	// every row of its workgroup.
@@ -175,33 +178,50 @@ func NewAttention(dev *onegpu.Device, opts ...Option) (*Attention, error) {
 		if e.cfg.noMatrixHW {
 			return nil, &onegpu.UnsupportedError{Capability: "CooperativeMatrix", Expected: "matrix hardware for the cooperative variant", Actual: "ruled out by WithoutMatrixHardware"}
 		}
-		if !attnCoopDevice(c, driver.ScalarF16) {
+		if !attnCoopDevice(e.dev.Backend(), c, driver.ScalarF16) {
 			return nil, &onegpu.UnsupportedError{Capability: "CooperativeMatrix", Expected: "16 x 16 x 16 float16 matrices, 32-wide full subgroups", Actual: "not available"}
 		}
 		a.coop = true
-	case AttentionAuto, AttentionRows:
+	case AttentionAuto:
+		// docs: half tensors take the matrix kernel where the device runs it; everything else takes pairs on Apple GPUs
+		// (they spill past about 128 registers per thread with one thread per row) and rows elsewhere.
+		a.coop = !e.cfg.noMatrixHW && attnCoopDevice(e.dev.Backend(), c, driver.ScalarF16)
+		a.pairs = shuffle && e.dev.Backend() == "metal"
+	case AttentionRows:
 	default:
 		return nil, shapeErr("NewAttention", "variant", "unknown variant")
 	}
 	return a, nil
 }
 
+// coopShape reports whether a listed matrix shape is one the cooperative kernels run for element type t with a float32
+// accumulator. The kernels are written for 16 x 16 x 16 matrices; Metal lists 8 x 8 x 8 simdgroup matrices and the shader
+// compiler lowers each 16 x 16 matrix to a 2 x 2 block of them.
+func coopShape(backend string, s driver.CooperativeMatrixShape, t driver.ScalarType) bool {
+	n := uint32(16)
+	if backend == "metal" {
+		n = 8
+	}
+	return s.M == n && s.N == n && s.K == n && s.A == t && s.B == t && s.C == driver.ScalarF32 && s.Result == driver.ScalarF32 && !s.Saturating
+}
+
 // attnCoopDevice reports whether the device runs the cooperative kernels for 16-bit elements of scalar type t: 16 x 16 x 16
 // matrices with float32 accumulation, full 32-wide subgroups (pinned where the device offers several widths).
-func attnCoopDevice(c driver.ComputeCapabilities, t driver.ScalarType) bool {
+func attnCoopDevice(backend string, c driver.ComputeCapabilities, t driver.ScalarType) bool {
 	if !c.CooperativeMatrix || !c.FullSubgroups || c.SubgroupMinSize > 32 || c.SubgroupMaxSize < 32 ||
 		(c.SubgroupMinSize != c.SubgroupMaxSize && !c.SubgroupSizeControl) {
 		return false
 	}
 	for _, s := range c.CooperativeMatrices {
-		if s.M == 16 && s.N == 16 && s.K == 16 && s.A == t && s.B == t && s.C == driver.ScalarF32 && s.Result == driver.ScalarF32 && !s.Saturating {
+		if coopShape(backend, s, t) {
 			return true
 		}
 	}
 	return false
 }
 
-// Variant names the kernel float16 tensors run: "rows", "pairs" or "cooperative-matrix".
+// Variant names the kernel float16 tensors run: "rows", "pairs" or "cooperative-matrix". [Auto] picks the matrix
+// kernel for float16 and bfloat16 where the device runs it, otherwise "pairs" on Apple GPUs and "rows" elsewhere.
 func (a *Attention) Variant() string {
 	if a.coop {
 		return "cooperative-matrix"
@@ -213,7 +233,12 @@ func (a *Attention) Variant() string {
 }
 
 // FloatVariant names the kernel float32 tensors run: "rows" or "pairs".
-func (a *Attention) FloatVariant() string { return a.Variant() }
+func (a *Attention) FloatVariant() string {
+	if a.pairs {
+		return "pairs"
+	}
+	return "rows"
+}
 
 // BFloat16Available reports whether bfloat16 tensors are accepted: they need the device's bfloat16 matrix hardware
 // and a family that may use matrix hardware, and then run the scalar kernels (head dimension up to 128).
@@ -226,7 +251,7 @@ func (a *Attention) BFloat16Available() bool {
 		return false
 	}
 	for _, s := range c.CooperativeMatrices {
-		if s.M == 16 && s.N == 16 && s.K == 16 && s.A == driver.ScalarBF && s.B == driver.ScalarBF && s.C == driver.ScalarF32 && !s.Saturating {
+		if coopShape(a.e.dev.Backend(), s, driver.ScalarBF) {
 			return true
 		}
 	}
@@ -519,11 +544,18 @@ func (a *Attention) Encode(enc *onegpu.Encoder, p AttentionProblem, ops Attentio
 		entry = attnPairs[pd]
 	}
 	rowsPer = 64
-	if a.coop && ops.Type != Float32 && p.HeadDim <= MaxAttentionMatrixHeadDim && (lo.Offset|lo.BatchStride|lo.HeadStride|lo.RowStride)&1 == 0 && attnCoopDevice(a.e.caps.Compute, scalarOf(ops.Type)) {
-		entry = attnCoop[ops.Type == BFloat16][min(pd, 2)]
+	if a.coop && ops.Type != Float32 && p.HeadDim <= MaxAttentionMatrixHeadDim && (lo.Offset|lo.BatchStride|lo.HeadStride|lo.RowStride)&1 == 0 && attnCoopDevice(a.e.dev.Backend(), a.e.caps.Compute, scalarOf(ops.Type)) {
+		entry, coopRows := attnCoop[ops.Type == BFloat16][min(pd, 2)], int64(64)
+		if a.e.dev.Backend() == "metal" {
+			// Metal's form declares less workgroup memory (shader validation counts it twice against 32 KB): 32 rows
+			// per group up to head dimension 64, 16 above.
+			entry, coopRows = attnCoopMetal[ops.Type == BFloat16][min(pd, 2)], int64(32)
+			if pd >= 2 {
+				coopRows = 16
+			}
+		}
 		a.e.pinned[entry] = 32
-		// the coop kernel always takes 64 rows per group
-		groups = int64(ranges) * int64(p.Batch) * int64(p.Heads) * int64((p.QLen+63)/64)
+		groups = int64(ranges) * int64(p.Batch) * int64(p.Heads) * ((int64(p.QLen) + coopRows - 1) / coopRows)
 		if gx, gy, err = a.e.gridGroups(name, int(groups)); err != nil {
 			return err
 		}
@@ -581,6 +613,11 @@ func scalarOf(t Type) driver.ScalarType {
 var attnCoop = map[bool][3]*shader.Entry{
 	false: {shaders.CoopAttnF1632AttnCoopF16, shaders.CoopAttnF1664AttnCoopF16, shaders.CoopAttnF16128AttnCoopF16},
 	true:  {shaders.CoopAttnBf1632AttnCoopBF16, shaders.CoopAttnBf1664AttnCoopBF16, shaders.CoopAttnBf16128AttnCoopBF16},
+}
+
+var attnCoopMetal = map[bool][3]*shader.Entry{
+	false: {shaders.CoopmAttnF1632AttnCoopF16, shaders.CoopmAttnF1664AttnCoopF16, shaders.CoopmAttnF16128AttnCoopF16},
+	true:  {shaders.CoopmAttnBf1632AttnCoopBF16, shaders.CoopmAttnBf1664AttnCoopBF16, shaders.CoopmAttnBf16128AttnCoopBF16},
 }
 
 var attnRows = [4]*shader.Entry{shaders.AtRows32AttnMain, shaders.AtRows64AttnMain, shaders.AtRows128AttnMain, shaders.AtRows256AttnMain}

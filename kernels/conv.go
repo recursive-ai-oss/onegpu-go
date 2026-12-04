@@ -2,6 +2,7 @@ package kernels
 
 import (
 	"recursiveai.org/go/onegpu"
+	"recursiveai.org/go/onegpu/driver"
 	"recursiveai.org/go/onegpu/kernels/internal/shaders"
 )
 
@@ -166,7 +167,39 @@ type ScratchNeed struct {
 // Conv is the convolution family: [Conv.Encode] and [Conv.EncodeTranspose] over float32 and float16 NCHW tensors, with
 // fused bias, residual and activation. Half operands are widened exactly, sums run in float32 in blocks of 32 terms
 // added in order, and the result is rounded once. Both modes give the same bits.
-type Conv struct{ e *engine }
+type Conv struct {
+	e                  *engine
+	coopProbed, coopOK bool // the simdgroup-matrix kernel's probe
+}
+
+// coopConv reports whether a float32 convolution runs as an implicit GEMM on simdgroup matrices: Metal only, matrix
+// hardware not ruled out, enough work per group that a 64 x 64 tile pays (depthwise and tiny groups stay on the direct
+// kernel). The kernel's sums run in the hardware's order and depend on the shapes and the device only, so Fast and
+// Deterministic calls agree bit for bit.
+func (c *Conv) coopConv(t Type, o convOperands) bool {
+	e := c.e
+	if t != Float32 || o.mode != 0 || e.cfg.noMatrixHW || e.dev.Backend() != "metal" {
+		return false
+	}
+	if o.cout/o.groups < 16 || (o.cin/o.groups)*o.kh*o.kw < 32 {
+		return false
+	}
+	if !c.coopProbed {
+		c.coopProbed = true
+		cc := &e.caps.Compute
+		if cc.CooperativeMatrix && cc.FullSubgroups && cc.SubgroupMinSize <= 32 && cc.SubgroupMaxSize >= 32 {
+			for _, s := range cc.CooperativeMatrices {
+				if coopShape(e.dev.Backend(), s, driver.ScalarF32) {
+					e.pinned[shaders.CoopmConvF32ConvCoopF32] = 32
+					_, err := e.kernel(shaders.CoopmConvF32ConvCoopF32)
+					c.coopOK = err == nil
+					break
+				}
+			}
+		}
+	}
+	return c.coopOK
+}
 
 // NewConv creates the family for a device.
 func NewConv(dev *onegpu.Device, opts ...Option) (*Conv, error) {
@@ -174,7 +207,7 @@ func NewConv(dev *onegpu.Device, opts ...Option) (*Conv, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Conv{e}, nil
+	return &Conv{e: e}, nil
 }
 
 // Bindings returns the family's bind-group cache report.
@@ -403,5 +436,31 @@ func (c *Conv) run(enc *onegpu.Encoder, o convOperands, a ConvArgs) error {
 	w.f32(o.act.P0)
 	w.f32(o.act.P1)
 	w.u32(flags)
+	if c.coopConv(t, o) {
+		cg, mg := o.cin/o.groups, o.cout/o.groups
+		k := cg * o.kh * o.kw
+		m := int64(o.batch) * int64(o.oh) * int64(o.ow)
+		tilesM, tilesN := (m+63)/64, (int64(mg)+63)/64
+		total := int64(o.groups) * tilesM * tilesN
+		if m > 1<<31-1 || total > 1<<31-1 {
+			return shapeErr(name, "problem", "too many workgroups")
+		}
+		cx, cy, err := e.gridGroups(name, int(total))
+		if err != nil {
+			return err
+		}
+		var cw pushWriter
+		cw.u32(uint32(m), uint32(k), uint32(tilesM), uint32(tilesN))
+		cw.u32(uint32(o.cin), uint32(o.h), uint32(o.w), uint32(o.cout))
+		cw.u32(uint32(o.kh), uint32(o.kw), uint32(o.sh), uint32(o.sw))
+		cw.u32(uint32(o.dh), uint32(o.dw), uint32(o.pt), uint32(o.pl))
+		cw.u32(uint32(o.groups), uint32(o.oh), uint32(o.ow), uint32(o.batch))
+		cw.u32(uint32(a.X.Offset), uint32(a.W.Offset), uint32(bias.Offset), uint32(res.Offset), uint32(a.Y.Offset))
+		cw.u32(act)
+		cw.f32(o.act.P0)
+		cw.f32(o.act.P1)
+		cw.u32(flags, cx)
+		return e.record(enc, step{entry: shaders.CoopmConvF32ConvCoopF32, bufs: [8]*onegpu.Buffer{a.X.Buffer, a.W.Buffer, bias.Buffer, res.Buffer, a.Y.Buffer}, push: cw.b, gx: cx, gy: cy})
+	}
 	return e.record(enc, step{entry: shaders.NnConvCvDirect, bufs: [8]*onegpu.Buffer{a.X.Buffer, a.W.Buffer, bias.Buffer, res.Buffer, a.Y.Buffer}, push: w.b, gx: gx, gy: gy})
 }
