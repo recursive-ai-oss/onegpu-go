@@ -265,3 +265,14 @@ func (e *LostError) Error() string {
 // ErrValidationUnavailable is returned by [Backend.Open] when [OpenOptions.RequireValidation] is set and the platform's
 // validation layer is not installed. The root turns it into an UnsupportedError.
 var ErrValidationUnavailable = errors.New("onegpu/driver: validation layer unavailable")
+
+// ContextDevice is implemented by a [Device] whose Write or WriteTexture can wait on the GPU (the Vulkan backend waits
+// for staging memory when its budget is full). The root package uses it for Device.WriteBufferContext and
+// WriteTextureContext; a backend without it never waits in those calls, so the plain methods already return promptly.
+type ContextDevice interface {
+	// WriteContext is [Device.Write] that returns ctx.Err() when ctx ends during a wait. Part of the range may have been
+	// written then, and the device stays usable. Nothing the GPU may still use is released.
+	WriteContext(ctx context.Context, dst Buffer, offset uint64, data []byte) error
+	// WriteTextureContext is [TextureDevice.WriteTexture] with the same rule.
+	WriteTextureContext(ctx context.Context, dst Texture, r TextureRegion, data []byte) error
+}

@@ -180,6 +180,13 @@ func (s *swapchain) Resize(w, h uint32) {
 
 // Acquire implements driver.Swapchain.
 func (s *swapchain) Acquire(timeout time.Duration) (driver.Texture, driver.AcquireStatus, error) {
+	return s.AcquireContext(context.Background(), timeout)
+}
+
+// AcquireContext implements driver.ContextSwapchain. The only wait an acquire has is the one for the queue to go idle
+// before the buffers are resized after the window changed size; ctx ends it, and the chain is then rebuilt by the next
+// Acquire. A frame-latency wait does not exist here: the chain is not created waitable.
+func (s *swapchain) AcquireContext(ctx context.Context, timeout time.Duration) (driver.Texture, driver.AcquireStatus, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -204,7 +211,7 @@ func (s *swapchain) Acquire(timeout time.Duration) (driver.Texture, driver.Acqui
 		w, h = s.pendW, s.pendH
 	}
 	if w != s.w || h != s.h {
-		if err := s.rebuild(w, h); err != nil {
+		if err := s.rebuild(ctx, w, h); err != nil {
 			return nil, 0, err
 		}
 	}
@@ -217,14 +224,14 @@ func (s *swapchain) Acquire(timeout time.Duration) (driver.Texture, driver.Acqui
 }
 
 // rebuild resizes the chain's buffers once the queue has finished with them; s.mu is held.
-func (s *swapchain) rebuild(w, h uint32) error {
+func (s *swapchain) rebuild(ctx context.Context, w, h uint32) error {
 	d := s.d
 	// An empty submission behind everything gives the debug layer's lifetime tracking a fence to retire the buffers on.
 	v, err := d.submit("Resize", func(*frame) error { return nil })
 	if err != nil {
 		return err
 	}
-	if err := d.waitValue(context.Background(), "Resize", v); err != nil {
+	if err := d.waitValue(ctx, "Resize", v); err != nil {
 		return err
 	}
 	// A closed command list keeps references to the resources it recorded until it is reset, and ResizeBuffers fails (with

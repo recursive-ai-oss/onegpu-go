@@ -1,6 +1,7 @@
 package driver
 
 import (
+	"context"
 	"errors"
 	"time"
 )
@@ -106,3 +107,12 @@ type SurfaceDevice interface {
 // ErrSurfaceLost: the window's drawing surface is gone (VK_ERROR_SURFACE_LOST_KHR). The swapchain must be closed and
 // a new one made once the window has a surface again.
 var ErrSurfaceLost = errors.New("onegpu/driver: surface lost")
+
+// ContextSwapchain is implemented by a [Swapchain] whose Acquire waits for a free image and can stop that wait early.
+// The root package uses it for Swapchain.AcquireContext; a swapchain without it is asked with Acquire, whose wait is
+// bounded by the timeout alone.
+type ContextSwapchain interface {
+	// AcquireContext is [Swapchain.Acquire] that returns ctx.Err() when ctx ends during the wait, leaving the
+	// swapchain as it was before the call.
+	AcquireContext(ctx context.Context, timeout time.Duration) (Texture, AcquireStatus, error)
+}

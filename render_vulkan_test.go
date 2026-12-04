@@ -173,6 +173,20 @@ func TestVulkanSwapchainX11(t *testing.T) {
 		t.Fatal(err)
 	}
 	frame([4]float64{0, 0, 1, 1}, 100, 80)
+	// AcquireContext: a done context is refused and leaves the swapchain as it was; a live one acquires like Acquire.
+	done, cancelDone := context.WithCancel(context.Background())
+	cancelDone()
+	if _, _, err := sc.AcquireContext(done); !errors.Is(err, context.Canceled) {
+		t.Fatalf("AcquireContext with a done context: %v", err)
+	}
+	live, cancelLive := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancelLive()
+	if _, st, err := sc.AcquireContext(live); err != nil || st != onegpu.AcquireReady {
+		t.Fatalf("AcquireContext after a refused one: %v %v", st, err)
+	}
+	if err := sc.Present(); err != nil {
+		t.Fatal(err)
+	}
 	if err := dpy.Destroy(win); err != nil {
 		t.Fatal(err)
 	}
