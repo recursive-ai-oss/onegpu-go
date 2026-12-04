@@ -646,6 +646,7 @@ func (d *Device) NewComputePipeline(desc ComputePipelineDesc) (*ComputePipeline,
 		dd.Code[t] = sh.Code(t)
 		dd.Function[t] = sh.FunctionName(t)
 	}
+	dd.MSL = mslInterface(sh)
 	be, err := cd.CreateComputePipeline(dd)
 	if err != nil {
 		return nil, d.wrapCompute(op, err)
@@ -755,4 +756,22 @@ func (k *Kernel) Close() error {
 	_ = k.pipeline.layout.Close()
 	_ = k.module.Close()
 	return nil
+}
+
+// mslInterface collects the Metal argument indices the shader's reflection gives (HasMSL), for backends that run MSL.
+func mslInterface(sh Shader) driver.MSLInterface {
+	var m driver.MSLInterface
+	for _, r := range sh.Resources() {
+		if !r.HasMSL {
+			continue
+		}
+		m.Bindings = append(m.Bindings, driver.MSLBinding{Set: r.Set, Binding: r.Binding, Index: r.MSLIndex})
+		if r.HasCounter {
+			m.Bindings = append(m.Bindings, driver.MSLBinding{Set: r.Set, Binding: r.CounterBinding, Index: r.MSLCounterIndex})
+		}
+	}
+	if p := sh.PushConstants(); p != nil && p.HasMSL {
+		m.HasPush, m.PushIndex = true, p.MSLIndex
+	}
+	return m
 }
