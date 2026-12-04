@@ -13,7 +13,39 @@ var (
 	procCreateEventW = kernel32.NewProc("CreateEventW")
 	procWaitObject   = kernel32.NewProc("WaitForSingleObject")
 	procCloseHandle  = kernel32.NewProc("CloseHandle")
+
+	user32            = syscall.NewLazyDLL("user32.dll")
+	procIsWindow      = user32.NewProc("IsWindow")
+	procIsIconic      = user32.NewProc("IsIconic")
+	procGetClientRect = user32.NewProc("GetClientRect")
 )
+
+// isWindow reports whether h names an existing window.
+func isWindow(h uintptr) bool {
+	r, _, _ := procIsWindow.Call(h)
+	return r != 0
+}
+
+// isIconic reports whether the window is minimized.
+func isIconic(h uintptr) bool {
+	r, _, _ := procIsIconic.Call(h)
+	return r != 0
+}
+
+// clientSize is the size of the window's client area in pixels; ok is false when the window gives none.
+func clientSize(h uintptr) (w, ht uint32, ok bool) {
+	m := newMem(16)
+	defer m.free()
+	r, _, _ := procGetClientRect.Call(h, m.addr(0))
+	if r == 0 {
+		return 0, 0, false
+	}
+	l, t, rr, b := int32(m.rd32(0)), int32(m.rd32(4)), int32(m.rd32(8)), int32(m.rd32(12))
+	if rr < l || b < t {
+		return 0, 0, false
+	}
+	return uint32(rr - l), uint32(b - t), true
+}
 
 const waitObject0 = 0
 

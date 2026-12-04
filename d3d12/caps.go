@@ -40,6 +40,13 @@ func (d *device) capabilities() driver.Capabilities {
 	c.CodeTargets = 1 << driver.CodeDXIL
 	c.PushConstants = true
 	c.NonUniformArrayIndexing = true
+	// Drawing: indirect draws take any count and first instance, depth clipping and the bias clamp are rasterizer state, and
+	// triangles can be outlined. Point polygons have no Direct3D 12 equivalent; a pipeline asking for them is refused.
+	c.MultiDrawIndirect = true
+	c.IndirectFirstInstance = true
+	c.DepthClamp = true
+	c.DepthBiasClamp = true
+	c.FillModeNonSolid = true
 	c.MaxSampleCount = d.maxSampleCount()
 	c.MaxTextureSize = 16384
 	c.MaxTextureSize3D = 2048

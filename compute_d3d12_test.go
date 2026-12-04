@@ -15,26 +15,50 @@ import (
 	"recursiveai.org/go/onegpu"
 )
 
-// dxOpen opens a Direct3D 12 device with the debug layer on, or skips the test when there is none. ONEGPU_TEST_ADAPTER
-// picks an adapter by name ("warp" selects the software one). Closing the device at the end fails the test on any
-// validation message.
+// dxSkipNoAdapter is the one skip text of every Direct3D 12 test that finds no adapter: a CI run that must have WARP can match
+// on it.
+const dxSkipNoAdapter = "d3d12: no hardware or WARP adapter"
+
+// dxOpen opens a Direct3D 12 device with the debug layer on when the machine has it. It uses the first hardware adapter and
+// falls back to WARP, the software adapter, on a machine with none (a virtual machine without a GPU); it skips the test with
+// dxSkipNoAdapter only when neither can be opened. ONEGPU_TEST_ADAPTER picks an adapter by name ("warp" selects the
+// software one). Closing the device at the end fails the test on any validation message, except the note that the debug
+// layer is not installed (it is an optional Windows feature, and a test machine may lack it).
 func dxOpen(t testing.TB) *onegpu.Device {
 	t.Helper()
-	opts := []onegpu.Option{onegpu.WithBackend("d3d12"), onegpu.WithValidation(true)}
+	opts := []onegpu.Option{onegpu.WithBackend("d3d12"), onegpu.WithValidation(os.Getenv("ONEGPU_TEST_NOVALIDATION") == "")}
+	list, err := onegpu.Adapters(onegpu.WithBackend("d3d12"))
+	if err != nil || len(list) == 0 {
+		t.Skip(dxSkipNoAdapter)
+	}
 	if a := os.Getenv("ONEGPU_TEST_ADAPTER"); a != "" {
 		opts = append(opts, onegpu.WithAdapter(a))
+	} else {
+		hw := false
+		for _, a := range list {
+			hw = hw || a.Kind != onegpu.KindSoftware
+		}
+		if !hw {
+			opts = append(opts, onegpu.WithAdapter("warp"))
+		}
 	}
 	d, err := onegpu.Open(context.Background(), opts...)
 	if err != nil {
 		if errors.Is(err, onegpu.ErrUnsupported) {
-			t.Skipf("no Direct3D 12 device: %v", err)
+			t.Skip(dxSkipNoAdapter)
 		}
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
 		_ = d.Close()
-		if msgs := d.TakeValidationMessages(); len(msgs) > 0 {
-			t.Errorf("validation messages:\n%s", strings.Join(msgs, "\n"))
+		var bad []string
+		for _, m := range d.TakeValidationMessages() {
+			if !strings.HasPrefix(m, "validation was asked for but is unavailable") {
+				bad = append(bad, m)
+			}
+		}
+		if len(bad) > 0 {
+			t.Errorf("validation messages:\n%s", strings.Join(bad, "\n"))
 		}
 	})
 	return d
@@ -110,7 +134,7 @@ func dxWords(t testing.TB, d *onegpu.Device, words ...uint32) *onegpu.Buffer {
 func TestD3D12Adapters(t *testing.T) {
 	list, err := onegpu.Adapters(onegpu.WithBackend("d3d12"))
 	if err != nil {
-		t.Skipf("no Direct3D 12: %v", err)
+		t.Skip(dxSkipNoAdapter)
 	}
 	for _, a := range list {
 		t.Logf("%s kind=%s vendor=%#x device=%#x api=%s", a.Name, a.Kind, a.VendorID, a.DeviceID, a.APIVersion)

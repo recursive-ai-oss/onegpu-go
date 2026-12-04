@@ -101,6 +101,7 @@ func enableDebugLayer(s *system, gpuValidation bool) (bool, error) {
 			}
 		}
 		dbg.release()
+		dxgiInfoQueue() // turns DXGI's break-on-error off before any swap chain exists
 		debugOn = true
 	})
 	return debugOn, debugErr

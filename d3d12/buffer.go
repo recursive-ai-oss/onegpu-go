@@ -252,6 +252,8 @@ func (d *device) encode(f *frame, c driver.Command) error {
 		return d.copyBuffer(f, c)
 	case driver.ComputePass:
 		return d.encodeCompute(f, c)
+	case driver.RenderPass:
+		return d.encodeRender(f, c)
 	}
 	return d.encodeTexture(f, c)
 }

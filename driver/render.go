@@ -208,6 +208,12 @@ type ShaderCode struct {
 	// MSL is the Metal argument table of this stage's function (resource indices differ from stage to stage, since each
 	// stage is compiled on its own); backends that do not run MSL ignore it.
 	MSL MSLInterface
+	// DXIL is the Direct3D 12 register table of this stage's module (compute pipelines carry theirs in the description);
+	// backends that do not run DXIL ignore it.
+	DXIL DXILInterface
+	// VertexLocations lists the input locations a vertex shader reads, in ascending order: Direct3D 12 matches the module's
+	// input signature to the vertex buffers by position in this list. It is empty for other stages.
+	VertexLocations []uint32
 }
 
 // GraphicsPipelineDesc describes a graphics pipeline. Pixel may be empty (a depth-only pipeline).
