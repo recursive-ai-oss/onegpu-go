@@ -18,6 +18,7 @@ const (
 	CodeMSL
 	CodeWGSL
 	CodeIR
+	CodeDXIL
 	NumCodeTargets
 )
 
@@ -84,6 +85,9 @@ type ComputePipelineDesc struct {
 	// resource class, so (set, binding) alone does not name a slot. It is empty when the shader's reflection gave no MSL
 	// slots; a Metal backend then uses the binding number as the index.
 	MSL MSLInterface
+	// DXIL says where the module's DXIL code takes each resource: Direct3D 12 addresses resources by register space and
+	// register, which oneshader numbers per module. It is empty when the shader's reflection gave no DXIL slots.
+	DXIL DXILInterface
 }
 
 // MSLBinding places the resource at (Set, Binding) at Index of Metal's buffer, texture or sampler table, by the class
@@ -99,6 +103,23 @@ type MSLInterface struct {
 	// PushIndex of the buffer table.
 	HasPush   bool
 	PushIndex uint32
+}
+
+// DXILBinding places the resource at (Set, Binding) at register Register of register space Space in the DXIL module. A
+// resource array takes Count consecutive registers from Register. The hidden counter of an append or consume
+// buffer is listed as a binding of its own.
+type DXILBinding struct {
+	Set, Binding    uint32
+	Space, Register uint32
+}
+
+// DXILInterface is the Direct3D 12 register table of one entry point.
+type DXILInterface struct {
+	Bindings []DXILBinding
+	// HasPush is true when the entry point reads a push-constant block, which Direct3D 12 takes as root constants bound to
+	// the constant buffer at PushRegister of register space PushSpace.
+	HasPush                 bool
+	PushSpace, PushRegister uint32
 }
 
 // ComputePipeline is a compiled compute pipeline.
