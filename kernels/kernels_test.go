@@ -14,11 +14,11 @@ import (
 	"recursiveai.org/go/onegpu/kernels"
 )
 
-// devices opens the CPU backend and, where there is one, the Vulkan backend (validation on when ONEGPU_VALIDATION=1).
+// devices opens the CPU backend and, where there are any, the Vulkan and Metal backends (validation on when ONEGPU_VALIDATION=1).
 func devices(t *testing.T) map[string]*onegpu.Device {
 	t.Helper()
 	out := map[string]*onegpu.Device{}
-	for _, name := range []string{"cpu", "vulkan"} {
+	for _, name := range []string{"cpu", "vulkan", "metal"} {
 		opts := []onegpu.Option{onegpu.WithBackend(name), onegpu.WithValidation(os.Getenv("ONEGPU_VALIDATION") == "1")}
 		if a := os.Getenv("ONEGPU_TEST_ADAPTER"); a != "" && name == "vulkan" {
 			opts = append(opts, onegpu.WithAdapter(a))

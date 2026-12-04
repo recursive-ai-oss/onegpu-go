@@ -457,6 +457,11 @@ func (r *Recurrent) Encode(enc *onegpu.Encoder, p RecurrentProblem, ops Recurren
 				opts = append(opts, WithoutMatrixHardware())
 			}
 			opts = append(opts, WithMaxCachedBindGroups(r.e.cfg.maxCached))
+			if r.e.dev.Backend() == "metal" && et == Float32 {
+				// Fast and Deterministic must give the same bits for a layer, and Deterministic projects with the
+				// portable tile; Metal's float32 matrix kernel sums in another order, so the projection skips it.
+				opts = append(opts, WithoutMatrixHardware())
+			}
 			if gm, err = NewGemm(r.e.dev, et, r.mode, opts...); err != nil {
 				return err
 			}

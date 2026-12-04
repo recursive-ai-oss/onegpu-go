@@ -103,3 +103,32 @@ func TestBufferWriteCopyRead(t *testing.T) {
 		t.Fatalf("stats after close %+v", s)
 	}
 }
+
+// TestMatrixShapes checks the simdgroup matrix combinations the kernels rely on: 8 x 8 x 8 products of half and float
+// operands accumulate in float, and bfloat is listed exactly when its feature is.
+func TestMatrixShapes(t *testing.T) {
+	c := mtlTestDevice(t).Capabilities().Compute
+	has := func(s driver.ScalarType) bool {
+		for _, m := range c.CooperativeMatrices {
+			if m.M == 8 && m.N == 8 && m.K == 8 && m.A == s && m.B == s && m.C == driver.ScalarF32 && m.Result == driver.ScalarF32 {
+				return true
+			}
+		}
+		return false
+	}
+	if !has(driver.ScalarF16) || !has(driver.ScalarF32) {
+		t.Errorf("no half or float operands with a float accumulator in %+v", c.CooperativeMatrices)
+	}
+	if has(driver.ScalarBF) != c.BFloat16 || c.BFloat16 != (c.ShaderFeatures&driver.FeatureBFloat16 != 0) {
+		t.Errorf("bfloat: shape %v, BFloat16 %v, feature %v", has(driver.ScalarBF), c.BFloat16, c.ShaderFeatures&driver.FeatureBFloat16 != 0)
+	}
+}
+
+func TestLanguageVersion(t *testing.T) {
+	if mtlLanguageFor([]byte("// OneShader: Metal Shading Language 3.1 or newer\n#include <metal_stdlib>\n")) != mtlLanguage31 {
+		t.Error("a module that asks for 3.1 compiles with 3.1")
+	}
+	if mtlLanguageFor([]byte("// OneShader: Metal Shading Language 2.4 or newer\n")) != mtlLanguage24 || mtlLanguageFor(nil) != mtlLanguage24 {
+		t.Error("anything else compiles with 2.4")
+	}
+}

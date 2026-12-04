@@ -3,6 +3,7 @@
 package metal
 
 import (
+	"bytes"
 	"fmt"
 	"sort"
 	"sync"
@@ -26,6 +27,47 @@ const mtlMaxSourceBytes = 16 << 20
 
 // MTLLanguageVersion2_4 (MTLLibrary.h: major in the high 16 bits, minor in the low 16).
 const mtlLanguage24 = 2<<16 | 4
+
+// MTLLanguageVersion3_1: bfloat and the matrix operations on it need it (Metal Shading Language spec, 2.18 and the
+// simdgroup matrix chapter).
+const mtlLanguage31 = 3<<16 | 1
+
+// mtlLanguageFor picks the language version a module is compiled with from the requirement line the shader compiler
+// writes first ("// OneShader: Metal Shading Language 3.1 or newer"); modules without 3.1 features stay on 2.4.
+func mtlLanguageFor(code []byte) uintptr {
+	const key = "Metal Shading Language 3.1"
+	head := code
+	if len(head) > 128 {
+		head = head[:128]
+	}
+	if bytes.Contains(head, []byte(key)) {
+		return mtlLanguage31
+	}
+	return mtlLanguage24
+}
+
+// mtlCompiles reports whether the device's compiler accepts the source at the language version: Metal has no feature
+// list for its shader language, so a feature counts when a kernel that uses it compiles.
+func mtlCompiles(dev objc.ID, src string, lang uintptr) bool {
+	ok := false
+	objc.Pool(func() {
+		s := objc.NewString([]byte(src))
+		if s == 0 {
+			return
+		}
+		defer objc.Release(s)
+		opts := objc.Msg(objc.Class("MTLCompileOptions"), sNew)
+		defer objc.Release(opts)
+		objc.Msg(opts, sSetLangVer, lang)
+		var nserr objc.ID
+		lib := objc.Msg(dev, sNewLibrary, s, opts, uintptr(unsafe.Pointer(&nserr)))
+		if lib != 0 {
+			objc.Release(lib)
+			ok = true
+		}
+	})
+	return ok
+}
 
 // ---- layouts ----
 
@@ -69,7 +111,7 @@ type mtlPipeline struct {
 	reports uint32
 }
 
-// CreateComputePipeline implements driver.ComputeDevice: MSL text is compiled with MSL 2.4 and precise math, the entry
+// CreateComputePipeline implements driver.ComputeDevice: MSL text is compiled with MSL 2.4 (3.1 when the module says so) and precise math, the entry
 // function is looked up by name and the pipeline state is made from it. The compiler's refusal text comes back as a
 // typed [driver.InvalidError].
 func (d *mtlDevice) CreateComputePipeline(desc driver.ComputePipelineDesc) (driver.ComputePipeline, error) {
@@ -110,7 +152,7 @@ func (d *mtlDevice) CreateComputePipeline(desc driver.ComputePipelineDesc) (driv
 		defer objc.Release(src)
 		opts := objc.Msg(objc.Class("MTLCompileOptions"), sNew)
 		defer objc.Release(opts)
-		objc.Msg(opts, sSetLangVer, mtlLanguage24)
+		objc.Msg(opts, sSetLangVer, mtlLanguageFor(code))
 		// Precise math: the shader's NaN and infinity behaviour must not depend on a compiler shortcut.
 		objc.Msg(opts, sSetFastMath, 0)
 		var nserr objc.ID

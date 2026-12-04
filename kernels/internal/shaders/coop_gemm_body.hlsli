@@ -24,11 +24,26 @@ struct GemmParams {
 
 groupshared ET As[64 * AS_LD];
 groupshared ET Bs[32 * BS_LD];
-groupshared float Cs[4 * 32 * 32];
+groupshared float Cs[4 * 16 * 16];
 
 typedef CooperativeMatrix<ET, 16, 16, MatrixUse::A> MatA;
 typedef CooperativeMatrix<ET, 16, 16, MatrixUse::B> MatB;
 typedef CooperativeMatrix<float, 16, 16, MatrixUse::Accumulator> MatC;
+
+void GemmStore(uint cbase, uint gm, uint gn, float acc) {
+    uint ci = cbase + gm * gp.ldc + gn;
+    precise float v = gp.alpha * acc;
+    if (gp.beta != 0.0f) {
+        precise float cv = gp.beta * asfloat(GC.Load(ci * 4));
+        v = v + cv;
+    }
+    if (gp.hasBias != 0) {
+        precise float bv = asfloat(GBias.Load((gp.biasOff + (gp.biasRow != 0 ? gm : gn)) * 4));
+        v = v + bv;
+    }
+    if (gp.act != U_NONE) v = ApplyUnary(gp.act, v, gp.p0, gp.p1);
+    GC.Store(ci * 4, asuint(v));
+}
 
 void GemmCoopMain(uint3 gid, uint t) {
     uint g = gid.y * gp.gridX + gid.x;
@@ -140,30 +155,25 @@ void GemmCoopMain(uint3 gid, uint t) {
         GroupMemoryBarrierWithGroupSync();
     }
 
-    acc00.Store(Cs, sg * 1024, 32, MatrixLayout::RowMajor);
-    acc01.Store(Cs, sg * 1024 + 16, 32, MatrixLayout::RowMajor);
-    acc10.Store(Cs, sg * 1024 + 16 * 32, 32, MatrixLayout::RowMajor);
-    acc11.Store(Cs, sg * 1024 + 16 * 32 + 16, 32, MatrixLayout::RowMajor);
+    // The accumulators leave through a 16 x 16 float staging square per subgroup, one accumulator at a time, so the
+    // workgroup declares 13.8 KB: Metal's shader validation counts workgroup memory twice against its 32 KB limit.
+#define GEMM_EPILOGUE(ACC, QR, QC) \
+    ACC.Store(Cs, sg * 256, 16, MatrixLayout::RowMajor); \
+    GroupMemoryBarrierWithGroupSync(); \
+    [unroll] for (uint i = 0; i < 8; i++) { \
+        uint idx = t + i * 128; \
+        uint q = idx / 256, e = idx % 256; \
+        uint row = (q / 2) * 32 + (QR) * 16 + e / 16; \
+        uint col = (q % 2) * 32 + (QC) * 16 + e % 16; \
+        uint gm = mt * 64 + row, gn = nt * 64 + col; \
+        if (gm < gp.m && gn < gp.n) { \
+            float acc = Cs[q * 256 + e]; \
+            GemmStore(cbase, gm, gn, acc); \
+        } \
+    } \
     GroupMemoryBarrierWithGroupSync();
-
-    for (uint i = 0; i < 32; i++) {
-        uint idx = t + i * 128;
-        uint row = idx / 64, col = idx % 64;
-        uint gm = mt * 64 + row, gn = nt * 64 + col;
-        if (gm < gp.m && gn < gp.n) {
-            float acc = Cs[((row / 32) * 2 + (col / 32)) * 1024 + (row % 32) * 32 + (col % 32)];
-            uint ci = cbase + gm * gp.ldc + gn;
-            precise float v = gp.alpha * acc;
-            if (gp.beta != 0.0f) {
-                precise float cv = gp.beta * asfloat(GC.Load(ci * 4));
-                v = v + cv;
-            }
-            if (gp.hasBias != 0) {
-                precise float bv = asfloat(GBias.Load((gp.biasOff + (gp.biasRow != 0 ? gm : gn)) * 4));
-                v = v + bv;
-            }
-            if (gp.act != U_NONE) v = ApplyUnary(gp.act, v, gp.p0, gp.p1);
-            GC.Store(ci * 4, asuint(v));
-        }
-    }
+    GEMM_EPILOGUE(acc00, 0, 0)
+    GEMM_EPILOGUE(acc01, 0, 1)
+    GEMM_EPILOGUE(acc10, 1, 0)
+    GEMM_EPILOGUE(acc11, 1, 1)
 }
