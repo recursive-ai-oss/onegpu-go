@@ -96,7 +96,8 @@ func (d *Device) checkSPIRV(op string, sh Shader) (missing []string, err error) 
 	case shader.Pixel:
 		model, stageName = spirv.ModelFragment, "fragment"
 	}
-	if _, ok := m.EntryFor(name, model); !ok {
+	ep, found := m.EntryFor(name, model)
+	if !found {
 		return nil, &ShapeError{Op: op, Arg: "shader", Msg: "SPIR-V: the module has no " + stageName + " entry point called \"" + name + "\""}
 	}
 	c := &d.caps.Compute
@@ -105,6 +106,22 @@ func (d *Device) checkSPIRV(op string, sh Shader) (missing []string, err error) 
 		if !seen[n] {
 			seen[n] = true
 			missing = append(missing, n)
+		}
+	}
+	if ep.HasLocalSize && model == spirv.ModelCompute {
+		// Vulkan 1.3 maxComputeWorkGroupSize and maxComputeWorkGroupInvocations: a module's own LocalSize must fit.
+		inv := uint64(1)
+		for i, n := range ep.LocalSize {
+			if n == 0 {
+				return nil, &ShapeError{Op: op, Arg: "shader", Msg: "SPIR-V: the entry point's LocalSize is zero on an axis"}
+			}
+			if m := c.MaxWorkgroupSize[i]; m != 0 && n > m {
+				add("MaxWorkgroupSize")
+			}
+			inv *= uint64(n)
+		}
+		if m := c.MaxWorkgroupInvocations; m != 0 && inv > uint64(m) {
+			add("MaxWorkgroupInvocations")
 		}
 	}
 	for _, cp := range m.Capabilities {

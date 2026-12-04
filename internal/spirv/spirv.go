@@ -38,6 +38,9 @@ type EntryPoint struct {
 	Model uint32 // execution model; 5 is GLCompute
 	ID    uint32
 	Name  string
+	// LocalSize is the workgroup size an OpExecutionMode LocalSize gives the entry point; HasLocalSize says whether it did.
+	LocalSize    [3]uint32
+	HasLocalSize bool
 }
 
 // Module is what the walk learned about a module.
@@ -50,6 +53,8 @@ type Module struct {
 	// CoopMatrices lists the OpTypeCooperativeMatrixKHR types whose element type, scope, shape and use the module
 	// states with constants.
 	CoopMatrices []CoopMatrix
+
+	localSizes map[uint32][3]uint32
 }
 
 // CoopMatrix is one cooperative-matrix type: Component is the element type's name as the device reports it
@@ -97,6 +102,9 @@ func Parse(code []byte) (*Module, error) {
 	}
 	if m.Bound == 0 || m.Bound > MaxBound {
 		return nil, bad("the id bound %d is outside 1..%d", m.Bound, MaxBound)
+	}
+	if err := validate(code, m); err != nil {
+		return nil, err
 	}
 	total := n / 4
 	defined := map[uint32]bool{} // entry point ids whose OpFunction was seen; entry points precede functions
@@ -196,6 +204,11 @@ func Parse(code []byte) (*Module, error) {
 	}
 	if len(m.EntryPoints) == 0 {
 		return nil, bad("the module declares no entry point")
+	}
+	for i := range m.EntryPoints {
+		if sz, ok := m.localSizes[m.EntryPoints[i].ID]; ok {
+			m.EntryPoints[i].LocalSize, m.EntryPoints[i].HasLocalSize = sz, true
+		}
 	}
 	for _, e := range m.EntryPoints {
 		if e.ID == 0 || e.ID >= m.Bound {
