@@ -134,6 +134,14 @@ func (d *Device) wrap(op string, err error, requested uint64) error {
 	if errors.Is(err, driver.ErrOutOfMemory) {
 		return &OutOfMemoryError{RequestedBytes: requested}
 	}
+	var ue *driver.UnsupportedError
+	if errors.As(err, &ue) {
+		return &UnsupportedError{Capability: ue.Capability, Expected: ue.Expected, Actual: ue.Actual}
+	}
+	var ie *driver.InvalidError
+	if errors.As(err, &ie) {
+		return &ShapeError{Op: op, Arg: ie.Arg, Msg: ie.Msg}
+	}
 	if errors.Is(err, driver.ErrCommandFailed) {
 		return &CommandFailedError{Reason: CommandFailureUnknown, Message: err.Error()}
 	}
