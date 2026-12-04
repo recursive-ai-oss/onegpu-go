@@ -2,17 +2,11 @@
 
 package x11
 
-import (
-	"os"
-	"testing"
-)
+import "testing"
 
 // An X error (a request on a window that no longer exists) must not end the process: Xlib's default handler would.
 func TestErrorHandlerKeepsProcessAlive(t *testing.T) {
-	if os.Getenv("DISPLAY") == "" {
-		t.Skip("no X server")
-	}
-	d, err := Open("")
+	d, err := Open(x11TestServer(t))
 	if err != nil {
 		t.Skip(err)
 	}

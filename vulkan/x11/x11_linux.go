@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"runtime"
 	"sync"
+	"time"
 	"unsafe"
 
 	"recursiveai.org/go/onegpu/internal/ffi"
@@ -22,7 +23,7 @@ var _ = noopHandler // referenced from handler_*.s through handlerAddr
 func handlerAddr() uintptr
 
 type api struct {
-	open, setErrorHandler, defaultScreen, rootWindow, blackPixel, createSimple, mapWindow, resize, destroy, sync, closeDisplay uintptr
+	open, setErrorHandler, defaultScreen, rootWindow, blackPixel, createSimple, mapWindow, resize, destroy, sync, closeDisplay, getGeometry uintptr
 }
 
 var (
@@ -43,7 +44,7 @@ func load() (*api, error) {
 			to   *uintptr
 		}{{"XOpenDisplay", &fns.open}, {"XSetErrorHandler", &fns.setErrorHandler}, {"XDefaultScreen", &fns.defaultScreen}, {"XRootWindow", &fns.rootWindow}, {"XBlackPixel", &fns.blackPixel},
 			{"XCreateSimpleWindow", &fns.createSimple}, {"XMapWindow", &fns.mapWindow}, {"XResizeWindow", &fns.resize},
-			{"XDestroyWindow", &fns.destroy}, {"XSync", &fns.sync}, {"XCloseDisplay", &fns.closeDisplay}} {
+			{"XGetGeometry", &fns.getGeometry}, {"XDestroyWindow", &fns.destroy}, {"XSync", &fns.sync}, {"XCloseDisplay", &fns.closeDisplay}} {
 			if *e.to, err = ffi.Sym(lib, e.name); err != nil {
 				fnsErr = fmt.Errorf("x11: %w", err)
 				return
@@ -64,7 +65,8 @@ type Display struct {
 	screen uintptr
 }
 
-// Open connects to the X server called name; an empty name is the DISPLAY environment variable's.
+// Open connects to the X server called name; an empty name is the DISPLAY environment variable's
+// (library users choose; the tests never pass an empty name).
 func Open(name string) (*Display, error) {
 	f, err := load()
 	if err != nil {
@@ -104,6 +106,7 @@ func (d *Display) CreateWindow(width, height uint32) (uint64, error) {
 	}
 	ffi.Call(f.mapWindow, d.ptr, w)
 	ffi.Call(f.sync, d.ptr, 0)
+	_ = d.waitSize(uint64(w), width, height)
 	return uint64(w), nil
 }
 
@@ -116,7 +119,34 @@ func (d *Display) Resize(window uint64, width, height uint32) error {
 	}
 	ffi.Call(fns.resize, d.ptr, uintptr(window), uintptr(width), uintptr(height))
 	ffi.Call(fns.sync, d.ptr, 0)
-	return nil
+	return d.waitSize(window, width, height)
+}
+
+// geometry reads a window's size from the server. ok is false when the request failed (the window is gone).
+func (d *Display) geometry(window uint64) (w, h uint32, ok bool) {
+	// XGetGeometry stores a Window, two ints, two unsigned ints and two more values; each gets its own 8-byte slot.
+	var out [8]uint64
+	var pin runtime.Pinner
+	pin.Pin(&out)
+	defer pin.Unpin()
+	p := func(i int) uintptr { return uintptr(unsafe.Pointer(&out[i])) }
+	r := ffi.Call(fns.getGeometry, d.ptr, uintptr(window), p(0), p(1), p(2), p(3), p(4), p(5), p(6)) & 0xffffffff
+	return uint32(out[3]), uint32(out[4]), r != 0
+}
+
+// waitSize waits, for at most two seconds, until the server reports the window at the size. A window manager that
+// redirects the resize answers asynchronously, so XSync alone does not mean the size has applied (and a Vulkan driver
+// reads the window's size from the server when asked for the surface's currentExtent). A window the server refuses to
+// resize (a manager may clamp it) is not an error: the caller reads the size back through the surface.
+func (d *Display) waitSize(window uint64, width, height uint32) error {
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		w, h, ok := d.geometry(window)
+		if !ok || (w == width && h == height) || time.Now().After(deadline) {
+			return nil
+		}
+		time.Sleep(time.Millisecond)
+	}
 }
 
 // Destroy destroys a window and waits for the server to have done it.

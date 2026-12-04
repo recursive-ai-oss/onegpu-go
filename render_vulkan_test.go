@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"os"
 	"testing"
 	"time"
 
@@ -109,10 +108,11 @@ func TestVulkanDrawBlendFullscreen(t *testing.T) {
 
 // A swapchain on an X window: frames present, a resize rebuilds, and a destroyed window is a surface-lost error.
 func TestVulkanSwapchainX11(t *testing.T) {
-	if os.Getenv("DISPLAY") == "" {
-		t.Skip("no X server")
+	name := cvOnXServer(t)
+	if name == "" {
+		return // the child ran the test
 	}
-	dpy, err := x11.Open("")
+	dpy, err := x11.Open(name)
 	if err != nil {
 		t.Skipf("no X connection: %v", err)
 	}
