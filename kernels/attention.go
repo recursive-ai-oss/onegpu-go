@@ -23,7 +23,9 @@ const (
 type AttentionVariant uint8
 
 const (
-	// AttentionAuto picks the best kernel the device offers; today that is "rows".
+	// AttentionAuto picks the kernel for the device: float16 and bfloat16 tensors take the matrix kernel where the
+	// device runs it ([Attention.Variant] says "cooperative-matrix"); float32 and everything else takes "pairs" on
+	// Apple GPUs (one thread per row spills registers there) and "rows" elsewhere ([Attention.FloatVariant]).
 	AttentionAuto AttentionVariant = iota
 	// AttentionRows gives one thread a whole query row; it needs nothing from the device.
 	AttentionRows
@@ -31,7 +33,8 @@ const (
 	// shuffle. It needs subgroup shuffles and is refused by a family built [WithoutSubgroups].
 	AttentionPairs
 	// AttentionCooperative runs float16 and bfloat16 tensors with head dimension up to 128 on cooperative-matrix
-	// hardware (two passes over the keys, 16 x 16 x 16 matrices); float32 and wider heads keep "rows". A device
+	// hardware (two passes over the keys, 16 x 16 x 16 matrices; on Metal the shader compiler lowers each to 2 x 2
+	// simdgroup matrices); float32 and wider heads keep "rows". A device
 	// without 32-wide subgroups, full subgroups and 16-bit matrices refuses it with an [*onegpu.UnsupportedError].
 	// It takes outputs whose offset and strides are even; others run on "rows". Unlike the scalar kernels it multiplies a hidden key's V by a zero weight, so NaN or infinity there reaches
 	// every row of its workgroup.
