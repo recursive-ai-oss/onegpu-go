@@ -1,7 +1,7 @@
 //go:build darwin && arm64
 
 // Package objc is the thin layer the Metal backend uses to talk to the Objective-C runtime and Foundation through the
-// cgo-free call mechanism of internal/ffi: message sends, selectors, classes, strings, errors, retain and release and
+// cgo-free call mechanism of internal/backend/ffi: message sends, selectors, classes, strings, errors, retain and release and
 // autorelease pools.
 //
 // Ownership rules the callers follow:
@@ -19,7 +19,7 @@ import (
 	"sync/atomic"
 	"unsafe"
 
-	"recursiveai.org/go/onegpu/internal/ffi"
+	"recursiveai.org/go/onegpu/internal/backend/ffi"
 )
 
 // ID is an Objective-C object pointer; 0 is nil.

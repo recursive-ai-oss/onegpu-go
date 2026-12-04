@@ -12,7 +12,7 @@ import (
 	"recursiveai.org/go/oneshader"
 
 	"recursiveai.org/go/onegpu"
-	"recursiveai.org/go/onegpu/internal/x11"
+	"recursiveai.org/go/onegpu/internal/backend/x11"
 )
 
 // rvColorSrc is a pass-through color shader pair without a point size (the CPU helper's one declares a point size at the

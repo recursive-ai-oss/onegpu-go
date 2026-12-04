@@ -1,5 +1,5 @@
 // Package metal is the Metal backend of onegpu. It reaches Metal and the Objective-C runtime through the cgo-free call
-// mechanism in internal/ffi and registers itself with the driver package when imported; importing it touches nothing
+// mechanism in internal/backend/ffi and registers itself with the driver package when imported; importing it touches nothing
 // until a device is asked for.
 //
 // The backend supports darwin on arm64 (Apple silicon). Elsewhere the package is empty and registers nothing.

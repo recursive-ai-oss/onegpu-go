@@ -6,7 +6,7 @@ import (
 	"unsafe"
 
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/ffi"
+	"recursiveai.org/go/onegpu/internal/backend/ffi"
 )
 
 // Shader visibility values of D3D12_SHADER_VISIBILITY.

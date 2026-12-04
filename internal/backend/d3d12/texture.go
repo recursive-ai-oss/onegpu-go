@@ -9,7 +9,7 @@ import (
 	"unsafe"
 
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/ffi"
+	"recursiveai.org/go/onegpu/internal/backend/ffi"
 )
 
 // texture is a committed texture resource. The whole resource has one tracked state: every subresource is moved

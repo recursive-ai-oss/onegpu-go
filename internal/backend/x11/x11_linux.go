@@ -10,7 +10,7 @@ import (
 	"time"
 	"unsafe"
 
-	"recursiveai.org/go/onegpu/internal/ffi"
+	"recursiveai.org/go/onegpu/internal/backend/ffi"
 )
 
 // ErrNoX11 is returned on platforms without libX11 support.

@@ -13,7 +13,7 @@ import (
 	"time"
 	"unsafe"
 
-	"recursiveai.org/go/onegpu/internal/ffi/ffiprobe"
+	"recursiveai.org/go/onegpu/internal/backend/ffi/ffiprobe"
 )
 
 func TestCallLibc(t *testing.T) {

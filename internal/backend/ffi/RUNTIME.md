@@ -1,8 +1,8 @@
 # Go runtime facts the Linux call mechanism relies on
 
-On linux/amd64 and linux/arm64 without the cgo tool, `internal/ffi` makes the Go runtime behave as it does in a cgo program, so that C libraries find valid thread-local state on every thread. Everything it assumes about the runtime is listed here with the Go source that states it.
+On linux/amd64 and linux/arm64 without the cgo tool, `internal/backend/ffi` makes the Go runtime behave as it does in a cgo program, so that C libraries find valid thread-local state on every thread. Everything it assumes about the runtime is listed here with the Go source that states it.
 
-Sources: the Go distribution's own `src/runtime` and `src/runtime/cgo`, read for the hook contract only. Releases checked: **go1.24.13, go1.25.8, go1.26.8** (the extracts named in each row were compared between the three; where they differ the row says so). `internal/ffi`'s tests run on all three, natively on amd64 and under user-mode emulation with an arm64 glibc on arm64.
+Sources: the Go distribution's own `src/runtime` and `src/runtime/cgo`, read for the hook contract only. Releases checked: **go1.24.13, go1.25.8, go1.26.8** (the extracts named in each row were compared between the three; where they differ the row says so). `internal/backend/ffi`'s tests run on all three, natively on amd64 and under user-mode emulation with an arm64 glibc on arm64.
 
 Paths are relative to `src/runtime`. "Matches" says whether our code does what the source describes.
 
@@ -39,7 +39,7 @@ Platform facts that are not runtime facts: the System V AMD64, AAPCS64 and Micro
 
 # Go runtime facts the darwin/arm64 call mechanism relies on
 
-On darwin the runtime already behaves as a C program's host: it is always linked against libSystem and starts every thread with `pthread_create`, so thread-local state of C code is valid on every thread and no hook is needed (the Linux section's F1-F14 and F18-F26 do not apply). What `internal/ffi` relies on instead is below. Sources are the Go distribution's own `src/runtime` and `src/syscall`, read for this contract only; releases checked: **go1.24.13, go1.25.8, go1.26.8**. `TestCallLibSystem`, `TestManyThreads`, `TestPointerArgumentSurvivesStackGrowth` and the Metal backend's tests are the canary; CI on the latest three Go releases catches a change.
+On darwin the runtime already behaves as a C program's host: it is always linked against libSystem and starts every thread with `pthread_create`, so thread-local state of C code is valid on every thread and no hook is needed (the Linux section's F1-F14 and F18-F26 do not apply). What `internal/backend/ffi` relies on instead is below. Sources are the Go distribution's own `src/runtime` and `src/syscall`, read for this contract only; releases checked: **go1.24.13, go1.25.8, go1.26.8**. `TestCallLibSystem`, `TestManyThreads`, `TestPointerArgumentSurvivesStackGrowth` and the Metal backend's tests are the canary; CI on the latest three Go releases catches a change.
 
 | # | Fact | Source (file: function) | Releases | Matches |
 |---|---|---|---|---|

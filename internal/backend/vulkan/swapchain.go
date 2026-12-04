@@ -10,7 +10,7 @@ import (
 
 	"recursiveai.org/go/onegpu/driver"
 	"recursiveai.org/go/onegpu/internal/backend/vulkan/internal/vk"
-	"recursiveai.org/go/onegpu/internal/ffi"
+	"recursiveai.org/go/onegpu/internal/backend/ffi"
 )
 
 // vkSwapchain implements driver.Swapchain: the images of one window, rebuilt when the window changes size.

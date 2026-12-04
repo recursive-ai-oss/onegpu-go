@@ -14,7 +14,7 @@ import (
 	"unsafe"
 
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/ffi"
+	"recursiveai.org/go/onegpu/internal/backend/ffi"
 )
 
 // device is an open Direct3D 12 device: one direct command queue (it runs compute, copies and, later, rendering in

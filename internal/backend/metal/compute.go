@@ -13,7 +13,7 @@ import (
 
 	"recursiveai.org/go/onegpu/driver"
 	"recursiveai.org/go/onegpu/internal/backend/metal/internal/objc"
-	"recursiveai.org/go/onegpu/internal/ffi"
+	"recursiveai.org/go/onegpu/internal/backend/ffi"
 )
 
 var (

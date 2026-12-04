@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"unsafe"
 
-	"recursiveai.org/go/onegpu/internal/ffi"
+	"recursiveai.org/go/onegpu/internal/backend/ffi"
 )
 
 // GlobalFns holds the entry points of global-level commands; a command the implementation lacks stays zero.

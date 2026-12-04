@@ -7,7 +7,7 @@ import (
 	"sync"
 	"unsafe"
 
-	"recursiveai.org/go/onegpu/internal/ffi"
+	"recursiveai.org/go/onegpu/internal/backend/ffi"
 )
 
 // DXGI has a message queue of its own (IDXGIInfoQueue from dxgidebug.dll), separate from the one of the D3D12 device: swap chain
