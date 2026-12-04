@@ -58,7 +58,7 @@ func (d *vkDevice) recordPass(p driver.ComputePass) {
 			runtime.KeepAlive(&ds)
 		}
 		if len(dp.Push) > 0 {
-			d.fns.CmdPushConstants(cb, pl.l.handle, vk.ShaderStageComputeBit, 0, uint32(len(dp.Push)), unsafe.Pointer(&dp.Push[0]))
+			d.fns.CmdPushConstants(cb, pl.l.handle, vkAllStages, 0, uint32(len(dp.Push)), unsafe.Pointer(&dp.Push[0]))
 			runtime.KeepAlive(dp.Push)
 		}
 		if dp.Indirect != nil {

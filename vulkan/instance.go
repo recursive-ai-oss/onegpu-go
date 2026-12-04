@@ -27,6 +27,8 @@ type vkInstance struct {
 	messenger  vk.DebugUtilsMessengerEXT
 	physical   []vk.PhysicalDevice
 	adapters   []vkAdapter
+	// surfExts are the surface extensions enabled on the instance (empty when the loader has none).
+	surfExts []string
 }
 
 // vkAdapter is a physical device that can run compute work.
@@ -143,6 +145,20 @@ func (l *vkLoader) createInstance(validation bool) (*vkInstance, error) {
 			pnext = unsafe.Pointer(&vfeat)
 		}
 	}
+	// Surface extensions, where the loader has them: a swapchain needs them at instance creation (Vulkan 1.3 34.2).
+	var surfExts []string
+	if have["VK_KHR_surface"] {
+		for _, e := range []string{"VK_KHR_surface", "VK_KHR_xlib_surface", "VK_KHR_wayland_surface"} {
+			if have[e] {
+				surfExts = append(surfExts, e)
+			}
+		}
+		if len(surfExts) > 1 {
+			exts = append(exts, surfExts...)
+		} else {
+			surfExts = nil
+		}
+	}
 	var flags vk.InstanceCreateFlags
 	if have["VK_KHR_portability_enumeration"] {
 		exts = append(exts, "VK_KHR_portability_enumeration")
@@ -177,7 +193,7 @@ func (l *vkLoader) createInstance(validation bool) (*vkInstance, error) {
 	if r != vk.Success {
 		return nil, fmt.Errorf("vkCreateInstance: %s: %w", vkResultName(r), vkCause(r))
 	}
-	in := &vkInstance{loader: l, handle: inst, apiVersion: api, validation: validation}
+	in := &vkInstance{loader: l, handle: inst, apiVersion: api, validation: validation, surfExts: surfExts}
 	in.fns.Load(func(name string) uintptr { return l.procAddr(inst, name) })
 	if validation {
 		d := vkMessengerInfo()

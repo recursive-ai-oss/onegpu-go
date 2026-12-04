@@ -97,6 +97,7 @@ func (in *vkInstance) openDevice(a vkAdapter, opts driver.OpenOptions) (*vkDevic
 	d.caps = p.capabilities()
 	d.caps.CodeTargets = 1 << driver.CodeSPIRV
 	d.tsBits = p.tsBits
+	d.dynRender = vkBool(p.f13.DynamicRendering)
 
 	// Enable what the device reports, except the robustness features that cost speed and hide bugs.
 	p.f2.Features.RobustBufferAccess = 0
@@ -107,6 +108,10 @@ func (in *vkInstance) openDevice(a vkAdapter, opts driver.OpenOptions) (*vkDevic
 	}
 	if p.hasBF16 {
 		exts = append(exts, "VK_KHR_shader_bfloat16")
+	}
+	if p.exts["VK_KHR_swapchain"] && len(in.surfExts) > 0 {
+		exts = append(exts, "VK_KHR_swapchain")
+		d.swapchain = true
 	}
 	if p.exts["VK_KHR_portability_subset"] {
 		exts = append(exts, "VK_KHR_portability_subset")

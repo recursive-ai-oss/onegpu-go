@@ -208,6 +208,23 @@ func Parse(code []byte) (*Module, error) {
 	return m, nil
 }
 
+// Execution models of the entry points the library takes (SPIR-V 1.6 3.3).
+const (
+	ModelVertex   = 0
+	ModelFragment = 4
+	ModelCompute  = modelGLCompute
+)
+
+// EntryFor returns the entry point called name of the execution model (ModelVertex, ModelFragment or ModelCompute).
+func (m *Module) EntryFor(name string, model uint32) (EntryPoint, bool) {
+	for _, e := range m.EntryPoints {
+		if e.Model == model && e.Name == name {
+			return e, true
+		}
+	}
+	return EntryPoint{}, false
+}
+
 // Entry returns the GLCompute entry point called name.
 func (m *Module) Entry(name string) (EntryPoint, bool) {
 	for _, e := range m.EntryPoints {

@@ -37,6 +37,8 @@ func NewSel(name string) *Sel { return &Sel{name: name} }
 var (
 	loadOnce sync.Once
 	loadErr  error
+	// quartzErr is why QuartzCore could not be opened (nil when it could).
+	quartzErr error
 
 	fnMsgSend, fnSelReg, fnGetClass, fnPoolPush, fnPoolPop uintptr
 	fnRetain, fnRelease                                    uintptr
@@ -73,6 +75,10 @@ func load() error {
 	mtl, err := ffi.Open("/System/Library/Frameworks/Metal.framework/Metal")
 	if err != nil {
 		return errors.New("Metal framework not available: " + err.Error())
+	}
+	// CAMetalLayer lives in QuartzCore; a missing framework only disables surfaces.
+	if _, err := ffi.Open("/System/Library/Frameworks/QuartzCore.framework/QuartzCore"); err != nil {
+		quartzErr = err
 	}
 	syms := []struct {
 		lib  uintptr
@@ -142,6 +148,21 @@ func MsgS(ret uintptr, self ID, s *Sel, args ...uintptr) {
 	n := copy(buf[2:], args)
 	ffi.CallS(fnMsgSend, ret, buf[:2+n]...)
 }
+
+// MsgD is Msg for methods with float64 arguments after the integer ones (setClearDepth:, a MTLClearColor or CGSize
+// passed by value as doubles) and a result that may be one or two doubles (a CGSize comes back in d0 and d1).
+func MsgD(self ID, s *Sel, args []uintptr, doubles ...float64) (r uintptr, d0, d1 float64) {
+	if self == 0 {
+		return 0, 0, 0
+	}
+	var buf [ffi.MaxArgs]uintptr
+	buf[0], buf[1] = self, s.SEL()
+	n := copy(buf[2:], args)
+	return ffi.CallD(fnMsgSend, buf[:2+n], doubles)
+}
+
+// QuartzAvailable reports whether QuartzCore (CAMetalLayer) could be loaded.
+func QuartzAvailable() bool { return Load() == nil && quartzErr == nil }
 
 // Bool is a BOOL argument or result: one byte, so only the low byte of a returned register counts.
 func Bool(r uintptr) bool { return r&0xff != 0 }

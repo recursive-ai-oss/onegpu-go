@@ -563,6 +563,7 @@ func (d *Device) NewGraphicsPipeline(desc GraphicsPipelineDesc) (*GraphicsPipeli
 	}
 	fill := func(sc *driver.ShaderCode, m *ShaderModule) {
 		sc.Entry = m.sh.EntryName()
+		sc.MSL = mslInterface(m.sh)
 		for t := shader.Target(0); t < shader.NumTargets && int(t) < driver.NumCodeTargets; t++ {
 			sc.Code[t] = m.sh.Code(t)
 			sc.Function[t] = m.sh.FunctionName(t)

@@ -126,7 +126,7 @@ func (d *vkDevice) CreatePipelineLayout(desc driver.PipelineLayoutDesc) (driver.
 		for j, b := range sl.bindings {
 			t, _ := vkDescriptorType(b)
 			n := max(b.Count, 1)
-			vb[j] = vk.DescriptorSetLayoutBinding{Binding: b.Binding, DescriptorType: t, DescriptorCount: n, StageFlags: vk.ShaderStageComputeBit}
+			vb[j] = vk.DescriptorSetLayoutBinding{Binding: b.Binding, DescriptorType: t, DescriptorCount: n, StageFlags: vkAllStages}
 			if b.Dynamic {
 				sl.dynamic += int(n)
 			}
@@ -163,7 +163,7 @@ func (d *vkDevice) CreatePipelineLayout(desc driver.PipelineLayoutDesc) (driver.
 	}
 	var pr vk.PushConstantRange
 	if desc.PushSize > 0 {
-		pr = vk.PushConstantRange{StageFlags: vk.ShaderStageComputeBit, Size: desc.PushSize}
+		pr = vk.PushConstantRange{StageFlags: vkAllStages, Size: desc.PushSize}
 		pci.PushConstantRangeCount = 1
 		pci.PPushConstantRanges = &pr
 	}
