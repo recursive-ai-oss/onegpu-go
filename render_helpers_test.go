@@ -1,0 +1,97 @@
+package onegpu_test
+
+import (
+	"context"
+	"testing"
+
+	"recursiveai.org/go/oneshader"
+	"recursiveai.org/go/oneshader/shader"
+
+	"recursiveai.org/go/onegpu"
+)
+
+// rdShader compiles one vertex or pixel entry point of HLSL source into the value a pipeline takes.
+func rdShader(t testing.TB, src, entry string, stage oneshader.Stage) *shader.Entry {
+	t.Helper()
+	res, err := oneshader.Compile([]byte(src), oneshader.WithName("test.hlsl"), oneshader.WithTargets(oneshader.TargetSPIRV, oneshader.TargetIR),
+		oneshader.WithEntryPoints(oneshader.EntryRequest{Name: entry, Stage: stage}))
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	var ep *oneshader.EntryPoint
+	for i := range res.Reflection.EntryPoints {
+		if res.Reflection.EntryPoints[i].Name == entry {
+			ep = &res.Reflection.EntryPoints[i]
+		}
+	}
+	if ep == nil {
+		t.Fatal("no entry point")
+	}
+	st := shader.Pixel
+	if stage == oneshader.StageVertex {
+		st = shader.Vertex
+	}
+	e := &shader.Entry{Name: entry, Stage: st, Features: shader.Features(ep.RequiredFeatures), Subgroups: shader.SubgroupOps(ep.SubgroupOperations)}
+	if b, ok := res.Find(entry, oneshader.TargetSPIRV); ok {
+		e.Blobs[shader.SPIRV] = b.Data
+	}
+	if b, ok := res.Find(entry, oneshader.TargetIR); ok {
+		e.Blobs[shader.IR] = b.Data
+	}
+	if stage == oneshader.StageVertex {
+		e.VertexStride = ep.VertexStride
+		for _, v := range ep.Inputs {
+			if v.BuiltIn == oneshader.BuiltInNone && v.Location >= 0 {
+				e.Attributes = append(e.Attributes, shader.VertexAttribute{Location: uint32(v.Location), Format: shader.VertexFormat(v.Format), Offset: v.Offset})
+			}
+		}
+	}
+	for _, used := range ep.UsedResources {
+		for _, r := range res.Reflection.Resources {
+			if r.Name == used {
+				sr := shader.Resource{Name: r.Name, Kind: shader.Kind(r.Kind), Count: r.Count, Stages: shader.Stages(1) << st}
+				for _, sl := range r.Slots {
+					if sl.Target == oneshader.TargetSPIRV {
+						sr.Set, sr.Binding = sl.Set, sl.Binding
+					}
+				}
+				e.Used = append(e.Used, sr)
+			}
+		}
+	}
+	if ep.PushConstant != "" {
+		for _, p := range res.Reflection.PushConstants {
+			if p.Name == ep.PushConstant {
+				e.Push = &shader.PushBlock{Name: p.Name, Size: p.Layout.Size, Stages: shader.Stages(1) << st}
+			}
+		}
+	}
+	return e
+}
+
+const rdColorSrc = `
+struct VSIn { [[vk::location(0)]] float3 pos : POSITION; [[vk::location(1)]] float4 color : COLOR0; };
+struct VSOut { float4 pos : SV_Position; [[vk::location(0)]] float4 color : COLOR0; };
+VSOut vs(VSIn i) { VSOut o; o.pos = float4(i.pos, 1.0); o.color = i.color; return o; }
+float4 ps([[vk::location(0)]] float4 color : COLOR0) : SV_Target { return color; }
+`
+
+// rdDevice opens the CPU device.
+func rdDevice(t testing.TB) *onegpu.Device {
+	t.Helper()
+	d, err := onegpu.Open(context.Background(), onegpu.WithBackend("cpu"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	return d
+}
+
+func rdFloats(v ...float32) []byte {
+	b := make([]byte, 4*len(v))
+	for i, f := range v {
+		u := mathFloat32bits(f)
+		b[4*i], b[4*i+1], b[4*i+2], b[4*i+3] = byte(u), byte(u>>8), byte(u>>16), byte(u>>24)
+	}
+	return b
+}

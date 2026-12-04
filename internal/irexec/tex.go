@@ -53,13 +53,20 @@ type texInfo struct {
 	coordN int // components of the coordinate, layer included
 	dims   int // coordinate components without the layer
 	cube   bool
+	// implicit marks an operation whose level of detail comes from the derivatives over a quad of pixels.
+	implicit bool
 }
 
 func (fc *fcomp) tex(in *ir.Inst, dst int32) error {
 	img := in.Args[0].Type().Elem
+	implicit := false
 	switch in.Op {
 	case ir.OpTexSample, ir.OpTexSampleBias, ir.OpTexSampleCmp, ir.OpTexQueryLod:
-		return unsup("implicit-derivative texture operation %s in a compute shader", in.Op)
+		if fc.c.stage != ir.StageFragment {
+			return unsup("implicit-derivative texture operation %s outside a pixel shader", in.Op)
+		}
+		implicit = true
+		fc.c.p.usesWave = true
 	}
 	if img.Dim == ir.DimBuffer || img.Dim == ir.DimSubpass {
 		return unsup("texel buffers and subpass inputs")
@@ -71,7 +78,7 @@ func (fc *fcomp) tex(in *ir.Inst, dst int32) error {
 	if !ok {
 		return unsup("image of %s", img.Elem)
 	}
-	ti := &texInfo{op: in.Op, im: img, imm: in.Imm, elem: ek, atomic: ir.AtomicKind(in.Kind)}
+	ti := &texInfo{op: in.Op, im: img, imm: in.Imm, elem: ek, atomic: ir.AtomicKind(in.Kind), implicit: implicit}
 	switch img.Dim {
 	case ir.Dim1D:
 		ti.dims = 1
@@ -322,31 +329,7 @@ func (t *thread) tex(g *group, in *inst, regs []uint64) {
 	}
 	// Sampling operations: a float coordinate, then the operation's own operands.
 	cf := t.readCoordF(regs, a[2], ti.coordN)
-	r := texel.Request{}
-	switch {
-	case ti.cube:
-		r.Coord = [3]float64{cf[0], cf[1], cf[2]}
-		if ti.im.Arrayed {
-			r.Layer = cf[3]
-		}
-	default:
-		for i := 0; i < ti.dims; i++ {
-			r.Coord[i] = cf[i]
-		}
-		if ti.im.Arrayed {
-			r.Layer = cf[ti.dims]
-		}
-	}
-	offStart := 0
-	switch ti.op {
-	case ir.OpTexGather:
-		offStart = 1
-	case ir.OpTexGatherCmp:
-		offStart = 1
-	}
-	for i := 0; i < 3 && offStart+i < len(ti.imm); i++ {
-		r.Offset[i] = int(ti.imm[offStart+i])
-	}
+	r := ti.request(cf)
 	switch ti.op {
 	case ir.OpTexSampleLevel:
 		lod := fget(kF32, regs[a[3]])
@@ -383,4 +366,32 @@ func (t *thread) tex(g *group, in *inst, regs []uint64) {
 	default:
 		zero()
 	}
+}
+
+// request builds the sampling request for the coordinate cf (layer included) of a texture instruction.
+func (ti *texInfo) request(cf [4]float64) texel.Request {
+	r := texel.Request{}
+	switch {
+	case ti.cube:
+		r.Coord = [3]float64{cf[0], cf[1], cf[2]}
+		if ti.im.Arrayed {
+			r.Layer = cf[3]
+		}
+	default:
+		for i := 0; i < ti.dims; i++ {
+			r.Coord[i] = cf[i]
+		}
+		if ti.im.Arrayed {
+			r.Layer = cf[ti.dims]
+		}
+	}
+	offStart := 0
+	switch ti.op {
+	case ir.OpTexGather, ir.OpTexGatherCmp:
+		offStart = 1
+	}
+	for i := 0; i < 3 && offStart+i < len(ti.imm); i++ {
+		r.Offset[i] = int(ti.imm[offStart+i])
+	}
+	return r
 }

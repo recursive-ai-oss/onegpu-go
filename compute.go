@@ -422,9 +422,6 @@ func (d *Device) checkShader(op string, sh Shader, size uint32) error {
 	if sh == nil {
 		return &ShapeError{Op: op, Arg: "shader", Msg: "is nil"}
 	}
-	if sh.ShaderStage() != shader.Compute {
-		return &ShapeError{Op: op, Arg: "shader", Msg: "is a " + sh.ShaderStage().String() + " entry point; a compute pipeline needs a compute one"}
-	}
 	if sh.EntryName() == "" {
 		return &ShapeError{Op: op, Arg: "shader", Msg: "has no entry point name"}
 	}
@@ -497,7 +494,9 @@ func (d *Device) checkShader(op string, sh Shader, size uint32) error {
 // NewShaderModule checks sh against the device and returns a module to make pipelines from. Nothing is compiled by
 // the call on the CPU backend; hardware backends may build their driver object here.
 //
-// Errors: [*ShapeError] for a nil shader, a stage other than compute or no entry name; [*UnsupportedError] when the
+// Any stage is accepted; a pipeline checks that the module's stage is the one it needs.
+//
+// Errors: [*ShapeError] for a nil shader or no entry name; [*UnsupportedError] when the
 // backend takes no code the shader carries (Capability "ShaderCode"), or the workgroup size, scalar types or subgroup
 // operations are beyond the device (Capability names the first missing one).
 func (d *Device) NewShaderModule(sh Shader) (*ShaderModule, error) {
@@ -607,6 +606,9 @@ func (d *Device) NewComputePipeline(desc ComputePipelineDesc) (*ComputePipeline,
 		return nil, &MisuseError{Op: op, Msg: "the layout or the shader module is closed"}
 	}
 	sh := m.sh
+	if sh.ShaderStage() != shader.Compute {
+		return nil, &ShapeError{Op: op, Arg: "shader", Msg: "is a " + sh.ShaderStage().String() + " entry point; a compute pipeline needs a compute one"}
+	}
 	if err := checkLayoutFits(op, l, sh); err != nil {
 		return nil, err
 	}
@@ -684,6 +686,9 @@ func (d *Device) NewKernel(sh Shader, opts ...KernelOption) (*Kernel, error) {
 	var cfg kernelConfig
 	for _, o := range opts {
 		o(&cfg)
+	}
+	if sh != nil && sh.ShaderStage() != shader.Compute {
+		return nil, &ShapeError{Op: op, Arg: "shader", Msg: "is a " + sh.ShaderStage().String() + " entry point; a kernel needs a compute one"}
 	}
 	if err := d.checkShader(op, sh, cfg.size); err != nil {
 		return nil, err

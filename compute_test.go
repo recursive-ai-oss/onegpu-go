@@ -263,10 +263,11 @@ func TestShaderAdmission(t *testing.T) {
 		t.Fatalf("SPIR-V only: %v", err)
 	}
 	vs := &shader.Entry{Name: "vs", Stage: shader.Vertex}
-	var se *onegpu.ShapeError
-	if _, err := d.NewShaderModule(vs); !errors.As(err, &se) {
-		t.Fatalf("vertex entry: %v", err)
+	// A module may hold any stage; a vertex entry with no code is refused for its code, and a compute pipeline refuses it as a stage.
+	if _, err := d.NewShaderModule(vs); !errors.As(err, &ue) || ue.Capability != "ShaderCode" {
+		t.Fatalf("vertex entry without code: %v", err)
 	}
+	var se *onegpu.ShapeError
 	bad := cmpShader(t, cmpAddSrc, "main")
 	bad.Blobs[shader.IR] = []byte("not IR")
 	m, err := d.NewShaderModule(bad)

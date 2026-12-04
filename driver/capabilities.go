@@ -98,12 +98,14 @@ type Capabilities struct {
 	DepthClamp              bool
 	DepthBiasClamp          bool
 	NonUniformArrayIndexing bool
-	PushConstants           bool
-	MaxSampleCount          uint32
-	MaxTextureSize          uint32
-	MaxTextureSize3D        uint32
-	MaxArrayLayers          uint32
-	MaxResourceArrayCount   uint32
+	// FillModeNonSolid says whether pipelines may rasterize triangles as lines or points.
+	FillModeNonSolid      bool
+	PushConstants         bool
+	MaxSampleCount        uint32
+	MaxTextureSize        uint32
+	MaxTextureSize3D      uint32
+	MaxArrayLayers        uint32
+	MaxResourceArrayCount uint32
 	// MaxAnisotropy is the largest sampler anisotropy; 0 or 1 means anisotropic filtering is not available.
 	MaxAnisotropy uint32
 	Compute       ComputeCapabilities

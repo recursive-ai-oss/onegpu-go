@@ -64,8 +64,8 @@ func (e *Encoder) recordable(op string) error {
 	if e.submitted {
 		return &MisuseError{Op: op, Msg: "the encoder was already submitted"}
 	}
-	if e.pass != nil {
-		return &MisuseError{Op: op, Msg: "a compute pass is open; end it first"}
+	if e.passOpen() {
+		return &MisuseError{Op: op, Msg: "a pass is open; end it first"}
 	}
 	_, err := e.dev.textureBackend(op)
 	return err

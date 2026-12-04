@@ -68,6 +68,10 @@ type thread struct {
 	fmem   []uint64
 	pmem   []uint64
 	imem   []uint64
+	omem   []uint64
+	killed bool
+	tmpD   [4]float64
+	dres   [4]uint64
 	frames []frame
 	pool   [][]uint64
 	tmp    []uint64
@@ -96,7 +100,7 @@ type group struct {
 
 func newThread(p *Program) thread {
 	f := p.entry
-	t := thread{fn: f, code: f.code, regs: make([]uint64, f.nregs), fmem: make([]uint64, 256+f.fslots), pmem: make([]uint64, len(p.pmemInit)), imem: make([]uint64, p.imemN)}
+	t := thread{fn: f, code: f.code, regs: make([]uint64, f.nregs), fmem: make([]uint64, 256+f.fslots), pmem: make([]uint64, len(p.pmemInit)), imem: make([]uint64, p.imemN), omem: make([]uint64, p.omemN)}
 	copy(t.regs, f.consts)
 	t.entry = t.regs
 	return t
@@ -106,6 +110,8 @@ func (t *thread) reset(g *group, lid int) {
 	p := g.p
 	t.fn, t.code, t.regs = p.entry, p.entry.code, t.entry
 	t.pc, t.fp, t.status, t.err, t.lid, t.steps = 0, 0, stRun, nil, lid, 0
+	t.killed = false
+	clear(t.omem)
 	t.frames = t.frames[:0]
 	clear(t.fmem[:p.entry.fslots])
 	copy(t.pmem, p.pmemInit)
@@ -156,33 +162,7 @@ func (p *Program) Run(job *Job) error {
 	if total == 0 {
 		return nil
 	}
-	var res []Resource
-	var views []*texel.View
-	var smps []*texel.Sampler
-	for _, ri := range p.resources {
-		for i := uint32(0); i < ri.Count; i++ {
-			var r Resource
-			var v *texel.View
-			var s *texel.Sampler
-			switch ri.Kind {
-			case ResBuffer:
-				if job.Resource != nil {
-					r, _ = job.Resource(ri.Set, ri.Binding, i)
-				}
-			case ResImage:
-				if job.Image != nil {
-					v = job.Image(ri.Set, ri.Binding, i)
-				}
-			case ResSampler:
-				if job.Sampler != nil {
-					s = job.Sampler(ri.Set, ri.Binding, i)
-				}
-			}
-			res = append(res, r)
-			views = append(views, v)
-			smps = append(smps, s)
-		}
-	}
+	res, views, smps := p.gather(job)
 	workers := job.Workers
 	if workers <= 0 {
 		workers = runtime.GOMAXPROCS(0)
@@ -286,7 +266,14 @@ func (g *group) schedule() error {
 					}
 				}
 				if first != nil {
-					g.resolveWave(first, s)
+					switch first.op {
+					case xDeriv:
+						g.resolveDeriv(first, s)
+					case xTex:
+						g.resolveImplicit(first, s)
+					default:
+						g.resolveWave(first, s)
+					}
 					for _, t := range g.ps {
 						t.pc++
 						t.status = stRun
@@ -410,6 +397,8 @@ func (t *thread) slotMem(g *group, kd uint64) []uint64 {
 		return g.smem
 	case rInput:
 		return t.imem
+	case rOutput:
+		return t.omem
 	}
 	return nil
 }
@@ -617,7 +606,18 @@ func (t *thread) run(g *group) uint8 {
 		case xAtomic, xAtomicCmp, xAtomicLoad, xAtomicStore:
 			t.atomic(g, in, regs)
 		case xTex:
+			if in.tex.implicit {
+				t.pc, t.regs, t.code = pc, regs, code
+				return stWave
+			}
 			t.tex(g, in, regs)
+		case xDeriv:
+			t.pc, t.regs, t.code = pc, regs, code
+			return stWave
+		case xKill:
+			t.killed = true
+			t.pc, t.regs, t.code = pc, regs, code
+			return stDone
 		case xBufLen:
 			p := regs[in.a]
 			var n uint64
@@ -988,4 +988,36 @@ func vecIntrinsic(regs []uint64, in *inst) {
 			regs[d+i] = fset(k, x)
 		}
 	}
+}
+
+// gather resolves the job's bindings into one slot per descriptor of the program, in the program's resource order.
+func (p *Program) gather(job *Job) ([]Resource, []*texel.View, []*texel.Sampler) {
+	var res []Resource
+	var views []*texel.View
+	var smps []*texel.Sampler
+	for _, ri := range p.resources {
+		for i := uint32(0); i < ri.Count; i++ {
+			var r Resource
+			var v *texel.View
+			var s *texel.Sampler
+			switch ri.Kind {
+			case ResBuffer:
+				if job.Resource != nil {
+					r, _ = job.Resource(ri.Set, ri.Binding, i)
+				}
+			case ResImage:
+				if job.Image != nil {
+					v = job.Image(ri.Set, ri.Binding, i)
+				}
+			case ResSampler:
+				if job.Sampler != nil {
+					s = job.Sampler(ri.Set, ri.Binding, i)
+				}
+			}
+			res = append(res, r)
+			views = append(views, v)
+			smps = append(smps, s)
+		}
+	}
+	return res, views, smps
 }

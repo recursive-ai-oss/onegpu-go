@@ -45,6 +45,11 @@ func capabilities() driver.Capabilities {
 	return driver.Capabilities{
 		CodeTargets:           1 << driver.CodeIR,
 		PushConstants:         true,
+		MultiDrawIndirect:     true,
+		IndirectFirstInstance: true,
+		DepthClamp:            true,
+		DepthBiasClamp:        true,
+		FillModeNonSolid:      true,
 		MaxSampleCount:        4,
 		MaxTextureSize:        16384,
 		MaxTextureSize3D:      2048,
@@ -156,6 +161,10 @@ func (d *device) Submit(cmds []driver.Command) error {
 			putBytes(c.Dst.(*buffer).words, c.DstOffset, tmp)
 		case driver.ComputePass:
 			if err := d.runPass(c); err != nil {
+				return err
+			}
+		case driver.RenderPass:
+			if err := d.runRender(c); err != nil {
 				return err
 			}
 		default:
