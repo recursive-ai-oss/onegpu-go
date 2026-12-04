@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"sort"
 	"sync"
 	"time"
 	"unsafe"
@@ -94,6 +95,8 @@ func (in *vkInstance) openDevice(a vkAdapter, opts driver.OpenOptions) (*vkDevic
 		return nil, fmt.Errorf("vulkan: %s lacks timeline semaphores: %w", a.info.Name, driver.ErrCommandFailed)
 	}
 	d.caps = p.capabilities()
+	d.caps.CodeTargets = 1 << driver.CodeSPIRV
+	d.tsBits = p.tsBits
 
 	// Enable what the device reports, except the robustness features that cost speed and hide bugs.
 	p.f2.Features.RobustBufferAccess = 0
@@ -175,10 +178,13 @@ func vkCStrings1(s string) *byte {
 func (d *vkDevice) destroyObjects() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	for _, f := range d.deferred {
-		f.free()
+	for len(d.deferred) > 0 {
+		list := d.deferred
+		d.deferred = nil
+		for _, f := range list {
+			f.free()
+		}
 	}
-	d.deferred = nil
 	// With the validation layer on, buffers the program never closed are left for vkDestroyDevice so that the
 	// layer reports each one (Vulkan 1.3 "Destroying a device": every object created from the device must be
 	// destroyed first); they stay registered until the report has been routed to this device. Without the layer
@@ -192,6 +198,22 @@ func (d *vkDevice) destroyObjects() {
 		d.destroyBuffer(b)
 	}
 	d.buffers = nil
+	// Compute objects the program never closed are destroyed with the device, newest first since later objects
+	// depend on earlier ones; only buffers are reported as leaks.
+	{
+		keys := make([]uint64, 0, len(d.objs))
+		for k := range d.objs {
+			keys = append(keys, k)
+		}
+		sort.Slice(keys, func(i, j int) bool { return keys[i] > keys[j] })
+		for _, k := range keys {
+			if fn := d.objs[k]; fn != nil {
+				delete(d.objs, k)
+				fn()
+			}
+		}
+	}
+	d.objs = nil
 	for _, c := range d.chunks {
 		d.fns.DestroyBuffer(d.handle, c.buf, nil)
 		d.unregisterHandle(uint64(c.buf))
