@@ -139,7 +139,9 @@ func LevelByteSize(f Format, width, height, depth, mip uint32) uint64 {
 // Storage as seen through reads, writes and copies: one subresource per (level, layer); a 3-D texture has one layer that
 // holds all depth slices. Inside a subresource texels are tightly packed, row by row and slice by slice, so texel
 // (x, y, z) of a level of width w and height h is at byte ((z*h + y)*w + x) * BytesPerTexel. Depth32FloatStencil8 has 8
-// bytes per texel: the 32-bit depth, the 8-bit stencil and three bytes of padding.
+// bytes per texel: the 32-bit depth, the 8-bit stencil and three bytes of padding. The padding is not texture content:
+// the CPU backend keeps what was written there, GPU backends read it back as zero. Buffer copies of Depth32FloatStencil8
+// are refused on GPU backends; WriteTexture and ReadTexture work.
 type Texture struct {
 	dev  *Device
 	be   driver.Texture
