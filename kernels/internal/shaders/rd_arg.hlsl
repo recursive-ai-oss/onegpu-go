@@ -29,6 +29,7 @@ bool Beats(float a, uint ia, float b, uint ib) {
 void RdArg(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID) {
     uint o = gid.y * ap.gridX + gid.x;
     uint t = tid.x;
+    if (o >= ap.outputs) return;
     uint base = ap.xoff + (o / ap.inner) * ap.axisLen * ap.inner + (o % ap.inner);
     float best = 0;
     uint bi = 0xFFFFFFFFu;

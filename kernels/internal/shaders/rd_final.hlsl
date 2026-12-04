@@ -11,6 +11,7 @@ void RdFinal(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID) {
     uint sz = TSize(rp.ty);
     uint lanes = 4 / sz;
     uint w = g + rp.ooff / lanes;
+    if (w * lanes >= rp.ooff + rp.outputs) return;
     uint word = lanes > 1 ? FO.Load(w * 4) : 0;
     for (uint l = 0; l < lanes; l++) {
         int e = int(w * lanes + l) - int(rp.ooff);

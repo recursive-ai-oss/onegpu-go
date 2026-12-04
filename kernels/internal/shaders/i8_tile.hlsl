@@ -36,6 +36,7 @@ void I8Tile(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID) {
     uint r = g % per;
     uint mt = r / ip.tilesN;
     uint nt = r % ip.tilesN;
+    if (b >= ip.batch) return;
     uint t = tid.x;
     uint tx = t % 16, ty = t / 16;
     uint abase = ip.oa + b * ip.sa, bbase = ip.ob + b * ip.sb;

@@ -9,7 +9,7 @@ import (
 
 // Int8Problem describes MatMulInteger: C[batch][m][n] = sum over k of (A - zeroA) * (B - zeroB), for uint8 and int8
 // operands in any mix. A is M x K; B is K x N (N x K stored when TransposeB). The result is dense: Batch matrices of M x N
-// from the output offset.
+// from the output offset plus OffsetC.
 type Int8Problem struct {
 	M, N, K int
 	// Batch is the number of products, at least 1.
@@ -75,7 +75,7 @@ func (g *Int8Gemm) ScratchElements(p Int8Problem) int { return Int8ScratchElemen
 
 // Int8ScratchElements is [Int8Gemm.ScratchElements] without a family.
 func Int8ScratchElements(p Int8Problem) int {
-	if p.M <= 0 || p.N <= 0 || p.K <= 0 || p.Batch <= 0 {
+	if p.M <= 0 || p.N <= 0 || p.Batch <= 0 {
 		return 0
 	}
 	n := int64(p.Batch) * int64(p.M) * int64(p.N)
@@ -288,7 +288,7 @@ func (g *Int8Gemm) EncodeInt32(enc *onegpu.Encoder, p Int8Problem, a, b Span, c 
 		return shapeErr(name, "c", "must hold int32 elements")
 	}
 	n := Int8ScratchElements(Int8Problem{M: p.M, N: p.N, K: 1, Batch: p.Batch})
-	if err := g.e.span(name, "c", c, n); err != nil {
+	if err := g.e.span(name, "c", Span{c.Buffer, c.Type, c.Offset + p.OffsetC}, n); err != nil {
 		return err
 	}
 	if p.M == 0 || p.N == 0 {
@@ -297,7 +297,7 @@ func (g *Int8Gemm) EncodeInt32(enc *onegpu.Encoder, p Int8Problem, a, b Span, c 
 	if p.K == 0 && bias == nil {
 		// every sum is 0: still written
 	}
-	s, err := g.tile(name, p, lda, ldb, a, b, i8out{kind: 0, c: c.Buffer, cOff: c.Offset, zpa: zpa, zpb: zpb, ibias: bias})
+	s, err := g.tile(name, p, lda, ldb, a, b, i8out{kind: 0, c: c.Buffer, cOff: c.Offset + p.OffsetC, zpa: zpa, zpb: zpb, ibias: bias})
 	if err != nil {
 		return err
 	}
@@ -328,13 +328,13 @@ func (g *Int8Gemm) EncodeFloat(enc *onegpu.Encoder, p Int8Problem, a, b Span, c 
 		}
 	}
 	n := Int8ScratchElements(Int8Problem{M: p.M, N: p.N, K: 1, Batch: p.Batch})
-	if err := g.e.span(name, "c", c, n); err != nil {
+	if err := g.e.span(name, "c", Span{c.Buffer, c.Type, c.Offset + p.OffsetC}, n); err != nil {
 		return err
 	}
 	if p.M == 0 || p.N == 0 {
 		return nil
 	}
-	s, err := g.tile(name, p, lda, ldb, a, b, i8out{kind: 1, c: c.Buffer, cOff: c.Offset, scale: &scale, fbias: floatBias, ibias: intBias, zpa: zpa, zpb: zpb})
+	s, err := g.tile(name, p, lda, ldb, a, b, i8out{kind: 1, c: c.Buffer, cOff: c.Offset + p.OffsetC, scale: &scale, fbias: floatBias, ibias: intBias, zpa: zpa, zpb: zpb})
 	if err != nil {
 		return err
 	}
@@ -357,7 +357,7 @@ func (g *Int8Gemm) EncodeRequantized(enc *onegpu.Encoder, p Int8Problem, a, b Sp
 		return err
 	}
 	total := Int8ScratchElements(Int8Problem{M: p.M, N: p.N, K: 1, Batch: p.Batch})
-	if err := g.e.span(name, "y", y, total); err != nil {
+	if err := g.e.span(name, "y", Span{y.Buffer, y.Type, y.Offset + p.OffsetC}, total); err != nil {
 		return err
 	}
 	var sbuf *onegpu.Buffer
@@ -386,7 +386,7 @@ func (g *Int8Gemm) EncodeRequantized(enc *onegpu.Encoder, p Int8Problem, a, b Sp
 	if err != nil {
 		return err
 	}
-	gx, gy, err := g.e.grid(name, wordThreads(y, total))
+	gx, gy, err := g.e.grid(name, wordThreads(Span{y.Buffer, y.Type, y.Offset + p.OffsetC}, total))
 	if err != nil {
 		return err
 	}
@@ -399,7 +399,7 @@ func (g *Int8Gemm) EncodeRequantized(enc *onegpu.Encoder, p Int8Problem, a, b Sp
 	if y.Type == Int8 {
 		sgn = 1
 	}
-	w.u32(uint32(p.N), uint32(total), uint32(y.Offset), uint32(soff), vec, uint32(multiplier.Span.Offset), uint32(int32(zeroY)), sgn, gx, 0, 0, 0)
+	w.u32(uint32(p.N), uint32(total), uint32(y.Offset+p.OffsetC), uint32(soff), vec, uint32(multiplier.Span.Offset), uint32(int32(zeroY)), sgn, gx, 0, 0, 0)
 	s2 := step{entry: shaders.I8RequantI8Requant, bufs: [8]*onegpu.Buffer{sbuf, multiplier.Span.Buffer, y.Buffer}, push: w.b, gx: gx, gy: gy}
 	return g.e.record(enc, s1, s2)
 }

@@ -40,6 +40,7 @@ float NormValue(uint row, uint k, float mean, float inv) {
 void NmNorm(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID) {
     uint row = gid.y * np.gridX + gid.x;
     uint t = tid.x;
+    if (row >= np.rows) return;
     float n = float(np.len);
     float mean = 0.0f;
     if (np.rms == 0) {

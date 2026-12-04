@@ -45,6 +45,7 @@ float TreeSum(float v, uint t) {
 void SmSoftmax(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID) {
     uint row = gid.y * sp.gridX + gid.x;
     uint t = tid.x;
+    if (row >= sp.rows) return;
     uint xb = sp.xoff + (row / sp.inner) * sp.len * sp.inner + (row % sp.inner);
     uint ob = sp.ooff + (row / sp.inner) * sp.len * sp.inner + (row % sp.inner);
     float m = asfloat(0xFF800000u);

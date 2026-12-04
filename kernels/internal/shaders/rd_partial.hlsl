@@ -13,6 +13,7 @@ void RdPartial(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID) {
     uint t = tid.x;
     if (rp.chunks > 1) {
         uint o = g / rp.chunks, c = g % rp.chunks;
+        if (o >= rp.outputs) return;
         uint lo = c * rp.chunkLen;
         uint hi = min(rp.rlen, lo + rp.chunkLen);
         float v = GroupReduce(RX, o, lo, hi, t);
@@ -22,6 +23,7 @@ void RdPartial(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID) {
     uint sz = TSize(rp.ty);
     uint lanes = 4 / sz;
     uint w = g + rp.ooff / lanes;
+    if (w * lanes >= rp.ooff + rp.outputs) return;
     uint word = lanes > 1 ? RO.Load(w * 4) : 0;
     for (uint l = 0; l < lanes; l++) {
         int e = int(w * lanes + l) - int(rp.ooff);

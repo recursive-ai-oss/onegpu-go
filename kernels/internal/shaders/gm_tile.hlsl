@@ -33,6 +33,7 @@ void GemmTile(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID) {
     uint r = g % per;
     uint mt = r / gp.tilesN;
     uint nt = r % gp.tilesN;
+    if (b >= gp.batch) return;
     uint t = tid.x;
     uint tx = t % 16, ty = t / 16;
     bool ta = (gp.flags & 1u) != 0, tb = (gp.flags & 2u) != 0;
