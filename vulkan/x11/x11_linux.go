@@ -17,6 +17,8 @@ var ErrUnsupported = errors.New("x11: not supported on this platform")
 
 // noopHandler is an Xlib error handler that ignores the error (handler_*.s); handlerAddr returns its address.
 func noopHandler()
+
+var _ = noopHandler // referenced from handler_*.s through handlerAddr
 func handlerAddr() uintptr
 
 type api struct {
