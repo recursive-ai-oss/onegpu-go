@@ -18,35 +18,35 @@ import "fmt"
 // Format is a texel format.
 type Format uint8
 
-// The texel formats. The byte layout of each is the Vulkan format of the same name (R8Unorm is VK_FORMAT_R8_UNORM and so
+// The texel formats. The byte layout of each is the Vulkan format of the same name (FormatR8Unorm is VK_FORMAT_R8_UNORM and so
 // on), little-endian.
 const (
 	FormatUndefined Format = iota
-	R8Unorm
-	Rg8Unorm
-	Rgba8Unorm
-	Rgba8UnormSrgb
-	Bgra8Unorm
-	Bgra8UnormSrgb
-	R16Float
-	Rg16Float
-	Rgba16Float
-	R32Float
-	Rg32Float
-	Rgba32Float
-	R32Uint
-	Rg11B10Float
-	Rgb10A2Unorm
-	Depth16Unorm
-	Depth32Float
-	// Depth32FloatStencil8 takes 8 bytes per texel: the 32-bit float depth, then the 8-bit stencil, then three bytes of padding.
-	Depth32FloatStencil8
-	R8Uint
-	R16Uint
-	Rgba8Uint
-	Rg32Uint
-	Rgba32Uint
-	R32Sint
+	FormatR8Unorm
+	FormatRg8Unorm
+	FormatRgba8Unorm
+	FormatRgba8UnormSrgb
+	FormatBgra8Unorm
+	FormatBgra8UnormSrgb
+	FormatR16Float
+	FormatRg16Float
+	FormatRgba16Float
+	FormatR32Float
+	FormatRg32Float
+	FormatRgba32Float
+	FormatR32Uint
+	FormatRg11B10Float
+	FormatRgb10A2Unorm
+	FormatDepth16Unorm
+	FormatDepth32Float
+	// FormatDepth32FloatStencil8 takes 8 bytes per texel: the 32-bit float depth, then the 8-bit stencil, then three bytes of padding.
+	FormatDepth32FloatStencil8
+	FormatR8Uint
+	FormatR16Uint
+	FormatRgba8Uint
+	FormatRg32Uint
+	FormatRgba32Uint
+	FormatR32Sint
 	numFormats
 )
 
@@ -75,31 +75,31 @@ type formatInfo struct {
 }
 
 var formats = [numFormats]formatInfo{
-	FormatUndefined:      {name: "Undefined"},
-	R8Unorm:              {name: "R8Unorm", bytes: 1, channels: 1},
-	Rg8Unorm:             {name: "Rg8Unorm", bytes: 2, channels: 2},
-	Rgba8Unorm:           {name: "Rgba8Unorm", bytes: 4, channels: 4},
-	Rgba8UnormSrgb:       {name: "Rgba8UnormSrgb", bytes: 4, channels: 4, srgb: true},
-	Bgra8Unorm:           {name: "Bgra8Unorm", bytes: 4, channels: 4},
-	Bgra8UnormSrgb:       {name: "Bgra8UnormSrgb", bytes: 4, channels: 4, srgb: true},
-	R16Float:             {name: "R16Float", bytes: 2, channels: 1},
-	Rg16Float:            {name: "Rg16Float", bytes: 4, channels: 2},
-	Rgba16Float:          {name: "Rgba16Float", bytes: 8, channels: 4},
-	R32Float:             {name: "R32Float", bytes: 4, channels: 1},
-	Rg32Float:            {name: "Rg32Float", bytes: 8, channels: 2},
-	Rgba32Float:          {name: "Rgba32Float", bytes: 16, channels: 4},
-	R32Uint:              {name: "R32Uint", bytes: 4, channels: 1, class: ClassUint},
-	Rg11B10Float:         {name: "Rg11B10Float", bytes: 4, channels: 3, packed: true},
-	Rgb10A2Unorm:         {name: "Rgb10A2Unorm", bytes: 4, channels: 4, packed: true},
-	Depth16Unorm:         {name: "Depth16Unorm", bytes: 2, channels: 1, depth: true},
-	Depth32Float:         {name: "Depth32Float", bytes: 4, channels: 1, depth: true},
-	Depth32FloatStencil8: {name: "Depth32FloatStencil8", bytes: 8, channels: 1, depth: true, stencil: true},
-	R8Uint:               {name: "R8Uint", bytes: 1, channels: 1, class: ClassUint},
-	R16Uint:              {name: "R16Uint", bytes: 2, channels: 1, class: ClassUint},
-	Rgba8Uint:            {name: "Rgba8Uint", bytes: 4, channels: 4, class: ClassUint},
-	Rg32Uint:             {name: "Rg32Uint", bytes: 8, channels: 2, class: ClassUint},
-	Rgba32Uint:           {name: "Rgba32Uint", bytes: 16, channels: 4, class: ClassUint},
-	R32Sint:              {name: "R32Sint", bytes: 4, channels: 1, class: ClassSint},
+	FormatUndefined:            {name: "Undefined"},
+	FormatR8Unorm:              {name: "R8Unorm", bytes: 1, channels: 1},
+	FormatRg8Unorm:             {name: "Rg8Unorm", bytes: 2, channels: 2},
+	FormatRgba8Unorm:           {name: "Rgba8Unorm", bytes: 4, channels: 4},
+	FormatRgba8UnormSrgb:       {name: "Rgba8UnormSrgb", bytes: 4, channels: 4, srgb: true},
+	FormatBgra8Unorm:           {name: "Bgra8Unorm", bytes: 4, channels: 4},
+	FormatBgra8UnormSrgb:       {name: "Bgra8UnormSrgb", bytes: 4, channels: 4, srgb: true},
+	FormatR16Float:             {name: "R16Float", bytes: 2, channels: 1},
+	FormatRg16Float:            {name: "Rg16Float", bytes: 4, channels: 2},
+	FormatRgba16Float:          {name: "Rgba16Float", bytes: 8, channels: 4},
+	FormatR32Float:             {name: "R32Float", bytes: 4, channels: 1},
+	FormatRg32Float:            {name: "Rg32Float", bytes: 8, channels: 2},
+	FormatRgba32Float:          {name: "Rgba32Float", bytes: 16, channels: 4},
+	FormatR32Uint:              {name: "R32Uint", bytes: 4, channels: 1, class: ClassUint},
+	FormatRg11B10Float:         {name: "Rg11B10Float", bytes: 4, channels: 3, packed: true},
+	FormatRgb10A2Unorm:         {name: "Rgb10A2Unorm", bytes: 4, channels: 4, packed: true},
+	FormatDepth16Unorm:         {name: "Depth16Unorm", bytes: 2, channels: 1, depth: true},
+	FormatDepth32Float:         {name: "Depth32Float", bytes: 4, channels: 1, depth: true},
+	FormatDepth32FloatStencil8: {name: "Depth32FloatStencil8", bytes: 8, channels: 1, depth: true, stencil: true},
+	FormatR8Uint:               {name: "R8Uint", bytes: 1, channels: 1, class: ClassUint},
+	FormatR16Uint:              {name: "R16Uint", bytes: 2, channels: 1, class: ClassUint},
+	FormatRgba8Uint:            {name: "Rgba8Uint", bytes: 4, channels: 4, class: ClassUint},
+	FormatRg32Uint:             {name: "Rg32Uint", bytes: 8, channels: 2, class: ClassUint},
+	FormatRgba32Uint:           {name: "Rgba32Uint", bytes: 16, channels: 4, class: ClassUint},
+	FormatR32Sint:              {name: "R32Sint", bytes: 4, channels: 1, class: ClassSint},
 }
 
 // Valid reports whether f is a defined texel format (not [FormatUndefined]).
@@ -159,13 +159,13 @@ func (f Format) HasStencil() bool { return f < numFormats && formats[f].stencil 
 // IsInteger reports whether a shader reads the format as integers.
 func (f Format) IsInteger() bool { return f.Valid() && formats[f].class != ClassFloat }
 
-// IsPacked reports whether the channels share one 32-bit word with unequal widths (Rg11B10Float, Rgb10A2Unorm).
+// IsPacked reports whether the channels share one 32-bit word with unequal widths (FormatRg11B10Float, FormatRgb10A2Unorm).
 func (f Format) IsPacked() bool { return f < numFormats && formats[f].packed }
 
 // CanStore reports whether a texture of the format may have [TextureStorage] usage: color formats other than sRGB and
-// Rg11B10Float.
+// FormatRg11B10Float.
 func (f Format) CanStore() bool {
-	return f.Valid() && !formats[f].srgb && !formats[f].depth && f != Rg11B10Float
+	return f.Valid() && !formats[f].srgb && !formats[f].depth && f != FormatRg11B10Float
 }
 
 // CanFilter reports whether a linear filter may be used on the format (all but integer formats; depth formats filter

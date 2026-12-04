@@ -28,12 +28,12 @@ type BindingKind uint8
 // The binding kinds. Textures and samplers are named here so layouts can carry them; backends accept them once
 // they implement textures.
 const (
-	BindConstantBuffer BindingKind = iota
-	BindStorageBuffer
-	BindReadOnlyStorageBuffer
-	BindSampledTexture
-	BindSampler
-	BindStorageTexture
+	BindingConstantBuffer BindingKind = iota
+	BindingStorageBuffer
+	BindingReadOnlyStorageBuffer
+	BindingSampledTexture
+	BindingSampler
+	BindingStorageTexture
 )
 
 var bindingKindNames = [...]string{"constant-buffer", "storage-buffer", "readonly-storage-buffer", "sampled-texture", "sampler", "storage-texture"}
@@ -217,15 +217,21 @@ type ComputeDevice interface {
 }
 
 // UnsupportedError is what a backend returns for a request it cannot meet. The root turns it into its own
-// UnsupportedError.
+// UnsupportedError, field for field. Need and Have are meaningful when Limit is true (a numeric device limit);
+// Detail is the rest, as "expected <what>; actual <what the device has>".
 type UnsupportedError struct {
-	Capability       string
-	Expected, Actual string
+	Capability Capability
+	Need, Have uint64
+	Limit      bool
+	Detail     string
 }
 
 // Error implements error.
 func (e *UnsupportedError) Error() string {
-	return fmt.Sprintf("onegpu/driver: unsupported: %s (expected %q, actual %q)", e.Capability, e.Expected, e.Actual)
+	if e.Limit {
+		return fmt.Sprintf("onegpu/driver: unsupported: %s (need %d, have %d)", e.Capability, e.Need, e.Have)
+	}
+	return fmt.Sprintf("onegpu/driver: unsupported: %s: %s", e.Capability, e.Detail)
 }
 
 // InvalidError is what a backend returns for code or a request that is malformed rather than merely unsupported (code

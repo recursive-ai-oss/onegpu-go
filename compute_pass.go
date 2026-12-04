@@ -57,7 +57,7 @@ func (e *Encoder) BeginComputePass() (*ComputePass, error) {
 		return nil, err
 	}
 	if _, ok := e.dev.be.(driver.ComputeDevice); !ok {
-		return nil, &UnsupportedError{Capability: "Compute", Expected: "compute passes", Actual: "backend " + e.dev.backend + " has none"}
+		return nil, &UnsupportedError{Capability: CapabilityCompute, Detail: "expected compute passes; actual " + "backend " + e.dev.backend + " has none"}
 	}
 	p := &ComputePass{enc: e, groups: map[uint32]boundGroup{}}
 	e.pass = p
@@ -123,7 +123,7 @@ func (p *ComputePass) SetBindGroup(set uint32, g *BindGroup, dynamicOffsets ...u
 		return &ShapeError{Op: op, Arg: "set", Msg: fmt.Sprintf("the group was made for set %d, not %d", g.set, set)}
 	}
 	if max := p.enc.dev.caps.Compute.MaxBindGroups; max != 0 && set >= max {
-		return &UnsupportedError{Capability: "MaxBindGroups", Expected: u64s(uint64(set) + 1), Actual: u64s(uint64(max)), Limit: true}
+		return &UnsupportedError{Capability: CapabilityMaxBindGroups, Need: uint64(set) + 1, Have: uint64(max), Limit: true}
 	}
 	n := 0
 	for _, e := range g.entries {
@@ -227,7 +227,7 @@ func (p *ComputePass) Dispatch(x, y, z uint32) error {
 	if m := p.enc.dev.caps.Compute.MaxWorkgroupCount; m != 0 {
 		for _, c := range [3]uint32{x, y, z} {
 			if c > m {
-				return &UnsupportedError{Capability: "MaxWorkgroupCount", Expected: u64s(uint64(c)), Actual: u64s(uint64(m)), Limit: true}
+				return &UnsupportedError{Capability: CapabilityMaxWorkgroupCount, Need: uint64(c), Have: uint64(m), Limit: true}
 			}
 		}
 	}
@@ -238,7 +238,7 @@ func (p *ComputePass) Dispatch(x, y, z uint32) error {
 }
 
 // DispatchIndirect records a dispatch whose counts are the three little-endian words (see [DispatchIndirectArgs]) at
-// offset of buf, read when the dispatch runs. buf needs [UsageIndirect]; offset is a multiple of 4 and the 12-byte record
+// offset of buf, read when the dispatch runs. buf needs [BufferIndirect]; offset is a multiple of 4 and the 12-byte record
 // must lie inside the buffer. The counts cannot be checked while recording: a count above MaxWorkgroupCount makes the
 // device skip that dispatch (backends differ for it; keep counts in range).
 func (p *ComputePass) DispatchIndirect(buf *Buffer, offset uint64) error {
@@ -247,7 +247,7 @@ func (p *ComputePass) DispatchIndirect(buf *Buffer, offset uint64) error {
 	if err != nil {
 		return err
 	}
-	if err := p.enc.dev.checkRange(op, buf, offset, DispatchIndirectArgsSize, UsageIndirect, "buffer"); err != nil {
+	if err := p.enc.dev.checkRange(op, buf, offset, DispatchIndirectArgsSize, BufferIndirect, "buffer"); err != nil {
 		return err
 	}
 	if offset%4 != 0 {

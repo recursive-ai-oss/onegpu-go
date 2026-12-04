@@ -23,7 +23,7 @@ func openWeb(b *testing.B) *onegpu.Device {
 
 func benchWebTransfer(b *testing.B, size int, read bool) {
 	d := openWeb(b)
-	buf, err := d.CreateBuffer(onegpu.BufferDesc{Size: uint64(size), Usage: onegpu.DefaultComputeUsage})
+	buf, err := d.NewBuffer(onegpu.BufferDesc{Size: uint64(size), Usage: onegpu.DefaultComputeUsage})
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func benchWebTransfer(b *testing.B, size int, read bool) {
 	}
 	chk := make([]byte, size)
 	ctx := context.Background()
-	if err := d.WriteBuffer(buf, 0, data); err != nil { // correctness before timing: the bytes arrive
+	if err := d.WriteBuffer(context.Background(), buf, 0, data); err != nil { // correctness before timing: the bytes arrive
 		b.Fatal(err)
 	}
 	if err := d.ReadBuffer(ctx, buf, 0, chk); err != nil || chk[size-1] != data[size-1] || chk[size/2] != data[size/2] {
@@ -45,7 +45,7 @@ func benchWebTransfer(b *testing.B, size int, read bool) {
 		if read {
 			err = d.ReadBuffer(ctx, buf, 0, chk)
 		} else {
-			err = d.WriteBuffer(buf, 0, data)
+			err = d.WriteBuffer(context.Background(), buf, 0, data)
 			if err == nil {
 				err = d.WaitIdle(ctx) // a write returns when queued; the figure is bytes the device has taken
 			}

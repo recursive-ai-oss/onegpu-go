@@ -14,48 +14,48 @@ import (
 // appendix "Features" and "Shader capabilities"). A capability not listed is not checked here: the driver refuses
 // what it cannot run.
 var spvCapabilityNeeds = map[uint32]struct {
-	name string
+	name Capability
 	need func(*driver.ComputeCapabilities) bool
 }{
-	9:    {"Float16", feat(driver.FeatureFloat16)},
-	10:   {"Float64", feat(driver.FeatureFloat64)},
-	11:   {"Int64", feat(driver.FeatureInt64)},
-	12:   {"Int64Atomics", feat(driver.FeatureInt64Atomics)},
-	22:   {"Int16", feat(driver.FeatureInt16)},
-	39:   {"Int8", func(c *driver.ComputeCapabilities) bool { return c.Integer8 }},
-	4433: {"StorageBuffer16BitAccess", feat(driver.FeatureStorageBuffer16)},
-	4434: {"UniformAndStorageBuffer16BitAccess", feat(driver.FeatureUniformBuffer16)},
-	4435: {"StoragePushConstant16", feat(driver.FeaturePushConstant16)},
-	4436: {"StorageInputOutput16", feat(driver.FeatureInputOutput16)},
-	4448: {"StorageBuffer8BitAccess", func(c *driver.ComputeCapabilities) bool { return c.Integer8 }},
-	4449: {"UniformAndStorageBuffer8BitAccess", func(c *driver.ComputeCapabilities) bool { return c.Integer8 }},
-	4450: {"StoragePushConstant8", func(c *driver.ComputeCapabilities) bool { return c.Integer8 }},
-	61:   {"GroupNonUniform", subgroup(driver.SubgroupBasic)},
-	62:   {"GroupNonUniformVote", subgroup(driver.SubgroupVote)},
-	63:   {"GroupNonUniformArithmetic", subgroup(driver.SubgroupArithmetic)},
-	64:   {"GroupNonUniformBallot", subgroup(driver.SubgroupBallot)},
-	65:   {"GroupNonUniformShuffle", subgroup(driver.SubgroupShuffle)},
-	66:   {"GroupNonUniformShuffleRelative", subgroup(driver.SubgroupShuffleRelative)},
-	67:   {"GroupNonUniformClustered", subgroup(driver.SubgroupClustered)},
-	68:   {"GroupNonUniformQuad", subgroup(driver.SubgroupQuad)},
-	6022: {"CooperativeMatrix", func(c *driver.ComputeCapabilities) bool { return c.CooperativeMatrix }},
-	5116: {"BFloat16", func(c *driver.ComputeCapabilities) bool { return c.BFloat16 }},
-	5118: {"BFloat16CooperativeMatrix", func(c *driver.ComputeCapabilities) bool { return c.BFloat16 && c.CooperativeMatrix }},
-	6016: {"DotProductInputAll", func(c *driver.ComputeCapabilities) bool { return c.Int8DotProduct }},
-	6017: {"DotProductInput4x8Bit", func(c *driver.ComputeCapabilities) bool { return c.Int8DotProduct }},
-	6018: {"DotProductInput4x8BitPacked", func(c *driver.ComputeCapabilities) bool { return c.Int8DotProduct }},
-	6019: {"DotProduct", func(c *driver.ComputeCapabilities) bool { return c.Int8DotProduct }},
+	9:    {CapabilityFloat16, feat(driver.FeatureFloat16)},
+	10:   {CapabilityFloat64, feat(driver.FeatureFloat64)},
+	11:   {CapabilityInt64, feat(driver.FeatureInt64)},
+	12:   {CapabilityInt64Atomics, feat(driver.FeatureInt64Atomics)},
+	22:   {CapabilityInt16, feat(driver.FeatureInt16)},
+	39:   {CapabilityInt8, func(c *driver.ComputeCapabilities) bool { return c.Integer8 }},
+	4433: {CapabilityStorageBuffer16BitAccess, feat(driver.FeatureStorageBuffer16)},
+	4434: {CapabilityUniformAndStorageBuffer16BitAccess, feat(driver.FeatureUniformBuffer16)},
+	4435: {CapabilityStoragePushConstant16, feat(driver.FeaturePushConstant16)},
+	4436: {CapabilityStorageInputOutput16, feat(driver.FeatureInputOutput16)},
+	4448: {CapabilityStorageBuffer8BitAccess, func(c *driver.ComputeCapabilities) bool { return c.Integer8 }},
+	4449: {CapabilityUniformAndStorageBuffer8BitAccess, func(c *driver.ComputeCapabilities) bool { return c.Integer8 }},
+	4450: {CapabilityStoragePushConstant8, func(c *driver.ComputeCapabilities) bool { return c.Integer8 }},
+	61:   {CapabilityGroupNonUniform, subgroup(driver.SubgroupBasic)},
+	62:   {CapabilityGroupNonUniformVote, subgroup(driver.SubgroupVote)},
+	63:   {CapabilityGroupNonUniformArithmetic, subgroup(driver.SubgroupArithmetic)},
+	64:   {CapabilityGroupNonUniformBallot, subgroup(driver.SubgroupBallot)},
+	65:   {CapabilityGroupNonUniformShuffle, subgroup(driver.SubgroupShuffle)},
+	66:   {CapabilityGroupNonUniformShuffleRelative, subgroup(driver.SubgroupShuffleRelative)},
+	67:   {CapabilityGroupNonUniformClustered, subgroup(driver.SubgroupClustered)},
+	68:   {CapabilityGroupNonUniformQuad, subgroup(driver.SubgroupQuad)},
+	6022: {CapabilityCooperativeMatrix, func(c *driver.ComputeCapabilities) bool { return c.CooperativeMatrix }},
+	5116: {CapabilityBFloat16, func(c *driver.ComputeCapabilities) bool { return c.BFloat16 }},
+	5118: {CapabilityBFloat16CooperativeMatrix, func(c *driver.ComputeCapabilities) bool { return c.BFloat16 && c.CooperativeMatrix }},
+	6016: {CapabilityDotProductInputAll, func(c *driver.ComputeCapabilities) bool { return c.Int8DotProduct }},
+	6017: {CapabilityDotProductInput4x8Bit, func(c *driver.ComputeCapabilities) bool { return c.Int8DotProduct }},
+	6018: {CapabilityDotProductInput4x8BitPacked, func(c *driver.ComputeCapabilities) bool { return c.Int8DotProduct }},
+	6019: {CapabilityDotProduct, func(c *driver.ComputeCapabilities) bool { return c.Int8DotProduct }},
 }
 
 // spvExtensionNeeds maps the extensions that name a device feature to the capability that must be reported.
 var spvExtensionNeeds = map[string]struct {
-	name string
+	name Capability
 	need func(*driver.ComputeCapabilities) bool
 }{
-	"SPV_KHR_cooperative_matrix":  {"CooperativeMatrix", func(c *driver.ComputeCapabilities) bool { return c.CooperativeMatrix }},
-	"SPV_KHR_bfloat16":            {"BFloat16", func(c *driver.ComputeCapabilities) bool { return c.BFloat16 }},
-	"SPV_KHR_8bit_storage":        {"Int8", func(c *driver.ComputeCapabilities) bool { return c.Integer8 }},
-	"SPV_KHR_integer_dot_product": {"IntegerDotProduct", func(c *driver.ComputeCapabilities) bool { return c.Int8DotProduct }},
+	"SPV_KHR_cooperative_matrix":  {CapabilityCooperativeMatrix, func(c *driver.ComputeCapabilities) bool { return c.CooperativeMatrix }},
+	"SPV_KHR_bfloat16":            {CapabilityBFloat16, func(c *driver.ComputeCapabilities) bool { return c.BFloat16 }},
+	"SPV_KHR_8bit_storage":        {CapabilityInt8, func(c *driver.ComputeCapabilities) bool { return c.Integer8 }},
+	"SPV_KHR_integer_dot_product": {CapabilityIntegerDotProduct, func(c *driver.ComputeCapabilities) bool { return c.Int8DotProduct }},
 }
 
 func feat(f driver.ShaderFeatures) func(*driver.ComputeCapabilities) bool {
@@ -69,7 +69,7 @@ func subgroup(o driver.SubgroupOps) func(*driver.ComputeCapabilities) bool {
 // checkSPIRV reads the SPIR-V the shader carries, when the backend takes it, so bytes that are not a module are refused
 // with a typed error before any driver sees them, and returns the names of the declared capabilities and extensions
 // the device lacks. Reflection-derived checks do not cover a raw blob, which lists no features.
-func (d *Device) checkSPIRV(op string, sh Shader) (missing []string, err error) {
+func (d *Device) checkSPIRV(op string, sh Shader) (missing []Capability, err error) {
 	code := sh.Code(shader.SPIRV)
 	if len(code) == 0 {
 		return nil, nil
@@ -101,8 +101,8 @@ func (d *Device) checkSPIRV(op string, sh Shader) (missing []string, err error) 
 		return nil, &ShapeError{Op: op, Arg: "shader", Msg: "SPIR-V: the module has no " + stageName + " entry point called \"" + name + "\""}
 	}
 	c := &d.caps.Compute
-	seen := map[string]bool{}
-	add := func(n string) {
+	seen := map[Capability]bool{}
+	add := func(n Capability) {
 		if !seen[n] {
 			seen[n] = true
 			missing = append(missing, n)
@@ -140,7 +140,7 @@ func (d *Device) checkSPIRV(op string, sh Shader) (missing []string, err error) 
 	if c.CooperativeMatrix {
 		for _, cm := range m.CoopMatrices {
 			if !coopListed(c.CooperativeMatrices, cm) {
-				add("CooperativeMatrixShape")
+				add(CapabilityCooperativeMatrixShape)
 				break
 			}
 		}

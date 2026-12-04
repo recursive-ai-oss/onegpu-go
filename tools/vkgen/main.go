@@ -2,7 +2,7 @@
 // enums, structs and typed wrappers over the C functions, for the Vulkan
 // versions and extensions listed in wantExtensions.
 //
-// Usage: vkgen -xml vk.xml -out ../../vulkan/internal/vk
+// Usage: vkgen -xml vk.xml -out ../../internal/backend/vulkan/internal/vk
 package main
 
 import (
@@ -982,7 +982,7 @@ func (g *gen) emitCommands() []byte {
 	}
 	var b bytes.Buffer
 	b.WriteString(header)
-	b.WriteString("package vk\n\nimport (\n\t\"runtime\"\n\t\"unsafe\"\n\n\t\"recursiveai.org/go/onegpu/internal/ffi\"\n)\n\n")
+	b.WriteString("package vk\n\nimport (\n\t\"runtime\"\n\t\"unsafe\"\n\n\t\"recursiveai.org/go/onegpu/internal/backend/ffi\"\n)\n\n")
 	for _, level := range []string{"global", "instance", "device"} {
 		tn := map[string]string{"global": "GlobalFns", "instance": "InstanceFns", "device": "DeviceFns"}[level]
 		fmt.Fprintf(&b, "// %s holds the entry points of %s-level commands; a command the implementation lacks stays zero.\ntype %s struct {\n", tn, level, tn)

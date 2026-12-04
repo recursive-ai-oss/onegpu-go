@@ -73,7 +73,7 @@ func (k *Reduce) Close() error {
 
 func (k *Reduce) scratch(n int) (*onegpu.Buffer, error) {
 	if k.own == nil {
-		b, err := k.e.dev.CreateBuffer(onegpu.BufferDesc{Size: ScratchLength * 4, Usage: onegpu.UsageStorage, Label: "kernels.reduce.scratch"})
+		b, err := k.e.dev.NewBuffer(onegpu.BufferDesc{Size: ScratchLength * 4, Usage: onegpu.BufferStorage, Label: "kernels.reduce.scratch"})
 		if err != nil {
 			return nil, err
 		}

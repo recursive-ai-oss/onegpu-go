@@ -121,7 +121,7 @@ func (d *Device) NewSampler(desc SamplerDesc) (*Sampler, error) {
 	}
 	if aniso > 1 {
 		if m := d.caps.MaxAnisotropy; float64(aniso) > float64(m) {
-			return nil, &UnsupportedError{Capability: "MaxAnisotropy", Expected: fmt.Sprint(aniso), Actual: u64s(uint64(m)), Limit: true}
+			return nil, &UnsupportedError{Capability: CapabilityMaxAnisotropy, Need: uint64(aniso), Have: uint64(m), Limit: true}
 		}
 	}
 	if !(desc.MinLod >= 0) || math.IsInf(float64(desc.MinLod), 0) {

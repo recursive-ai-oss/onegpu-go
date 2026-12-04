@@ -408,11 +408,11 @@ func (g *Gemm) step(name string, q GemmProblem, lda, ldb, ldc int, a, b, c, bias
 	act := uint32(activationNone)
 	switch epi.Activation {
 	case GemmRelu:
-		act = uint32(Relu)
+		act = uint32(UnaryRelu)
 	case GemmGeluErf:
-		act = uint32(GeluErf)
+		act = uint32(UnaryGeluErf)
 	case GemmGeluTanh:
-		act = uint32(GeluTanh)
+		act = uint32(UnaryGeluTanh)
 	}
 	var w pushWriter
 	w.u32(uint32(g.elem), uint32(q.M), uint32(q.N), uint32(q.K), uint32(q.Batch), flags)

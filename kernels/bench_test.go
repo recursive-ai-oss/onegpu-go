@@ -20,9 +20,9 @@ func benchDevice(b *testing.B) *onegpu.Device {
 	if backend == "" {
 		backend = "vulkan"
 	}
-	opts := []onegpu.Option{onegpu.WithBackend(backend)}
+	opts := []onegpu.Option{onegpu.WithBackend(onegpu.Backend(backend))}
 	if a := os.Getenv("ONEGPU_TEST_ADAPTER"); a != "" {
-		opts = append(opts, onegpu.WithAdapter(a))
+		opts = append(opts, kAdapter(a))
 	}
 	d, err := onegpu.Open(context.Background(), opts...)
 	if err != nil {
@@ -44,7 +44,7 @@ func timeRuns(b *testing.B, d *onegpu.Device, flops float64, record func(enc *on
 		if err := record(enc); err != nil {
 			b.Fatal(err)
 		}
-		if err := d.Submit(enc); err != nil {
+		if err := d.Submit(context.Background(), enc); err != nil {
 			b.Fatal(err)
 		}
 		if err := d.WaitIdle(ctx); err != nil {

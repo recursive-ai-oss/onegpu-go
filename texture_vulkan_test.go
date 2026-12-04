@@ -24,7 +24,7 @@ func tvRoundTrip(t *testing.T, d *onegpu.Device, desc onegpu.TextureDesc, seed b
 		for l := uint32(0); l < tx.Layers(); l++ {
 			r := tx.Level(m, l)
 			data := texBytes(int(tx.LevelBytes(m)), seed+byte(13*m+l))
-			if err := d.WriteTexture(tx, r, data); err != nil {
+			if err := d.WriteTexture(context.Background(), tx, r, data); err != nil {
 				t.Fatal(err)
 			}
 			got := texRead(t, d, tx, r)
@@ -56,7 +56,7 @@ func TestVulkanTextureRoundTrip(t *testing.T) {
 	big := onegpu.Texture2D(2048, 1024, onegpu.FormatRgba32Float, texCopyUsage)
 	tx := texNew(t, d, big)
 	data := texBytes(2048*1024*16, 5)
-	if err := d.WriteTexture(tx, tx.Level(0, 0), data); err != nil {
+	if err := d.WriteTexture(context.Background(), tx, tx.Level(0, 0), data); err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(texRead(t, d, tx, tx.Level(0, 0)), data) {
@@ -64,8 +64,8 @@ func TestVulkanTextureRoundTrip(t *testing.T) {
 	}
 	// A sub-rectangle changes only its own texels.
 	small := texNew(t, d, onegpu.Texture2D(6, 6, onegpu.FormatR8Unorm, texCopyUsage))
-	_ = d.WriteTexture(small, small.Level(0, 0), make([]byte, 36))
-	if err := d.WriteTexture(small, onegpu.Rect(0, 0, 2, 3, 2, 2), []byte{1, 2, 3, 4}); err != nil {
+	_ = d.WriteTexture(context.Background(), small, small.Level(0, 0), make([]byte, 36))
+	if err := d.WriteTexture(context.Background(), small, rect(0, 0, 2, 3, 2, 2), []byte{1, 2, 3, 4}); err != nil {
 		t.Fatal(err)
 	}
 	got := texRead(t, d, small, small.Level(0, 0))
@@ -87,7 +87,7 @@ func TestVulkanDepthStencilRoundTrip(t *testing.T) {
 	}
 	defer tx.Close()
 	data := texBytes(7*5*8, 1)
-	if err := d.WriteTexture(tx, tx.Level(0, 0), data); err != nil {
+	if err := d.WriteTexture(context.Background(), tx, tx.Level(0, 0), data); err != nil {
 		t.Fatal(err)
 	}
 	got := texRead(t, d, tx, tx.Level(0, 0))
@@ -110,32 +110,32 @@ func TestVulkanBufferTextureCopies(t *testing.T) {
 		desc.Mips = 2
 		tx := texNew(t, d, desc)
 		// The CPU backend starts zeroed, a GPU texture undefined: write both zeros first.
-		_ = d.WriteTexture(tx, tx.Level(0, 0), make([]byte, 9*6*4))
-		src, err := d.CreateBuffer(onegpu.BufferDesc{Size: 4096, Usage: onegpu.UsageCopySrc | onegpu.UsageCopyDst})
+		_ = d.WriteTexture(context.Background(), tx, tx.Level(0, 0), make([]byte, 9*6*4))
+		src, err := d.NewBuffer(onegpu.BufferDesc{Size: 4096, Usage: onegpu.BufferCopySrc | onegpu.BufferCopyDst})
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer src.Close()
-		if err := d.WriteBuffer(src, 0, texBytes(4096, 3)); err != nil {
+		if err := d.WriteBuffer(context.Background(), src, 0, texBytes(4096, 3)); err != nil {
 			t.Fatal(err)
 		}
 		// 5x3 texels at (2,1) from a pitch of 64 bytes starting 8 bytes in, then 2x1 texels at (1,0) of level 1.
 		enc, _ := d.NewEncoder()
-		if err := enc.CopyBufferToTexture(src, onegpu.BufferLayout{Offset: 8, BytesPerRow: 64}, tx, onegpu.Rect(0, 0, 2, 1, 5, 3)); err != nil {
+		if err := enc.CopyBufferToTexture(src, onegpu.BufferLayout{Offset: 8, BytesPerRow: 64}, tx, rect(0, 0, 2, 1, 5, 3)); err != nil {
 			t.Fatal(err)
 		}
-		if err := enc.CopyBufferToTexture(src, onegpu.BufferLayout{Offset: 256}, tx, onegpu.Rect(1, 0, 1, 0, 2, 1)); err != nil {
+		if err := enc.CopyBufferToTexture(src, onegpu.BufferLayout{Offset: 256}, tx, rect(1, 0, 1, 0, 2, 1)); err != nil {
 			t.Fatal(err)
 		}
-		dst, err := d.CreateBuffer(onegpu.BufferDesc{Size: 4096, Usage: onegpu.UsageCopySrc | onegpu.UsageCopyDst})
+		dst, err := d.NewBuffer(onegpu.BufferDesc{Size: 4096, Usage: onegpu.BufferCopySrc | onegpu.BufferCopyDst})
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer dst.Close()
-		if err := enc.CopyTextureToBuffer(tx, onegpu.Rect(0, 0, 0, 0, 9, 6), dst, onegpu.BufferLayout{Offset: 16, BytesPerRow: 48}); err != nil {
+		if err := enc.CopyTextureToBuffer(tx, rect(0, 0, 0, 0, 9, 6), dst, onegpu.BufferLayout{Offset: 16, BytesPerRow: 48}); err != nil {
 			t.Fatal(err)
 		}
-		if err := d.Submit(enc); err != nil {
+		if err := d.Submit(context.Background(), enc); err != nil {
 			t.Fatal(err)
 		}
 		out := make([]byte, 4096)
@@ -161,7 +161,7 @@ func TestVulkanCopyTexture(t *testing.T) {
 		a, b := texNew(t, d, desc), texNew(t, d, desc)
 		for m := uint32(0); m < 3; m++ {
 			for l := uint32(0); l < 2; l++ {
-				_ = d.WriteTexture(a, a.Level(m, l), texBytes(int(a.LevelBytes(m)), byte(40*m+l)))
+				_ = d.WriteTexture(context.Background(), a, a.Level(m, l), texBytes(int(a.LevelBytes(m)), byte(40*m+l)))
 			}
 		}
 		enc, _ := d.NewEncoder()
@@ -169,10 +169,10 @@ func TestVulkanCopyTexture(t *testing.T) {
 			t.Fatal(err)
 		}
 		// A region copy inside one texture between two layers.
-		if err := enc.CopyTextureRegion(a, onegpu.Rect(0, 0, 1, 1, 3, 2), b, onegpu.Rect(0, 1, 4, 5, 3, 2)); err != nil {
+		if err := enc.CopyTextureRegion(a, rect(0, 0, 1, 1, 3, 2), b, rect(0, 1, 4, 5, 3, 2)); err != nil {
 			t.Fatal(err)
 		}
-		if err := d.Submit(enc); err != nil {
+		if err := d.Submit(context.Background(), enc); err != nil {
 			t.Fatal(err)
 		}
 		var all []byte
@@ -202,12 +202,12 @@ func TestVulkanGenerateMips(t *testing.T) {
 		}
 		copy(data[4*i:], []byte{v, v, v, 255})
 	}
-	_ = d.WriteTexture(tx, tx.Level(0, 0), data)
+	_ = d.WriteTexture(context.Background(), tx, tx.Level(0, 0), data)
 	enc, _ := d.NewEncoder()
 	if err := enc.GenerateMips(tx); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.Submit(enc); err != nil {
+	if err := d.Submit(context.Background(), enc); err != nil {
 		t.Fatal(err)
 	}
 	// A checkerboard averages to mid grey at every level.
@@ -236,7 +236,7 @@ void main(uint3 id : SV_DispatchThreadID) {
 func TestVulkanSampleTexture(t *testing.T) {
 	run := func(t *testing.T, d *onegpu.Device, sd onegpu.SamplerDesc) []float32 {
 		tx := texNew(t, d, onegpu.Texture2D(4, 4, onegpu.FormatRgba8Unorm, texCopyUsage))
-		_ = d.WriteTexture(tx, tx.Level(0, 0), texBytes(64, 11))
+		_ = d.WriteTexture(context.Background(), tx, tx.Level(0, 0), texBytes(64, 11))
 		smp, err := d.NewSampler(sd)
 		if err != nil {
 			t.Fatal(err)
@@ -247,7 +247,7 @@ func TestVulkanSampleTexture(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer k.Close()
-		out, err := d.CreateBuffer(onegpu.BufferDesc{Size: 16 * 16, Usage: onegpu.UsageStorage | onegpu.UsageCopySrc})
+		out, err := d.NewBuffer(onegpu.BufferDesc{Size: 16 * 16, Usage: onegpu.BufferStorage | onegpu.BufferCopySrc})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -263,7 +263,7 @@ func TestVulkanSampleTexture(t *testing.T) {
 		_ = p.SetBindGroup(0, g)
 		_ = p.Dispatch(1, 1, 1)
 		_ = p.End()
-		if err := d.Submit(enc); err != nil {
+		if err := d.Submit(context.Background(), enc); err != nil {
 			t.Fatal(err)
 		}
 		raw := make([]byte, 256)

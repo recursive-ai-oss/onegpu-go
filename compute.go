@@ -24,12 +24,12 @@ type BindingKind = driver.BindingKind
 
 // The binding kinds.
 const (
-	BindConstantBuffer        = driver.BindConstantBuffer
-	BindStorageBuffer         = driver.BindStorageBuffer
-	BindReadOnlyStorageBuffer = driver.BindReadOnlyStorageBuffer
-	BindSampledTexture        = driver.BindSampledTexture
-	BindSampler               = driver.BindSampler
-	BindStorageTexture        = driver.BindStorageTexture
+	BindingConstantBuffer        = driver.BindingConstantBuffer
+	BindingStorageBuffer         = driver.BindingStorageBuffer
+	BindingReadOnlyStorageBuffer = driver.BindingReadOnlyStorageBuffer
+	BindingSampledTexture        = driver.BindingSampledTexture
+	BindingSampler               = driver.BindingSampler
+	BindingStorageTexture        = driver.BindingStorageTexture
 )
 
 // Stages is a set of pipeline stages.
@@ -135,7 +135,7 @@ func (d *Device) computeBackend(op string) (driver.ComputeDevice, error) {
 	}
 	cd, ok := d.be.(driver.ComputeDevice)
 	if !ok {
-		return nil, &UnsupportedError{Capability: "Compute", Expected: "compute pipelines", Actual: "backend " + d.backend + " has none"}
+		return nil, &UnsupportedError{Capability: CapabilityCompute, Detail: "expected compute pipelines; actual " + "backend " + d.backend + " has none"}
 	}
 	return cd, nil
 }
@@ -189,14 +189,14 @@ func (d *Device) NewPipelineLayout(desc PipelineLayoutDesc) (*PipelineLayout, er
 	maxSets := d.caps.Compute.MaxBindGroups
 	var sets uint32
 	for _, b := range bs {
-		if b.Dynamic && b.Kind != BindConstantBuffer && b.Kind != BindStorageBuffer && b.Kind != BindReadOnlyStorageBuffer {
+		if b.Dynamic && b.Kind != BindingConstantBuffer && b.Kind != BindingStorageBuffer && b.Kind != BindingReadOnlyStorageBuffer {
 			return nil, &ShapeError{Op: op, Arg: "bindings", Msg: fmt.Sprintf("set %d binding %d is dynamic but is not a buffer", b.Set, b.Binding)}
 		}
-		if int(b.Kind) > int(BindStorageTexture) {
+		if int(b.Kind) > int(BindingStorageTexture) {
 			return nil, &ShapeError{Op: op, Arg: "bindings", Msg: "unknown binding kind"}
 		}
 		if maxSets != 0 && b.Set >= maxSets {
-			return nil, &UnsupportedError{Capability: "MaxBindGroups", Expected: u64s(uint64(b.Set) + 1), Actual: u64s(uint64(maxSets)), Limit: true}
+			return nil, &UnsupportedError{Capability: CapabilityMaxBindGroups, Need: uint64(b.Set) + 1, Have: uint64(maxSets), Limit: true}
 		}
 		if b.Set+1 > sets {
 			sets = b.Set + 1
@@ -206,7 +206,7 @@ func (d *Device) NewPipelineLayout(desc PipelineLayoutDesc) (*PipelineLayout, er
 		return nil, &ShapeError{Op: op, Arg: "push", Msg: "size must be a multiple of 4 bytes"}
 	}
 	if desc.Push.Size > MaxPushConstantBytes {
-		return nil, &UnsupportedError{Capability: "MaxPushConstantBytes", Expected: u64s(uint64(desc.Push.Size)), Actual: u64s(MaxPushConstantBytes), Limit: true}
+		return nil, &UnsupportedError{Capability: CapabilityMaxPushConstantBytes, Need: uint64(desc.Push.Size), Have: MaxPushConstantBytes, Limit: true}
 	}
 	push := desc.Push
 	if push.Size != 0 && push.Stages == 0 {
@@ -227,7 +227,7 @@ func (d *Device) NewPipelineLayout(desc PipelineLayoutDesc) (*PipelineLayout, er
 func (d *Device) wrapCompute(op string, err error) error {
 	var ue *driver.UnsupportedError
 	if asUnsupported(err, &ue) {
-		return &UnsupportedError{Capability: ue.Capability, Expected: ue.Expected, Actual: ue.Actual}
+		return &UnsupportedError{Capability: ue.Capability, Limit: ue.Limit, Need: ue.Need, Have: ue.Have, Detail: ue.Detail}
 	}
 	var ie *driver.InvalidError
 	if errors.As(err, &ie) {
@@ -307,17 +307,17 @@ func LayoutOf(shaders []Shader, opt LayoutOptions) (PipelineLayoutDesc, error) {
 func bindingKindOf(k shader.ResourceKind) BindingKind {
 	switch k {
 	case shader.ConstantBuffer:
-		return BindConstantBuffer
+		return BindingConstantBuffer
 	case shader.ReadOnlyStorageBuffer:
-		return BindReadOnlyStorageBuffer
+		return BindingReadOnlyStorageBuffer
 	case shader.SampledTexture:
-		return BindSampledTexture
+		return BindingSampledTexture
 	case shader.Sampler:
-		return BindSampler
+		return BindingSampler
 	case shader.StorageTexture:
-		return BindStorageTexture
+		return BindingStorageTexture
 	}
-	return BindStorageBuffer
+	return BindingStorageBuffer
 }
 
 // StageNames returns the names of the stages in the set, "vertex", "pixel", "compute", in that order.
@@ -376,33 +376,33 @@ const (
 
 var featureMap = []struct {
 	bit  shader.Features
-	name string
+	name Capability
 	want driver.ShaderFeatures
 }{
-	{sfFloat16, "Float16", driver.FeatureFloat16},
-	{sfInt16, "Int16", driver.FeatureInt16},
-	{sfFloat64, "Float64", driver.FeatureFloat64},
-	{sfInt64, "Int64", driver.FeatureInt64},
-	{sfStorageBuffer16, "StorageBuffer16BitAccess", driver.FeatureStorageBuffer16},
-	{sfUniformBuffer16, "UniformAndStorageBuffer16BitAccess", driver.FeatureUniformBuffer16},
-	{sfPushConstant16, "StoragePushConstant16", driver.FeaturePushConstant16},
-	{sfInputOutput16, "StorageInputOutput16", driver.FeatureInputOutput16},
-	{sfInt64Atomics, "Int64Atomics", driver.FeatureInt64Atomics},
-	{sfCooperativeMatrix, "CooperativeMatrix", driver.FeatureCooperativeMatrix},
-	{sfBFloat16, "BFloat16", driver.FeatureBFloat16},
-	{sfBFloat16CooperativeMatrix, "BFloat16CooperativeMatrix", driver.FeatureBFloat16 | driver.FeatureCooperativeMatrix},
-	{sfIntegerDotProduct, "IntegerDotProduct", driver.FeatureIntegerDotProduct},
-	{sfVulkanMemoryModel, "VulkanMemoryModel", driver.FeatureVulkanMemoryModel},
+	{sfFloat16, CapabilityFloat16, driver.FeatureFloat16},
+	{sfInt16, CapabilityInt16, driver.FeatureInt16},
+	{sfFloat64, CapabilityFloat64, driver.FeatureFloat64},
+	{sfInt64, CapabilityInt64, driver.FeatureInt64},
+	{sfStorageBuffer16, CapabilityStorageBuffer16BitAccess, driver.FeatureStorageBuffer16},
+	{sfUniformBuffer16, CapabilityUniformAndStorageBuffer16BitAccess, driver.FeatureUniformBuffer16},
+	{sfPushConstant16, CapabilityStoragePushConstant16, driver.FeaturePushConstant16},
+	{sfInputOutput16, CapabilityStorageInputOutput16, driver.FeatureInputOutput16},
+	{sfInt64Atomics, CapabilityInt64Atomics, driver.FeatureInt64Atomics},
+	{sfCooperativeMatrix, CapabilityCooperativeMatrix, driver.FeatureCooperativeMatrix},
+	{sfBFloat16, CapabilityBFloat16, driver.FeatureBFloat16},
+	{sfBFloat16CooperativeMatrix, CapabilityBFloat16CooperativeMatrix, driver.FeatureBFloat16 | driver.FeatureCooperativeMatrix},
+	{sfIntegerDotProduct, CapabilityIntegerDotProduct, driver.FeatureIntegerDotProduct},
+	{sfVulkanMemoryModel, CapabilityVulkanMemoryModel, driver.FeatureVulkanMemoryModel},
 }
 
 // Features with no device-side switch in the driver interface: a shader that needs one is refused until a backend reports it.
 var unreportedFeatures = []struct {
 	bit  shader.Features
-	name string
+	name Capability
 }{
-	{sfRuntimeDescriptorArray, "RuntimeDescriptorArray"},
-	{sfNonUniformIndexing, "ShaderNonUniform"},
-	{sfMutableDescriptorType, "MutableDescriptorType"},
+	{sfRuntimeDescriptorArray, CapabilityRuntimeDescriptorArray},
+	{sfNonUniformIndexing, CapabilityShaderNonUniform},
+	{sfMutableDescriptorType, CapabilityMutableDescriptorType},
 }
 
 // subgroupSizeProblem reports whether a required subgroup size cannot be met: the size must lie in the device's range,
@@ -441,25 +441,30 @@ func (d *Device) checkShader(op string, sh Shader, size uint32) error {
 			if have {
 				actual = "code for other targets only"
 			}
-			return &UnsupportedError{Capability: "ShaderCode", Expected: "code for the " + d.backend + " backend", Actual: actual}
+			return &UnsupportedError{Capability: CapabilityShaderCode, Detail: "expected " + "code for the " + d.backend + " backend" + "; actual " + actual}
 		}
 	}
-	var causes []string
+	var causes []Capability
+	var limNeed, limHave uint64 // the numbers of the first workgroup limit exceeded
 	wg := sh.WorkgroupSize()
 	if wg != [3]uint32{} {
 		for i := 0; i < 3; i++ {
 			if m := c.MaxWorkgroupSize[i]; m != 0 && wg[i] > m {
-				causes = append(causes, "MaxWorkgroupSize")
+				causes = append(causes, CapabilityMaxWorkgroupSize)
+				limNeed, limHave = uint64(wg[i]), uint64(m)
 				break
 			}
 		}
 		inv := uint64(wg[0]) * uint64(wg[1]) * uint64(wg[2])
 		if m := c.MaxWorkgroupInvocations; m != 0 && inv > uint64(m) {
-			causes = append(causes, "MaxWorkgroupInvocations")
+			causes = append(causes, CapabilityMaxWorkgroupInvocations)
+			if limNeed == 0 {
+				limNeed, limHave = inv, uint64(m)
+			}
 		}
 	}
 	f := sh.RequiredFeatures()
-	var firstFeature string
+	var firstFeature Capability
 	for _, m := range featureMap {
 		if f&m.bit != 0 && c.ShaderFeatures&m.want != m.want {
 			if firstFeature == "" {
@@ -474,7 +479,7 @@ func (d *Device) checkShader(op string, sh Shader, size uint32) error {
 		}
 	}
 	if ops := driver.SubgroupOps(sh.SubgroupOperations()); ops&^c.SubgroupOps != 0 {
-		causes = append(causes, "SubgroupOperations")
+		causes = append(causes, CapabilitySubgroupOperations)
 	}
 	// SPIR-V bytes are read whatever reflection says: bytes that are not a module are refused here, and a module that
 	// declares capabilities the device lacks is refused by name when reflection (a raw blob has none) found no cause.
@@ -485,18 +490,31 @@ func (d *Device) checkShader(op string, sh Shader, size uint32) error {
 	if len(causes) == 0 {
 		causes = append(causes, missing...)
 	}
+	isLimit := func(c Capability) bool {
+		return c == CapabilityMaxWorkgroupSize || c == CapabilityMaxWorkgroupInvocations
+	}
 	if len(causes) > 1 || (len(causes) == 1 && size != 0 && subgroupSizeProblem(c, size)) {
 		limit := true
-		for _, c := range causes {
-			limit = limit && strings.HasPrefix(c, "MaxWorkgroup")
+		names := make([]string, len(causes))
+		for i, c := range causes {
+			limit = limit && isLimit(c)
+			names[i] = string(c)
 		}
-		return &UnsupportedError{Capability: causes[0], Expected: strings.Join(causes, ", "), Actual: "the device lacks them", Limit: limit}
+		e := &UnsupportedError{Capability: causes[0], Limit: limit, Detail: "expected " + strings.Join(names, ", ") + "; actual the device lacks them"}
+		if limit {
+			e.Need, e.Have = limNeed, limHave
+		}
+		return e
 	}
 	if len(causes) == 1 {
-		return &UnsupportedError{Capability: causes[0], Expected: "the shader's declared needs", Actual: "the device lacks it", Limit: strings.HasPrefix(causes[0], "MaxWorkgroup")}
+		e := &UnsupportedError{Capability: causes[0], Limit: isLimit(causes[0]), Detail: "expected the shader's declared needs; actual the device lacks it"}
+		if e.Limit {
+			e.Need, e.Have = limNeed, limHave
+		}
+		return e
 	}
 	if subgroupSizeProblem(c, size) {
-		return &UnsupportedError{Capability: "RequiredSubgroupSize", Expected: u64s(uint64(size)), Actual: fmt.Sprintf("%d..%d, size control %t", c.SubgroupMinSize, c.SubgroupMaxSize, c.SubgroupSizeControl)}
+		return &UnsupportedError{Capability: CapabilityRequiredSubgroupSize, Detail: "expected " + u64s(uint64(size)) + "; actual " + fmt.Sprintf("%d..%d, size control %t", c.SubgroupMinSize, c.SubgroupMaxSize, c.SubgroupSizeControl)}
 	}
 	return nil
 }
@@ -581,7 +599,7 @@ func checkLayoutFits(op string, l *PipelineLayout, sh Shader) error {
 			return &ShapeError{Op: op, Arg: "layout", Msg: fmt.Sprintf("has no binding at set %d binding %d, which the shader uses (%s)", vk.Set, vk.Binding, r.Name)}
 		}
 		want := bindingKindOf(r.Kind)
-		okKind := found.Kind == want || (want == BindReadOnlyStorageBuffer && found.Kind == BindStorageBuffer)
+		okKind := found.Kind == want || (want == BindingReadOnlyStorageBuffer && found.Kind == BindingStorageBuffer)
 		if !okKind || (!r.Unbounded && found.Count != count) {
 			return &ShapeError{Op: op, Arg: "layout", Msg: fmt.Sprintf("declares set %d binding %d as %s x%d; the shader uses %s as %s x%d", vk.Set, vk.Binding, found.Kind, found.Count, r.Name, want, count)}
 		}
@@ -598,7 +616,7 @@ func checkLayoutFits(op string, l *PipelineLayout, sh Shader) error {
 // read-write storage binding) and array size, and a push range at least as large as the module's block; otherwise
 // [*ShapeError]. A full-subgroups or subgroup-size request the device cannot meet is [*UnsupportedError] with Capability
 // "FullSubgroups" or "RequiredSubgroupSize" (both problems at once name "FullSubgroups, RequiredSubgroupSize" jointly in
-// Expected), before anything is created. Full subgroups need a workgroup whose x size is a multiple of the pinned size,
+// Detail), before anything is created. Full subgroups need a workgroup whose x size is a multiple of the pinned size,
 // or of the device's subgroup size when none is pinned (Vulkan 1.3 VUID-VkPipelineShaderStageCreateInfo-flags-02758, -02759).
 func (d *Device) NewComputePipeline(desc ComputePipelineDesc) (*ComputePipeline, error) {
 	const op = "Device.NewComputePipeline"
@@ -636,11 +654,11 @@ func (d *Device) NewComputePipeline(desc ComputePipelineDesc) (*ComputePipeline,
 	sizeBad := subgroupSizeProblem(c, desc.RequiredSubgroupSize)
 	switch {
 	case fullBad && sizeBad:
-		return nil, &UnsupportedError{Capability: "FullSubgroups", Expected: "full subgroups of the pinned size", Actual: "the device cannot provide both"}
+		return nil, &UnsupportedError{Capability: CapabilityFullSubgroups, Detail: "expected full subgroups of the pinned size; actual the device cannot provide both"}
 	case fullBad:
-		return nil, &UnsupportedError{Capability: "FullSubgroups", Expected: "a workgroup of whole subgroups on a device with full-subgroup support", Actual: fmt.Sprintf("workgroup x %d, subgroup size %d, full subgroups %t", wg[0], c.SubgroupSize, c.FullSubgroups)}
+		return nil, &UnsupportedError{Capability: CapabilityFullSubgroups, Detail: "expected a workgroup of whole subgroups on a device with full-subgroup support; actual " + fmt.Sprintf("workgroup x %d, subgroup size %d, full subgroups %t", wg[0], c.SubgroupSize, c.FullSubgroups)}
 	case sizeBad:
-		return nil, &UnsupportedError{Capability: "RequiredSubgroupSize", Expected: u64s(uint64(desc.RequiredSubgroupSize)), Actual: fmt.Sprintf("%d..%d, size control %t", c.SubgroupMinSize, c.SubgroupMaxSize, c.SubgroupSizeControl)}
+		return nil, &UnsupportedError{Capability: CapabilityRequiredSubgroupSize, Detail: "expected " + u64s(uint64(desc.RequiredSubgroupSize)) + "; actual " + fmt.Sprintf("%d..%d, size control %t", c.SubgroupMinSize, c.SubgroupMaxSize, c.SubgroupSizeControl)}
 	}
 	dd := driver.ComputePipelineDesc{
 		Label: desc.Label, Layout: l.be, Entry: sh.EntryName(), Workgroup: wg,

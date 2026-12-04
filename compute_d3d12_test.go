@@ -27,19 +27,19 @@ const dxSkipNoAdapter = "d3d12: no hardware or WARP adapter"
 func dxOpen(t testing.TB) *onegpu.Device {
 	t.Helper()
 	opts := []onegpu.Option{onegpu.WithBackend("d3d12"), onegpu.WithValidation(os.Getenv("ONEGPU_TEST_NOVALIDATION") == "")}
-	list, err := onegpu.Adapters(onegpu.WithBackend("d3d12"))
+	list, err := onegpu.Adapters(context.Background(), onegpu.Backend("d3d12"))
 	if err != nil || len(list) == 0 {
 		t.Skip(dxSkipNoAdapter)
 	}
 	if a := os.Getenv("ONEGPU_TEST_ADAPTER"); a != "" {
-		opts = append(opts, onegpu.WithAdapter(a))
+		opts = append(opts, tAdapter(a))
 	} else {
 		hw := false
 		for _, a := range list {
-			hw = hw || a.Kind != onegpu.KindSoftware
+			hw = hw || a.Kind != onegpu.AdapterSoftware
 		}
 		if !hw {
-			opts = append(opts, onegpu.WithAdapter("software"))
+			opts = append(opts, onegpu.WithAdapterKind(onegpu.AdapterSoftware))
 		}
 	}
 	d, err := onegpu.Open(context.Background(), opts...)
@@ -132,7 +132,7 @@ func dxWords(t testing.TB, d *onegpu.Device, words ...uint32) *onegpu.Buffer {
 }
 
 func TestD3D12Adapters(t *testing.T) {
-	list, err := onegpu.Adapters(onegpu.WithBackend("d3d12"))
+	list, err := onegpu.Adapters(context.Background(), onegpu.Backend("d3d12"))
 	if err != nil {
 		t.Skip(dxSkipNoAdapter)
 	}
@@ -193,7 +193,7 @@ func TestD3D12DispatchPushIndirect(t *testing.T) {
 			must(t, p.Dispatch(16, 1, 1))
 		}
 		must(t, p.End())
-		must(t, d.Submit(enc))
+		must(t, d.Submit(context.Background(), enc))
 		for i, v := range cmpRead(t, d, outB) {
 			if want := in[i] + add; v != want {
 				t.Fatalf("indirect=%v: out[%d] = %d, want %d", indirect, i, v, want)
@@ -227,7 +227,7 @@ void main(uint3 id : SV_DispatchThreadID) { Out[id.x] = In[id.x] * 2; }`, "main"
 	must(t, p.SetBindGroup(0, g, uint32(align)))
 	must(t, p.Dispatch(1, 1, 1))
 	must(t, p.End())
-	must(t, d.Submit(enc))
+	must(t, d.Submit(context.Background(), enc))
 	for i, v := range cmpRead(t, d, out) {
 		if want := uint32((align/4 + i) * 2); v != want {
 			t.Fatalf("out[%d] = %d, want %d", i, v, want)
@@ -260,7 +260,7 @@ func TestD3D12Timestamps(t *testing.T) {
 	if n, err := enc.EndPassTiming(); err != nil || n != 1 {
 		t.Fatalf("timed %d passes: %v", n, err)
 	}
-	must(t, d.Submit(enc))
+	must(t, d.Submit(context.Background(), enc))
 	must(t, d.WaitIdle(context.Background()))
 	out := make([]uint64, 2)
 	ok, err := d.ReadTimestamps(ts, 0, out)

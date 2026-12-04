@@ -47,7 +47,7 @@ func texRunPass(t testing.TB, d *onegpu.Device, k *onegpu.Kernel, g *onegpu.Bind
 	if err := p.End(); err != nil {
 		t.Fatal(err)
 	}
-	return d.Submit(enc)
+	return d.Submit(context.Background(), enc)
 }
 
 func TestSampleTextureInShader(t *testing.T) {
@@ -61,17 +61,17 @@ func TestSampleTextureInShader(t *testing.T) {
 	for _, b := range k.Layout().Bindings() {
 		kinds[b.Binding] = b.Kind
 	}
-	if kinds[0] != onegpu.BindSampledTexture || kinds[1] != onegpu.BindSampler || kinds[2] != onegpu.BindStorageBuffer {
+	if kinds[0] != onegpu.BindingSampledTexture || kinds[1] != onegpu.BindingSampler || kinds[2] != onegpu.BindingStorageBuffer {
 		t.Fatalf("layout kinds = %v", kinds)
 	}
 	tx := texNew(t, d, onegpu.Texture2D(4, 1, onegpu.FormatRgba8Unorm, texCopyUsage))
-	_ = d.WriteTexture(tx, tx.Level(0, 0), []byte{0, 0, 0, 255, 255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255})
+	_ = d.WriteTexture(context.Background(), tx, tx.Level(0, 0), []byte{0, 0, 0, 255, 255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255})
 	smp, err := d.NewSampler(onegpu.NearestSampler())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer smp.Close()
-	out, _ := d.CreateBuffer(onegpu.BufferDesc{Size: 64, Usage: onegpu.DefaultComputeUsage})
+	out, _ := d.NewBuffer(onegpu.BufferDesc{Size: 64, Usage: onegpu.DefaultComputeUsage})
 	g, err := k.NewBindGroup(0, onegpu.TextureEntry(0, tx), onegpu.SamplerEntry(1, smp), onegpu.BufferEntry(2, out))
 	if err != nil {
 		t.Fatal(err)
@@ -140,7 +140,7 @@ func TestSampleTextureInShader(t *testing.T) {
 	_ = p.Dispatch(1, 1, 1)
 	_ = p.End()
 	_ = gone.Close()
-	if err := d.Submit(enc); !errors.Is(err, onegpu.ErrMisuse) {
+	if err := d.Submit(context.Background(), enc); !errors.Is(err, onegpu.ErrMisuse) {
 		t.Errorf("a closed bound texture: %v", err)
 	}
 	_ = smp.Close()
@@ -150,7 +150,7 @@ func TestSampleTextureInShader(t *testing.T) {
 	_ = p.SetBindGroup(0, g)
 	_ = p.Dispatch(1, 1, 1)
 	_ = p.End()
-	if err := d.Submit(enc); !errors.Is(err, onegpu.ErrMisuse) {
+	if err := d.Submit(context.Background(), enc); !errors.Is(err, onegpu.ErrMisuse) {
 		t.Errorf("a closed bound sampler: %v", err)
 	}
 }
@@ -215,7 +215,7 @@ func TestViewKinds(t *testing.T) {
 	defer k.Close()
 	smp, _ := d.NewSampler(onegpu.NearestSampler())
 	defer smp.Close()
-	out, _ := d.CreateBuffer(onegpu.BufferDesc{Size: 64, Usage: onegpu.DefaultComputeUsage})
+	out, _ := d.NewBuffer(onegpu.BufferDesc{Size: 64, Usage: onegpu.DefaultComputeUsage})
 	cube := texNew(t, d, onegpu.TextureCube(2, 2, onegpu.FormatRgba8Unorm, texCopyUsage))
 	bind := func(tx *onegpu.Texture, v onegpu.ViewDesc) error {
 		_, err := k.NewBindGroup(0, onegpu.TextureEntry(0, tx, v), onegpu.SamplerEntry(1, smp), onegpu.BufferEntry(2, out))

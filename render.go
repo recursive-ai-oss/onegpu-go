@@ -11,7 +11,7 @@ type LoadOp = driver.LoadOp
 
 // The load operations. The zero value keeps what the attachment holds.
 const (
-	LoadKeep     = driver.LoadLoad
+	LoadKeep     = driver.LoadKeep
 	LoadClear    = driver.LoadClear
 	LoadDontCare = driver.LoadDontCare
 )
@@ -21,7 +21,7 @@ type StoreOp = driver.StoreOp
 
 // The store operations. The zero value stores. After [StoreDiscard] the contents are undefined; the CPU backend leaves them as they were.
 const (
-	StoreKeep    = driver.StoreStore
+	StoreKeep    = driver.StoreKeep
 	StoreDiscard = driver.StoreDiscard
 )
 
@@ -30,8 +30,8 @@ type IndexFormat = driver.IndexFormat
 
 // The index formats.
 const (
-	Index16 = driver.Index16
-	Index32 = driver.Index32
+	IndexUint16 = driver.IndexUint16
+	IndexUint32 = driver.IndexUint32
 )
 
 // Viewport maps clip space to framebuffer pixels: X and Y are its top-left corner, depth 0..1 maps to MinDepth..MaxDepth.
