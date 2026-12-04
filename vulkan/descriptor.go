@@ -282,6 +282,11 @@ func (d *vkDevice) CreateBindGroup(desc driver.BindGroupDesc) (driver.BindGroup,
 	if err := d.lostError("CreateBindGroup"); err != nil {
 		return nil, err
 	}
+	for _, e := range desc.Entries {
+		if len(e.Textures) > 0 || len(e.Samplers) > 0 {
+			return nil, &driver.UnsupportedError{Capability: "Textures", Expected: "buffer bindings", Actual: "the Vulkan backend does not bind textures or samplers yet"}
+		}
+	}
 	l := desc.Layout.(*vkPipelineLayout)
 	if int(desc.Set) >= len(l.sets) {
 		return nil, &driver.InvalidError{Arg: "set", Msg: fmt.Sprintf("set %d is outside the layout's %d sets", desc.Set, len(l.sets))}
