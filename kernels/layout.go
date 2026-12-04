@@ -115,10 +115,20 @@ func addSat(a, b int64) int64 { return a + b } // a is negative and b not, so th
 
 func clamp64(v, lo, hi int64) int64 { return min(max(v, lo), hi) }
 
+// SliceProblem is the ONNX Slice parameters: Starts and Ends have one entry per sliced axis; Axes names them (none means
+// 0, 1, ... in order) and Steps gives the stride of each (none means 1). See [SliceGeometry] for the rules.
+type SliceProblem struct {
+	Starts, Ends []int64
+	Axes         []int
+	Steps        []int64
+}
+
 // Slice records out = x[starts:ends:steps] along axes (ONNX Slice; see [SliceGeometry] for the rules). The output is
 // dense and holds the geometry's elements from out.Offset.
-func (k *Layout) Slice(enc *onegpu.Encoder, x Tensor, starts, ends []int64, axes []int, steps []int64, out Span) error {
+func (k *Layout) Slice(enc *onegpu.Encoder, x Tensor, p SliceProblem, out Span) error {
 	const name = "Slice"
+	defer k.m.e.lock()()
+	starts, ends, axes, steps := p.Starts, p.Ends, p.Axes, p.Steps
 	oshape, first, step, err := SliceGeometry(x.Shape, starts, ends, axes, steps)
 	if err != nil {
 		return err
@@ -141,6 +151,7 @@ func (k *Layout) Slice(enc *onegpu.Encoder, x Tensor, starts, ends []int64, axes
 // [*onegpu.ShapeError] (operation Expand, argument output).
 func (k *Layout) Expand(enc *onegpu.Encoder, x Tensor, outShape []int, out Span) error {
 	const name = "Expand"
+	defer k.m.e.lock()()
 	if len(x.Shape) > len(outShape) {
 		return shapeErr(name, "outShape", "has fewer dimensions than the input")
 	}
@@ -176,11 +187,22 @@ type ConcatInput struct {
 	AxisLen int
 }
 
+// ConcatProblem describes [Layout.Concat]: Inputs joined along Axis (negative counts from the end) into a tensor of
+// OutShape; the inputs and the output hold Type elements.
+type ConcatProblem struct {
+	Type     Type
+	Inputs   []ConcatInput
+	OutShape []int
+	Axis     int
+}
+
 // Concat records out = the inputs joined along axis (negative counts from the end). outShape is the shape of the
 // result; every input has the same type as out. Up to four inputs are read per pass and longer lists are chained, all
 // in one compute pass. Inputs may share the output's buffer when their element ranges are disjoint from the output's.
-func (k *Layout) Concat(enc *onegpu.Encoder, typ Type, inputs []ConcatInput, outShape []int, axis int, out Span) error {
+func (k *Layout) Concat(enc *onegpu.Encoder, p ConcatProblem, out Span) error {
 	const name = "Concat"
+	defer k.m.e.lock()()
+	typ, inputs, outShape, axis := p.Type, p.Inputs, p.OutShape, p.Axis
 	if len(inputs) == 0 {
 		return shapeErr(name, "inputs", "is empty")
 	}

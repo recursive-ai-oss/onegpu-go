@@ -7,14 +7,14 @@ import (
 
 // ConvIntegerArgs are the operands of a [ConvInteger] call. X and W are [Uint8] or [Int8] in any mix and Y is
 // [Int32]. XZero is the scalar zero point of X (a range of X's type); WZero is the zero point of W, one value or, with
-// Vector, one per output channel (a range of W's type). Both are optional and default to 0. Scratch is optional
+// Vector, one per output channel (a range of W's type). Both are optional (a Span with no Buffer means absent) and default to 0. Scratch is optional
 // caller scratch of at least [ConvInteger.ScratchBytesPerImage] bytes (a [Uint8] range) that the kernel does not
 // touch; a smaller one is refused.
 type ConvIntegerArgs struct {
 	X, W, Y Span
-	XZero   *Span
-	WZero   *Operand
-	Scratch *Span
+	XZero   Span
+	WZero   Operand
+	Scratch Span
 }
 
 // ConvInteger is the integer convolution family (ONNX ConvInteger): y = sum (x - xZero) * (w - wZero[m]) in wrapping
@@ -41,6 +41,8 @@ func (c *ConvInteger) ReleaseBindings() { c.e.releaseBindings() }
 func (c *ConvInteger) Close() error { return c.e.close() }
 
 // Variant names the kernel the family runs: "portable".
+//
+// The text is a diagnostic, not an API: its wording may change.
 func (c *ConvInteger) Variant() string { return "portable" }
 
 // ScratchBytesPerImage returns the scratch of one image that the documented unfolding needs: Groups x K x
@@ -59,6 +61,7 @@ func isByte(t Type) bool { return t == Uint8 || t == Int8 }
 // Encode records y = the integer convolution of x and w into enc. y must not overlap x or w. Argument errors record
 // nothing.
 func (c *ConvInteger) Encode(enc *onegpu.Encoder, p ConvProblem, a ConvIntegerArgs) error {
+	defer c.e.lock()()
 	const name = "ConvInteger.Encode"
 	e := c.e
 	g, err := p.geometry(name)
@@ -89,16 +92,16 @@ func (c *ConvInteger) Encode(enc *onegpu.Encoder, p ConvProblem, a ConvIntegerAr
 	}
 	flags := uint32(0)
 	xz, wz := a.X, a.W
-	if a.XZero != nil {
+	if a.XZero.Buffer != nil {
 		if a.XZero.Type != a.X.Type {
 			return shapeErr(name, "xZero", "must hold "+a.X.Type.String()+" elements like x")
 		}
-		if err := e.span(name, "xZero", *a.XZero, 1); err != nil {
+		if err := e.span(name, "xZero", a.XZero, 1); err != nil {
 			return err
 		}
-		xz, flags = *a.XZero, flags|1
+		xz, flags = a.XZero, flags|1
 	}
-	if a.WZero != nil {
+	if a.WZero.Span.Buffer != nil {
 		if a.WZero.Span.Type != a.W.Type {
 			return shapeErr(name, "wZero", "must hold "+a.W.Type.String()+" elements like w")
 		}
@@ -113,12 +116,12 @@ func (c *ConvInteger) Encode(enc *onegpu.Encoder, p ConvProblem, a ConvIntegerAr
 		}
 		wz = a.WZero.Span
 	}
-	if a.Scratch != nil {
+	if a.Scratch.Buffer != nil {
 		need, _ := c.ScratchBytesPerImage(p)
 		if a.Scratch.Type.Size() != 1 {
 			return shapeErr(name, "scratch", "must be a range of one-byte elements")
 		}
-		if err := e.span(name, "scratch", *a.Scratch, need); err != nil {
+		if err := e.span(name, "scratch", a.Scratch, need); err != nil {
 			return shapeErr(name, "scratch", "holds fewer than the "+itoa(need)+" bytes one image needs")
 		}
 	}

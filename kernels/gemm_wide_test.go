@@ -24,7 +24,7 @@ func TestGemmWideTileMatchesReference(t *testing.T) {
 			t.Skip("large products are for GPU devices")
 		}
 		for _, elem := range []kernels.Type{kernels.Float16, kernels.BFloat16} {
-			g, err := kernels.NewGemm(d, elem, kernels.Fast)
+			g, err := kernels.NewGemm(d, kernels.Fast, elem)
 			if err != nil {
 				t.Fatal(err)
 			}

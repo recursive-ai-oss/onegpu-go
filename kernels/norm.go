@@ -11,18 +11,55 @@ import (
 // bias for layer norm (biased variance) and y = x / sqrt(mean(x^2) + eps) * scale for RMS norm, which ignores the bias.
 // One variant serves both modes: fixed trees fix the order of the sums. Half and bfloat16 tensors need an even row length
 // and an even output offset, because rows are written as 32-bit words.
-type Norm struct{ e *engine }
+type Norm struct {
+	e    *engine
+	mode Mode
+}
 
-// NewNorm creates the family for a device.
-func NewNorm(dev *onegpu.Device, opts ...Option) (*Norm, error) {
+// NormKind selects the normalisation of a [Norm] call.
+type NormKind uint8
+
+// The normalisations.
+const (
+	// NormLayer subtracts the mean, divides by the standard deviation and applies scale and bias.
+	NormLayer NormKind = iota
+	// NormRMS divides by the root mean square and applies scale; it has no mean and ignores the bias.
+	NormRMS
+)
+
+// NormProblem describes one call: Rows rows of Length elements each, normalised along the row.
+type NormProblem struct {
+	Kind         NormKind
+	Rows, Length int
+	// Eps is added to the variance (layer) or the mean square (RMS) under the square root.
+	Eps float32
+}
+
+// NormOperands are the operands of a [Norm] call. X and Out are float32, float16 or bfloat16 of one type, Rows * Length
+// elements; Scale and Bias hold Length elements of that type each and are optional (a Span with no Buffer means
+// absent; a bias is ignored for [NormRMS]).
+type NormOperands struct {
+	X, Scale, Bias, Out Span
+}
+
+// NewNorm creates the family for a device. Both modes give the same bits.
+func NewNorm(dev *onegpu.Device, mode Mode, opts ...Option) (*Norm, error) {
+	if mode > Deterministic {
+		return nil, shapeErr("NewNorm", "mode", "unknown mode")
+	}
 	e, err := newEngine(dev, opts)
 	if err != nil {
 		return nil, err
 	}
-	return &Norm{e}, nil
+	return &Norm{e: e, mode: mode}, nil
 }
 
+// Mode returns the family's mode.
+func (k *Norm) Mode() Mode { return k.mode }
+
 // Variant names the kernel variant in use: "shared", the workgroup-memory tree.
+//
+// The text is a diagnostic, not an API: its wording may change.
 func (k *Norm) Variant() string { return "shared" }
 
 // Bindings returns the family's bind-group cache report.
@@ -34,13 +71,15 @@ func (k *Norm) ReleaseBindings() { k.e.releaseBindings() }
 // Close releases the family's pipelines and bind groups.
 func (k *Norm) Close() error { return k.e.close() }
 
-// Encode records the normalisation of rows rows of length elements. x and out are float32, float16 or bfloat16 of
-// one type; scale and bias (each may be nil, bias is ignored when rms is true) hold length elements of that type.
-func (k *Norm) Encode(enc *onegpu.Encoder, rms bool, x Span, rows, length int, scale, bias *Span, out Span, eps float32, mode Mode) error {
+// Encode records the normalisation of p over the operands.
+func (k *Norm) Encode(enc *onegpu.Encoder, p NormProblem, ops NormOperands) error {
 	const name = "Norm"
-	if mode > Deterministic {
-		return shapeErr(name, "mode", "unknown mode")
+	defer k.e.lock()()
+	if p.Kind > NormRMS {
+		return shapeErr(name, "kind", "unknown kind")
 	}
+	rms, rows, length, eps := p.Kind == NormRMS, p.Rows, p.Length, p.Eps
+	x, out, scale, bias := ops.X, ops.Out, ops.Scale.ptr(), ops.Bias.ptr()
 	if !x.Type.isFloat() || out.Type != x.Type {
 		return shapeErr(name, "type", "x and the output must be float32, float16 or bfloat16 of one type")
 	}
