@@ -38,7 +38,7 @@ func mtGfxShader(t testing.TB, src, entry string, stage oneshader.Stage) *shader
 	if stage == oneshader.StageVertex {
 		st = shader.Vertex
 	}
-	e := &shader.Entry{Name: entry, Stage: st, MSLFunction: oneshader.MSLFunctionName(entry), Features: shader.Features(ep.RequiredFeatures)}
+	e := &shader.Entry{Name: entry, Stage: st, MSLFunction: oneshader.MSLFunctionName(entry), Features: shader.Features(ep.RequiredFeatures), Subgroups: shader.SubgroupOps(ep.SubgroupOperations)}
 	e.Blobs[shader.MSL] = blob.Data
 	if b, ok := res.Find(entry, oneshader.TargetSPIRV); ok {
 		e.Blobs[shader.SPIRV] = b.Data
@@ -56,13 +56,11 @@ func mtGfxShader(t testing.TB, src, entry string, stage oneshader.Stage) *shader
 			if r.Name != used {
 				continue
 			}
-			sr := shader.Resource{Name: r.Name, Kind: shader.Kind(r.Kind), Count: r.Count, Stages: shader.Stages(1) << st}
+			sr := shader.Resource{Name: r.Name, Kind: r.Kind, Count: r.Count, Stages: shader.StageSet(1) << st}
 			for _, sl := range r.Slots {
 				switch sl.Target {
-				case oneshader.TargetSPIRV:
-					sr.Set, sr.Binding = sl.Set, sl.Binding
-				case oneshader.TargetMSL:
-					sr.HasMSL, sr.MSLIndex = true, sl.Binding
+				case oneshader.TargetSPIRV, oneshader.TargetMSL:
+					sr.Slots[sl.Target] = shader.Slot{Valid: true, Set: sl.Set, Binding: sl.Binding}
 				}
 			}
 			e.Used = append(e.Used, sr)
