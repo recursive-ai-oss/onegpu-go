@@ -904,6 +904,9 @@ func (fc *fcomp) emit(in *ir.Inst) error {
 	case ir.OpIntrinsic:
 		return fc.intrinsic(in, dst)
 	case ir.OpAtomic, ir.OpAtomicCompEx, ir.OpAtomicLoad, ir.OpAtomicStore:
+		if in.WideAtomic() {
+			return unsup("64-bit atomics on a pair of 32-bit words")
+		}
 		pt := in.Args[0].Type()
 		if pt.Elem.Width != 32 {
 			return unsup("64-bit atomics")

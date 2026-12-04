@@ -16,7 +16,7 @@ import (
 // dxGfxShader compiles one vertex or pixel entry point to DXIL.
 func dxGfxShader(t testing.TB, src, entry string, stage oneshader.Stage) *shader.Entry {
 	t.Helper()
-	res, err := oneshader.Compile([]byte(src), oneshader.WithName("test.hlsl"), oneshader.WithTargets(oneshader.TargetSPIRV, oneshader.TargetDXIL),
+	res, err := oneshader.Compile([]byte(src), oneshader.WithName("test.hlsl"), oneshader.WithDXILPixelPosition(true), oneshader.WithTargets(oneshader.TargetSPIRV, oneshader.TargetDXIL),
 		oneshader.WithEntryPoints(oneshader.EntryRequest{Name: entry, Stage: stage}))
 	if err != nil {
 		t.Fatalf("compile: %v", err)
@@ -58,7 +58,7 @@ const dxColorSrc = `
 struct VSIn { [[vk::location(0)]] float3 pos : POSITION; [[vk::location(1)]] float4 color : COLOR0; };
 struct VSOut { float4 pos : SV_Position; [[vk::location(0)]] float4 color : COLOR0; };
 VSOut vs(VSIn i) { VSOut o; o.pos = float4(i.pos, 1.0); o.color = i.color; return o; }
-float4 ps(float4 p : SV_Position, [[vk::location(0)]] float4 color : COLOR0) : SV_Target { return color; }
+float4 ps([[vk::location(0)]] float4 color : COLOR0) : SV_Target { return color; }
 `
 
 func dxFloats(v ...float32) []byte {
