@@ -1,5 +1,7 @@
 package driver
 
+import "fmt"
+
 // SubgroupOps is a set of subgroup operation classes a compute shader may use.
 type SubgroupOps uint32
 
@@ -100,4 +102,66 @@ type Capabilities struct {
 	MaxArrayLayers          uint32
 	MaxResourceArrayCount   uint32
 	Compute                 ComputeCapabilities
+}
+
+// Describe returns a few lines of plain text naming what the compute capabilities report. The zero value (a device
+// that reports nothing) describes as the empty string.
+func (c ComputeCapabilities) Describe() string {
+	if c.SubgroupSize == 0 && c.SubgroupMinSize == 0 && c.SubgroupMaxSize == 0 && c.SubgroupOps == 0 && c.ShaderFeatures == 0 &&
+		!c.FullSubgroups && !c.SubgroupSizeControl && !c.Integer8 && !c.Int8DotProduct && !c.BFloat16 && !c.CooperativeMatrix &&
+		c.MaxWorkgroupInvocations == 0 && c.MaxWorkgroupCount == 0 && c.MaxWorkgroupMemoryBytes == 0 && c.MaxBufferBytes == 0 &&
+		c.MaxStorageBufferBindingBytes == 0 && c.MaxBindGroups == 0 && c.SubmissionWorkBudget == 0 && c.StorageBufferOffsetAlignment == 0 &&
+		c.MaxWorkgroupSize == [3]uint32{} && c.MaxStorageBuffersPerStage == 0 {
+		return ""
+	}
+	var b []byte
+	line := func(format string, args ...any) { b = fmt.Appendf(b, format+"\n", args...) }
+	line("Subgroup size %d (range %d..%d), operations %s", c.SubgroupSize, c.SubgroupMinSize, c.SubgroupMaxSize, subgroupNames(c.SubgroupOps))
+	line("Workgroup size %dx%dx%d, at most %d invocations, %d groups per axis, %d bytes of workgroup memory",
+		c.MaxWorkgroupSize[0], c.MaxWorkgroupSize[1], c.MaxWorkgroupSize[2], c.MaxWorkgroupInvocations, c.MaxWorkgroupCount, c.MaxWorkgroupMemoryBytes)
+	line("Buffers up to %d bytes, storage bindings up to %d bytes, %d bind groups, storage offset alignment %d",
+		c.MaxBufferBytes, c.MaxStorageBufferBindingBytes, c.MaxBindGroups, c.StorageBufferOffsetAlignment)
+	line("Features: 8-bit integers %t, int8 dot product %t, bfloat16 %t, cooperative matrix %t (%d shapes), full subgroups %t, subgroup size control %t",
+		c.Integer8, c.Int8DotProduct, c.BFloat16, c.CooperativeMatrix, len(c.CooperativeMatrices), c.FullSubgroups, c.SubgroupSizeControl)
+	return string(b)
+}
+
+var subgroupOpNames = [...]string{"basic", "vote", "arithmetic", "ballot", "shuffle", "shuffle_relative", "clustered", "quad"}
+
+// Names returns the lower-case names of the operations in the set, in the order of the constants:
+// "basic", "vote", "arithmetic", "ballot", "shuffle", "shuffle_relative", "clustered", "quad".
+func (o SubgroupOps) Names() []string {
+	var out []string
+	for i, n := range subgroupOpNames {
+		if o&(1<<i) != 0 {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+func subgroupNames(o SubgroupOps) string {
+	n := o.Names()
+	if len(n) == 0 {
+		return "none"
+	}
+	s := n[0]
+	for _, x := range n[1:] {
+		s += ", " + x
+	}
+	return s
+}
+
+var shaderFeatureNames = [...]string{"float16", "int16", "float64", "int64", "storagebuffer16", "uniformbuffer16", "pushconstant16",
+	"inputoutput16", "int64atomics", "bfloat16", "integerdotproduct", "cooperativematrix"}
+
+// Names returns the lower-case names of the features in the set, in the order of the constants.
+func (f ShaderFeatures) Names() []string {
+	var out []string
+	for i, n := range shaderFeatureNames {
+		if f&(1<<i) != 0 {
+			out = append(out, n)
+		}
+	}
+	return out
 }

@@ -1,2 +1,23 @@
-// Package onegpu runs compute and rendering work on the GPU from pure Go.
+// Package onegpu runs compute and rendering work on the GPU from pure Go, with a CPU backend when no GPU exists.
+//
+// [Open] picks a backend and an adapter and returns a [*Device]. Buffers are created with [Device.CreateBuffer] (bytes) or
+// [NewTypedBuffer] and [NewTypedBufferFrom] (fixed-size element types), filled with [Device.WriteBuffer], moved with an
+// [Encoder] handed to [Device.Submit], and read back with [Device.ReadBuffer] or, without blocking, [Device.ReadBufferAsync].
+//
+// Errors are values. Test them with errors.Is against [ErrUnsupported], [ErrLimit], [ErrMisuse], [ErrDeviceLost],
+// [ErrOutOfMemory] and [ErrCommandFailed], and with errors.As for [*UnsupportedError], [*ShapeError], [*DeviceLostError],
+// [*OutOfMemoryError] and [*CommandFailedError]. A lost device never hangs a call: every call after the loss returns
+// the same [*DeviceLostError], and [Device.Done] is closed.
+//
+// Every argument is checked in Go before a backend sees it, with unsigned arithmetic that cannot wrap.
+//
+// # Environment
+//
+//	ONEGPU_BACKEND              cpu, vulkan, metal, d3d12 or webgpu (any case); anything else or unset: the platform's choice
+//	ONEGPU_ADAPTER              adapter whose name contains the text (any case), or whose kind is software, discrete or integrated; wins over [WithAdapter]
+//	ONEGPU_VALIDATION           1 or true turns the platform's validation layer on, as [WithValidation] does
+//	ONEGPU_VALIDATION_OPTIONAL  1 or true lets [WithRequireValidation] fall back to no layer when it is not installed
+//	ONEGPU_DEVICE_LOST_TIMEOUT  seconds without progress before a device counts as lost; 0 or inf: never; used when [WithLostTimeout] is not given
+//
+// The low-level backend interface is package recursiveai.org/go/onegpu/driver.
 package onegpu
