@@ -22,7 +22,47 @@ type BufferBinding struct {
 // BindEntry gives the resources of one binding of a layout: one buffer range per descriptor of its array.
 type BindEntry struct {
 	Binding uint32
-	Buffers []BufferBinding
+	// Buffers fills a buffer binding, Textures a sampled- or storage-texture binding and Samplers a sampler binding;
+	// each has one item per descriptor of the binding's array.
+	Buffers  []BufferBinding
+	Textures []TextureBinding
+	Samplers []*Sampler
+}
+
+// TextureBinding is a texture seen through a view, bound to one descriptor.
+type TextureBinding struct {
+	Texture *Texture
+	// View selects levels, layers and kind; the zero value is the whole texture ([ViewDesc]). For a storage binding a
+	// zero MipCount means the single level BaseMip, as storage views have one level.
+	View ViewDesc
+}
+
+// TextureEntry binds t at binding as a sampled or storage texture, through the view if one is given.
+func TextureEntry(binding uint32, t *Texture, view ...ViewDesc) BindEntry {
+	tb := TextureBinding{Texture: t}
+	if len(view) > 0 {
+		tb.View = view[0]
+	}
+	return BindEntry{Binding: binding, Textures: []TextureBinding{tb}}
+}
+
+// TextureArrayEntry binds an array of whole textures at binding.
+func TextureArrayEntry(binding uint32, ts ...*Texture) BindEntry {
+	e := BindEntry{Binding: binding}
+	for _, t := range ts {
+		e.Textures = append(e.Textures, TextureBinding{Texture: t})
+	}
+	return e
+}
+
+// SamplerEntry binds s at binding.
+func SamplerEntry(binding uint32, s *Sampler) BindEntry {
+	return BindEntry{Binding: binding, Samplers: []*Sampler{s}}
+}
+
+// SamplerArrayEntry binds an array of samplers at binding.
+func SamplerArrayEntry(binding uint32, ss ...*Sampler) BindEntry {
+	return BindEntry{Binding: binding, Samplers: append([]*Sampler(nil), ss...)}
 }
 
 // BufferEntry binds the whole of b at binding.
@@ -56,8 +96,10 @@ type BindGroup struct {
 }
 
 type bindResolved struct {
-	binding Binding
-	ranges  []BufferBinding // Size resolved, never 0
+	binding  Binding
+	ranges   []BufferBinding // Size resolved, never 0
+	textures []*Texture
+	samplers []*Sampler
 }
 
 // Set returns the set index the group was made for.
@@ -133,8 +175,17 @@ func (d *Device) NewBindGroup(layout *PipelineLayout, set uint32, entries ...Bin
 		if !ok {
 			return nil, &ShapeError{Op: op, Arg: "entries", Msg: fmt.Sprintf("binding %d of set %d has no entry", b.Binding, set)}
 		}
-		if b.Kind != BindConstantBuffer && b.Kind != BindStorageBuffer && b.Kind != BindReadOnlyStorageBuffer {
-			return nil, &ShapeError{Op: op, Arg: "entries", Msg: fmt.Sprintf("binding %d is a %s; buffers cannot be bound to it", b.Binding, b.Kind)}
+		if b.Kind == BindSampledTexture || b.Kind == BindStorageTexture || b.Kind == BindSampler {
+			res, de, err := d.resolveImageEntry(op, b, e)
+			if err != nil {
+				return nil, err
+			}
+			g.entries = append(g.entries, res)
+			dEntries = append(dEntries, de)
+			continue
+		}
+		if len(e.Textures) != 0 || len(e.Samplers) != 0 {
+			return nil, &ShapeError{Op: op, Arg: "entries", Msg: fmt.Sprintf("binding %d is a %s; only buffers can be bound to it", b.Binding, b.Kind)}
 		}
 		if uint32(len(e.Buffers)) != b.Count {
 			return nil, &ShapeError{Op: op, Arg: "entries", Msg: fmt.Sprintf("binding %d is an array of %d; the entry has %d buffers", b.Binding, b.Count, len(e.Buffers))}
@@ -185,6 +236,67 @@ func (d *Device) NewBindGroup(layout *PipelineLayout, set uint32, entries ...Bin
 	}
 	g.be = be
 	return g, nil
+}
+
+// resolveImageEntry checks the textures or samplers of an entry against a texture or sampler binding.
+func (d *Device) resolveImageEntry(op string, b Binding, e BindEntry) (bindResolved, driver.BindGroupEntry, error) {
+	res := bindResolved{binding: b}
+	de := driver.BindGroupEntry{Binding: b.Binding}
+	shape := func(msg string) error { return &ShapeError{Op: op, Arg: "entries", Msg: msg} }
+	if len(e.Buffers) != 0 {
+		return res, de, shape(fmt.Sprintf("binding %d is a %s; buffers cannot be bound to it", b.Binding, b.Kind))
+	}
+	if b.Kind == BindSampler {
+		if len(e.Textures) != 0 {
+			return res, de, shape(fmt.Sprintf("binding %d is a sampler; textures cannot be bound to it", b.Binding))
+		}
+		if uint32(len(e.Samplers)) != b.Count {
+			return res, de, shape(fmt.Sprintf("binding %d is an array of %d samplers; the entry has %d", b.Binding, b.Count, len(e.Samplers)))
+		}
+		for _, s := range e.Samplers {
+			if s == nil {
+				return res, de, &ShapeError{Op: op, Arg: "sampler", Msg: "is nil"}
+			}
+			if s.dev != d {
+				return res, de, &ShapeError{Op: op, Arg: "sampler", Msg: "belongs to another device"}
+			}
+			if s.isClosed() {
+				return res, de, &MisuseError{Op: op, Msg: "a sampler is closed"}
+			}
+			res.samplers = append(res.samplers, s)
+			de.Samplers = append(de.Samplers, s.be)
+		}
+		return res, de, nil
+	}
+	if len(e.Samplers) != 0 {
+		return res, de, shape(fmt.Sprintf("binding %d is a %s; samplers cannot be bound to it", b.Binding, b.Kind))
+	}
+	if uint32(len(e.Textures)) != b.Count {
+		return res, de, shape(fmt.Sprintf("binding %d is an array of %d textures; the entry has %d", b.Binding, b.Count, len(e.Textures)))
+	}
+	need := TextureSampled
+	if b.Kind == BindStorageTexture {
+		need = TextureStorage
+	}
+	for _, tb := range e.Textures {
+		if err := d.checkTexture(op, "texture", tb.Texture, need); err != nil {
+			return res, de, err
+		}
+		v := tb.View
+		if b.Kind == BindStorageTexture && v.MipCount == 0 {
+			v.MipCount = 1
+		}
+		tv, err := tb.Texture.resolveView(op, v)
+		if err != nil {
+			return res, de, err
+		}
+		if b.Kind == BindStorageTexture && tv.MipCount != 1 {
+			return res, de, &ShapeError{Op: op, Arg: "view", Msg: "a storage view has one level"}
+		}
+		res.textures = append(res.textures, tb.Texture)
+		de.Textures = append(de.Textures, tv)
+	}
+	return res, de, nil
 }
 
 // sameSetLayout reports whether two layouts declare identical bindings for a set, which is what makes a group made for

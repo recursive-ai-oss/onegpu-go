@@ -138,7 +138,7 @@ func (fc *fcomp) chain(in *ir.Inst) (*memAcc, error) {
 		m.steps = append(m.steps, chainStep{dyn: fc.slot(ix), k: k, slotMul: slotMul, byteMul: byteMul, resMul: resMul})
 		return nil
 	}
-	if g, ok := base.(*ir.Global); ok && (g.Space == ir.SpaceStorage || g.Space == ir.SpaceUniform) && cur.Kind == ir.KArray {
+	if g, ok := base.(*ir.Global); ok && (g.Space == ir.SpaceStorage || g.Space == ir.SpaceUniform || g.Space == ir.SpaceUniformConstant) && cur.Kind == ir.KArray {
 		if err := step(idxs[0], 0, 0, 1); err != nil {
 			return nil, err
 		}

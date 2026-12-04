@@ -50,6 +50,7 @@ func capabilities() driver.Capabilities {
 		MaxTextureSize3D:      2048,
 		MaxArrayLayers:        2048,
 		MaxResourceArrayCount: 1 << 16,
+		MaxAnisotropy:         16,
 		Compute: driver.ComputeCapabilities{
 			SubgroupSize:    subgroupSize,
 			SubgroupMinSize: subgroupSize,
@@ -158,7 +159,12 @@ func (d *device) Submit(cmds []driver.Command) error {
 				return err
 			}
 		default:
-			return driver.ErrCommandFailed
+			if ok, err := d.submitTexture(c); err != nil || !ok {
+				if err == nil {
+					err = driver.ErrCommandFailed
+				}
+				return err
+			}
 		}
 	}
 	return nil

@@ -236,7 +236,7 @@ func TestUnsupportedAndLimits(t *testing.T) {
 Texture2D<float4> T; SamplerState S;
 [[vk::binding(0, 0)]] RWStructuredBuffer<float4> Out;
 [numthreads(8, 1, 1)]
-void main(uint3 id : SV_DispatchThreadID) { Out[id.x] = T.SampleLevel(S, float2(0.5, 0.5), 0); }`), oneshader.WithTargets(oneshader.TargetIR),
+void main(uint3 id : SV_DispatchThreadID) { Out[id.x] = T.Sample(S, float2(0.5, 0.5)); }`), oneshader.WithTargets(oneshader.TargetIR),
 		oneshader.WithEntryPoints(oneshader.EntryRequest{Name: "main", Stage: oneshader.StageCompute}))
 	if err != nil {
 		t.Fatal(err)
@@ -247,7 +247,7 @@ void main(uint3 id : SV_DispatchThreadID) { Out[id.x] = T.SampleLevel(S, float2(
 		t.Fatal(err)
 	}
 	if _, err := irexec.Compile(m, "main", irexec.Limits{}); !errors.Is(err, irexec.ErrUnsupported) {
-		t.Fatalf("texture shader: err = %v, want ErrUnsupported", err)
+		t.Fatalf("implicit-derivative sample: err = %v, want ErrUnsupported", err)
 	}
 	if _, err := irexec.Compile(m, "nope", irexec.Limits{}); err == nil {
 		t.Fatal("a missing entry point compiled")

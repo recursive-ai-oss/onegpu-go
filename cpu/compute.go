@@ -7,6 +7,7 @@ import (
 
 	"recursiveai.org/go/onegpu/driver"
 	"recursiveai.org/go/onegpu/internal/irexec"
+	"recursiveai.org/go/onegpu/internal/texel"
 )
 
 // The CPU backend runs a compute pipeline by decoding the IR blob of the shader (oneshader's serialized intermediate
@@ -31,8 +32,10 @@ func (p *computePipeline) ReportedWorkgroupMemoryBytes() uint32 { return 0 }
 func (p *computePipeline) Close() error                         { return nil }
 
 type bindGroup struct {
-	set     uint32
-	entries map[uint32][]driver.BufferRange
+	set      uint32
+	entries  map[uint32][]driver.BufferRange
+	views    map[uint32][]*texel.View
+	samplers map[uint32][]*texel.Sampler
 }
 
 func (g *bindGroup) Close() error { return nil }
@@ -73,7 +76,7 @@ func (d *device) CreateComputePipeline(desc driver.ComputePipelineDesc) (driver.
 		found := false
 		for _, b := range lay.bindings {
 			if b.Set == r.Set && b.Binding == r.Binding {
-				found = b.Count >= r.Count && (b.Kind == driver.BindConstantBuffer) == r.Uniform
+				found = b.Count >= r.Count && bindingMatches(b.Kind, r)
 			}
 		}
 		if !found {
@@ -84,10 +87,58 @@ func (d *device) CreateComputePipeline(desc driver.ComputePipelineDesc) (driver.
 	return &computePipeline{prog: prog, layout: lay}, nil
 }
 
+// bindingMatches reports whether a layout binding of kind k can hold the descriptors the program declares.
+func bindingMatches(k driver.BindingKind, r irexec.ResourceInfo) bool {
+	switch r.Kind {
+	case irexec.ResImage:
+		if r.Image.Storage {
+			return k == driver.BindStorageTexture
+		}
+		return k == driver.BindSampledTexture
+	case irexec.ResSampler:
+		return k == driver.BindSampler
+	}
+	return (k == driver.BindConstantBuffer) == r.Uniform && k != driver.BindSampledTexture && k != driver.BindSampler && k != driver.BindStorageTexture
+}
+
+// imageFits reports whether a view has the shape the shader's image type was compiled for, else says what differs.
+func imageFits(info irexec.ImageInfo, v *texel.View) string {
+	want := driver.View2D
+	switch {
+	case info.Dim == ir.Dim1D:
+		want = driver.View1D
+	case info.Dim == ir.Dim3D:
+		want = driver.View3D
+	case info.Dim == ir.DimCube && info.Arrayed:
+		want = driver.ViewCubeArray
+	case info.Dim == ir.DimCube:
+		want = driver.ViewCube
+	case info.Arrayed:
+		want = driver.View2DArray
+	}
+	if v.Kind != want {
+		return fmt.Sprintf("is a %s view but the shader declares a %s image", v.Kind, want)
+	}
+	if info.MS != (v.Img.Samples > 1) {
+		return "and the shader disagree about multisampling"
+	}
+	if info.Storage && v.MipCount != 1 {
+		return "is a storage binding of more than one level"
+	}
+	return ""
+}
+
 func (d *device) CreateBindGroup(desc driver.BindGroupDesc) (driver.BindGroup, error) {
-	g := &bindGroup{set: desc.Set, entries: map[uint32][]driver.BufferRange{}}
+	g := &bindGroup{set: desc.Set, entries: map[uint32][]driver.BufferRange{}, views: map[uint32][]*texel.View{}, samplers: map[uint32][]*texel.Sampler{}}
 	for _, e := range desc.Entries {
 		g.entries[e.Binding] = append([]driver.BufferRange(nil), e.Buffers...)
+		for _, tv := range e.Textures {
+			g.views[e.Binding] = append(g.views[e.Binding], &texel.View{Img: tv.Texture.(*texture).img, Kind: tv.Kind,
+				BaseMip: int(tv.BaseMip), MipCount: int(tv.MipCount), BaseLayer: int(tv.BaseLayer), LayerCount: int(tv.LayerCount)})
+		}
+		for _, sm := range e.Samplers {
+			g.samplers[e.Binding] = append(g.samplers[e.Binding], sm.(*sampler).s)
+		}
 	}
 	return g, nil
 }
@@ -133,6 +184,8 @@ func (d *device) runDispatch(dp *driver.Dispatch) error {
 	// Resolve every bound range, moving dynamic bindings by their offsets.
 	type key struct{ set, binding uint32 }
 	table := map[key][]irexec.Resource{}
+	viewTable := map[key][]*texel.View{}
+	smpTable := map[key][]*texel.Sampler{}
 	for _, g := range dp.Groups {
 		bg := g.Group.(*bindGroup)
 		dyn := 0
@@ -153,6 +206,20 @@ func (d *device) runDispatch(dp *driver.Dispatch) error {
 				rs = append(rs, irexec.Resource{Words: buf.words, Off: r.Offset + off, Len: r.Size})
 			}
 			table[key{b.Set, b.Binding}] = rs
+			viewTable[key{b.Set, b.Binding}] = bg.views[b.Binding]
+			smpTable[key{b.Set, b.Binding}] = bg.samplers[b.Binding]
+		}
+	}
+	for _, ri := range pl.prog.Resources() {
+		if ri.Kind != irexec.ResImage {
+			continue
+		}
+		for i, v := range viewTable[key{ri.Set, ri.Binding}] {
+			if i < int(ri.Count) {
+				if why := imageFits(ri.Image, v); why != "" {
+					return fmt.Errorf("the texture bound to %s (set %d binding %d) %s", ri.Name, ri.Set, ri.Binding, why)
+				}
+			}
 		}
 	}
 	return pl.prog.Run(&irexec.Job{
@@ -160,6 +227,18 @@ func (d *device) runDispatch(dp *driver.Dispatch) error {
 		Push:         dp.Push,
 		SubgroupSize: subgroupSize,
 		MaxBranches:  maxBranches,
+		Image: func(set, binding, index uint32) *texel.View {
+			if vs := viewTable[key{set, binding}]; int(index) < len(vs) {
+				return vs[index]
+			}
+			return nil
+		},
+		Sampler: func(set, binding, index uint32) *texel.Sampler {
+			if ss := smpTable[key{set, binding}]; int(index) < len(ss) {
+				return ss[index]
+			}
+			return nil
+		},
 		Resource: func(set, binding, index uint32) (irexec.Resource, bool) {
 			rs := table[key{set, binding}]
 			if int(index) >= len(rs) {
