@@ -292,3 +292,51 @@ func TestLeakedBufferReported(t *testing.T) {
 		t.Fatalf("the other device heard: %q", msgs)
 	}
 }
+
+// A write that has to wait for staging memory stops when its context ends, leaves the device usable and leaks nothing.
+func TestWriteContextCancelledAtFullStaging(t *testing.T) {
+	if testing.Short() {
+		t.Skip("large transfer")
+	}
+	d := vkTestOpen(t)
+	defer vkTestClose(t, d)
+	cd, ok := d.(driver.ContextDevice)
+	if !ok {
+		t.Fatal("the Vulkan device does not implement driver.ContextDevice")
+	}
+	const n = 100 << 20 // more than the staging budget, so the write must wait for a chunk to come free
+	b, err := d.CreateBuffer(driver.BufferDesc{Size: n, Usage: driver.UsageStorage | driver.UsageCopySrc | driver.UsageCopyDst})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	// Filling the budget copies 64 MiB on the host, far longer than this timer.
+	timer := time.AfterFunc(time.Millisecond, cancel)
+	defer timer.Stop()
+	start := time.Now()
+	err = cd.WriteContext(ctx, b, 0, make([]byte, n))
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("WriteContext with a context that ended: %v", err)
+	}
+	if took := time.Since(start); took > 5*time.Second {
+		t.Fatalf("the cancelled write took %v", took)
+	}
+	// The device still works: a plain write and a read see each other.
+	want := bytes.Repeat([]byte{0xA5}, 4096)
+	if err := d.Write(b, 0, want); err != nil {
+		t.Fatal(err)
+	}
+	got := make([]byte, len(want))
+	p, err := d.Read(b, 0, got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vkTestWait(t, p)
+	if !bytes.Equal(got, want) {
+		t.Fatal("the device returned wrong data after a cancelled write")
+	}
+	if err := d.WaitIdle(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	_ = b.Close()
+}

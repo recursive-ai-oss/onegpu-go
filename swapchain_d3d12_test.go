@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"syscall"
 	"testing"
+	"time"
 	"unsafe"
 
 	"recursiveai.org/go/onegpu"
@@ -156,6 +157,24 @@ func TestD3D12SwapchainHiddenWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	frame([4]float64{0, 0, 1, 1}, 100, 70)
+	// AcquireContext: a done context is refused and a live one acquires, including the rebuild after a resize.
+	done, cancelDone := context.WithCancel(context.Background())
+	cancelDone()
+	if _, _, err := sc.AcquireContext(done); !errors.Is(err, context.Canceled) {
+		t.Fatalf("AcquireContext with a done context: %v", err)
+	}
+	win.resize(80, 60)
+	if err := sc.Resize(80, 60); err != nil {
+		t.Fatal(err)
+	}
+	live, cancelLive := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancelLive()
+	if tex, st, err := sc.AcquireContext(live); err != nil || st != onegpu.AcquireReady || tex.Width() != 80 {
+		t.Fatalf("AcquireContext after a resize: %v %v", st, err)
+	}
+	if err := sc.Present(); err != nil {
+		t.Fatal(err)
+	}
 	win.destroy()
 	if _, _, err := sc.Acquire(); !errors.Is(err, onegpu.ErrSurfaceLost) {
 		t.Fatalf("acquire on a destroyed window: %v, want surface lost", err)

@@ -391,7 +391,10 @@ func notMultisampled(op string, t *Texture, name string) error {
 // (width*height*depth*BytesPerTexel bytes). The write is ordered after every earlier write and submission and before
 // every later one; data may be reused when the call returns. t needs [TextureCopyDst] and one sample.
 func (d *Device) WriteTexture(t *Texture, r TextureRegion, data []byte) error {
-	const op = "Device.WriteTexture"
+	return d.writeTexture(context.Background(), "Device.WriteTexture", t, r, data)
+}
+
+func (d *Device) writeTexture(ctx context.Context, op string, t *Texture, r TextureRegion, data []byte) error {
 	td, err := d.textureBackend(op)
 	if err != nil {
 		return err
@@ -407,6 +410,9 @@ func (d *Device) WriteTexture(t *Texture, r TextureRegion, data []byte) error {
 	}
 	if want := regionBytes(t, r); uint64(len(data)) != want {
 		return &ShapeError{Op: op, Arg: "data", Msg: fmt.Sprintf("has %d bytes; the %dx%dx%d region of %s needs %d", len(data), r.Width, r.Height, r.Depth, t.desc.Format, want)}
+	}
+	if cd, ok := d.be.(driver.ContextDevice); ok && ctx.Done() != nil {
+		return d.wrapCtx(op, cd.WriteTextureContext(ctx, t.be, r, data), 0)
 	}
 	return d.wrap(op, td.WriteTexture(t.be, r, data), 0)
 }
@@ -440,11 +446,8 @@ func (d *Device) ReadTextureAsync(t *Texture, r TextureRegion, dst []byte) (*Pen
 }
 
 // ReadTexture copies the region of t, tightly packed, into dst after all submitted work has finished; it blocks until
-// the bytes are there or ctx ends. See [Device.ReadTextureAsync] for the rules.
+// the bytes are there or ctx ends; a read that ends early leaves dst untouched, as for [Device.ReadBuffer]. See
+// [Device.ReadTextureAsync] for the rules.
 func (d *Device) ReadTexture(ctx context.Context, t *Texture, r TextureRegion, dst []byte) error {
-	p, err := d.ReadTextureAsync(t, r, dst)
-	if err != nil {
-		return err
-	}
-	return p.Wait(ctx)
+	return readInto(ctx, dst, func(into []byte) (*Pending, error) { return d.ReadTextureAsync(t, r, into) })
 }

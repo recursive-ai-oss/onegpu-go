@@ -401,6 +401,13 @@ func (s *vkSwapchain) Resize(w, h uint32) {
 
 // Acquire implements driver.Swapchain.
 func (s *vkSwapchain) Acquire(timeout time.Duration) (driver.Texture, driver.AcquireStatus, error) {
+	return s.AcquireContext(context.Background(), timeout)
+}
+
+// AcquireContext implements driver.ContextSwapchain: the waits for the semaphore's earlier use and for a free image run
+// in slices of at most vkWaitSlice, and ctx ends them. An image that was not acquired leaves its semaphore unsignalled
+// and the swapchain as it was.
+func (s *vkSwapchain) AcquireContext(ctx context.Context, timeout time.Duration) (driver.Texture, driver.AcquireStatus, error) {
 	d := s.d
 	deadline := time.Now().Add(timeout)
 	for attempt := 0; attempt < 4; attempt++ {
@@ -434,13 +441,24 @@ func (s *vkSwapchain) Acquire(timeout time.Duration) (driver.Texture, driver.Acq
 
 		// The semaphore may be signalled again only once the submission that waited on it has run.
 		if used > 0 {
-			if err := d.waitValue(context.Background(), used, "Swapchain.Acquire", d.opts.LostTimeout); err != nil {
+			if err := d.waitValue(ctx, used, "Swapchain.Acquire", d.opts.LostTimeout); err != nil {
 				return nil, 0, err
 			}
 		}
-		left := max(time.Until(deadline), 0)
 		var idx uint32
-		r := d.fns.AcquireNextImageKHR(d.handle, sc, uint64(left.Nanoseconds()), sem, 0, &idx)
+		var r vk.Result
+		for {
+			left := max(time.Until(deadline), 0)
+			slice := min(left, vkWaitSlice)
+			r = d.fns.AcquireNextImageKHR(d.handle, sc, uint64(slice.Nanoseconds()), sem, 0, &idx)
+			if (r == vk.Timeout || r == vk.NotReady) && left > slice {
+				if err := ctx.Err(); err != nil {
+					return nil, 0, err
+				}
+				continue
+			}
+			break
+		}
 		switch r {
 		case vk.Success, vk.SuboptimalKHR:
 		case vk.Timeout, vk.NotReady:

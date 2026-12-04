@@ -458,7 +458,7 @@ func (d *vkDevice) stagingBytes() uint64 {
 }
 
 // stageAlloc reserves n (<= chunk size) bytes of staging memory for the open recording; d.mu is held.
-func (d *vkDevice) stageAlloc(n uint64) (*vkStageChunk, uint64, error) {
+func (d *vkDevice) stageAlloc(ctx context.Context, n uint64) (*vkStageChunk, uint64, error) {
 	n = (n + vkStageAlign - 1) &^ (vkStageAlign - 1)
 	if k := len(d.recChunk); k > 0 {
 		if c := d.recChunk[k-1]; c.off+n <= c.size {
@@ -489,7 +489,11 @@ func (d *vkDevice) stageAlloc(n uint64) (*vkStageChunk, uint64, error) {
 			d.recChunk = append(d.recChunk, c)
 			return c, 0, nil
 		}
-		// Budget full: submit what is recorded, then wait for the oldest chunk to come free.
+		// Budget full: submit what is recorded, then wait for the oldest chunk to come free. A caller whose context has
+		// ended does not start that wait.
+		if err := ctx.Err(); err != nil {
+			return nil, 0, err
+		}
 		if _, err := d.flush(); err != nil {
 			return nil, 0, err
 		}
@@ -497,7 +501,7 @@ func (d *vkDevice) stageAlloc(n uint64) (*vkStageChunk, uint64, error) {
 		for _, c := range d.chunks {
 			oldest = min(oldest, c.busyUntil)
 		}
-		if err := d.waitValue(context.Background(), oldest, "staging", d.opts.LostTimeout); err != nil {
+		if err := d.waitValue(ctx, oldest, "staging", d.opts.LostTimeout); err != nil {
 			return nil, 0, err
 		}
 		if err := d.ensureRec(); err != nil {
@@ -528,6 +532,13 @@ func (d *vkDevice) MemoryStats() driver.MemoryStats {
 
 // Write implements driver.Device.
 func (d *vkDevice) Write(dst driver.Buffer, offset uint64, data []byte) error {
+	return d.WriteContext(context.Background(), dst, offset, data)
+}
+
+// WriteContext implements driver.ContextDevice. The only wait a write can have is for staging memory (the budget is full
+// and the oldest chunk is still in use by the GPU); ctx ends that wait. The chunks recorded before it stay recorded, so a
+// write that ends with ctx's error has written an unspecified part of its range.
+func (d *vkDevice) WriteContext(ctx context.Context, dst driver.Buffer, offset uint64, data []byte) error {
 	b := dst.(*vkBuffer)
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -539,7 +550,7 @@ func (d *vkDevice) Write(dst driver.Buffer, offset uint64, data []byte) error {
 		if err := d.ensureRec(); err != nil {
 			return err
 		}
-		c, off, err := d.stageAlloc(n)
+		c, off, err := d.stageAlloc(ctx, n)
 		if err != nil {
 			return err
 		}

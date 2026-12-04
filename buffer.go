@@ -149,7 +149,10 @@ func (d *Device) checkRange(op string, b *Buffer, offset, n uint64, need BufferU
 // every later one; it may return before the device has executed it. data may be reused when the call returns.
 // b needs [UsageCopyDst]. An empty data does nothing.
 func (d *Device) WriteBuffer(b *Buffer, offset uint64, data []byte) error {
-	const op = "Device.WriteBuffer"
+	return d.writeBuffer(context.Background(), "Device.WriteBuffer", b, offset, data)
+}
+
+func (d *Device) writeBuffer(ctx context.Context, op string, b *Buffer, offset uint64, data []byte) error {
 	if err := d.enter(op); err != nil {
 		return err
 	}
@@ -158,6 +161,9 @@ func (d *Device) WriteBuffer(b *Buffer, offset uint64, data []byte) error {
 	}
 	if len(data) == 0 {
 		return nil
+	}
+	if cd, ok := d.be.(driver.ContextDevice); ok && ctx.Done() != nil {
+		return d.wrapCtx(op, cd.WriteContext(ctx, b.be, offset, data), 0)
 	}
 	return d.wrap(op, d.be.Write(b.be, offset, data), 0)
 }
@@ -247,12 +253,37 @@ func (d *Device) readAsync(op string, b *Buffer, offset uint64, dst []byte, fini
 
 // ReadBuffer copies len(dst) bytes of b at offset into dst after all submitted work has finished. It blocks until
 // they are there or ctx ends.
+//
+// A read that ends early because ctx did leaves dst untouched, now and later: the device keeps the read going into
+// memory of its own, which is dropped when it finishes.
 func (d *Device) ReadBuffer(ctx context.Context, b *Buffer, offset uint64, dst []byte) error {
-	p, err := d.ReadBufferAsync(b, offset, dst)
+	return readInto(ctx, dst, func(into []byte) (*Pending, error) { return d.ReadBufferAsync(b, offset, into) })
+}
+
+// readInto runs start for a read of len(dst) bytes and waits for it. When ctx can end, the read goes into a private
+// slice that is copied to dst only after the read finished, so an abandoned read never writes into memory the caller
+// has gone back to using. A context that never ends reads straight into dst.
+func readInto(ctx context.Context, dst []byte, start func(into []byte) (*Pending, error)) error {
+	if ctx.Done() == nil || len(dst) == 0 {
+		p, err := start(dst)
+		if err != nil {
+			return err
+		}
+		return p.Wait(ctx)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	tmp := make([]byte, len(dst))
+	p, err := start(tmp)
 	if err != nil {
 		return err
 	}
-	return p.Wait(ctx)
+	if err := p.Wait(ctx); err != nil {
+		return err
+	}
+	copy(dst, tmp)
+	return nil
 }
 
 // Encoder records commands for [Device.Submit]. Recording is not safe for concurrent use; use one encoder per goroutine.

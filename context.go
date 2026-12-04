@@ -5,25 +5,27 @@ import "context"
 // The Context twins below follow the standard library's pattern (as in database/sql's ExecContext): the call without a
 // context behaves as before, and the twin returns ctx.Err() at once when ctx is already done.
 //
-// A write or a submission can wait for the GPU when the device's staging memory is full, and that wait is bounded
-// by the device's no-progress limit ([Device.LostTimeout]), not by ctx: a context that ends while the call is inside
-// that wait is noticed when the call returns. [Device.ReadBuffer], [Device.ReadTexture], [Device.WaitIdle] and
-// [Pending.Wait] already take a context and stop waiting as soon as it ends.
+// Where a backend can wait inside a write (the Vulkan backend waits for staging memory when its budget is full), ctx
+// ends the wait: the call returns ctx.Err(), part of the range may have been written, and the device stays usable;
+// nothing the GPU may still use is released. Where no backend call waits (every call here on the CPU, Metal, D3D12 and
+// WebGPU backends, and [Device.Submit] everywhere) the twin differs from the plain call only in refusing a ctx that is
+// already done. [Device.ReadBuffer], [Device.ReadTexture], [Device.WaitIdle] and [Pending.Wait] stop waiting as soon
+// as ctx ends.
 
-// WriteBufferContext is [Device.WriteBuffer] that returns ctx.Err() without writing when ctx is already done.
+// WriteBufferContext is [Device.WriteBuffer] that returns ctx.Err() when ctx is done before or during the write.
 func (d *Device) WriteBufferContext(ctx context.Context, b *Buffer, offset uint64, data []byte) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return d.WriteBuffer(b, offset, data)
+	return d.writeBuffer(ctx, "Device.WriteBufferContext", b, offset, data)
 }
 
-// WriteTextureContext is [Device.WriteTexture] that returns ctx.Err() without writing when ctx is already done.
+// WriteTextureContext is [Device.WriteTexture] that returns ctx.Err() when ctx is done before or during the write.
 func (d *Device) WriteTextureContext(ctx context.Context, t *Texture, r TextureRegion, data []byte) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return d.WriteTexture(t, r, data)
+	return d.writeTexture(ctx, "Device.WriteTextureContext", t, r, data)
 }
 
 // SubmitContext is [Device.Submit] that returns ctx.Err() without submitting when ctx is already done. The encoder

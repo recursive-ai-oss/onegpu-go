@@ -3,6 +3,7 @@
 package metal
 
 import (
+	"context"
 	"fmt"
 	"sync"
 	"time"
@@ -181,6 +182,35 @@ func (s *mtlSwapchain) Acquire(timeout time.Duration) (driver.Texture, driver.Ac
 		tex, status = s.tex, driver.AcquireReady
 	})
 	return tex, status, err
+}
+
+// AcquireContext implements driver.ContextSwapchain. nextDrawable blocks inside Core Animation until a drawable is free
+// (it gives up after about a second) and cannot be interrupted, so the acquire runs on its own goroutine and the call
+// returns when ctx ends. The goroutine finishes by itself; a drawable it got after the call returned is dropped by the
+// next Acquire, Present never sees it, and the next call waits for the goroutine through the swapchain's lock.
+func (s *mtlSwapchain) AcquireContext(ctx context.Context, timeout time.Duration) (driver.Texture, driver.AcquireStatus, error) {
+	if ctx.Done() == nil {
+		return s.Acquire(timeout)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, 0, err
+	}
+	type result struct {
+		tex driver.Texture
+		st  driver.AcquireStatus
+		err error
+	}
+	ch := make(chan result, 1)
+	go func() {
+		t, st, err := s.Acquire(timeout)
+		ch <- result{t, st, err}
+	}()
+	select {
+	case r := <-ch:
+		return r.tex, r.st, r.err
+	case <-ctx.Done():
+		return nil, 0, ctx.Err()
+	}
 }
 
 // Present implements driver.Swapchain: a command buffer on the device's queue shows the drawable after every earlier
