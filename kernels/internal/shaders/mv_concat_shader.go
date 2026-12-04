@@ -28,71 +28,31 @@ type MvConcatPushConstants struct {
 // MvConcatPushConstantsSize is the size of MvConcatPushConstants in bytes.
 const MvConcatPushConstantsSize = 80
 
-// Binding constants of the StorageBuffer K0: Vulkan set 0 binding 0.
-const (
-	MvConcatK0Set          = 0
-	MvConcatK0Binding      = 0
-	MvConcatK0Count        = 1
-	MvConcatK0Kind         = shader.StorageBuffer
-	MvConcatK0MSLIndex     = 1
-	MvConcatK0DXILSpace    = 0
-	MvConcatK0DXILRegister = 0
-)
+// MvConcatK0Binding says where the StorageBuffer K0 binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var MvConcatK0Binding = shader.Resource{Name: "K0", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer K1: Vulkan set 0 binding 1.
-const (
-	MvConcatK1Set          = 0
-	MvConcatK1Binding      = 1
-	MvConcatK1Count        = 1
-	MvConcatK1Kind         = shader.StorageBuffer
-	MvConcatK1MSLIndex     = 2
-	MvConcatK1DXILSpace    = 0
-	MvConcatK1DXILRegister = 1
-)
+// MvConcatK1Binding says where the StorageBuffer K1 binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var MvConcatK1Binding = shader.Resource{Name: "K1", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
-// Binding constants of the StorageBuffer K2: Vulkan set 0 binding 2.
-const (
-	MvConcatK2Set          = 0
-	MvConcatK2Binding      = 2
-	MvConcatK2Count        = 1
-	MvConcatK2Kind         = shader.StorageBuffer
-	MvConcatK2MSLIndex     = 3
-	MvConcatK2DXILSpace    = 0
-	MvConcatK2DXILRegister = 2
-)
+// MvConcatK2Binding says where the StorageBuffer K2 binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var MvConcatK2Binding = shader.Resource{Name: "K2", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
-// Binding constants of the StorageBuffer K3: Vulkan set 0 binding 3.
-const (
-	MvConcatK3Set          = 0
-	MvConcatK3Binding      = 3
-	MvConcatK3Count        = 1
-	MvConcatK3Kind         = shader.StorageBuffer
-	MvConcatK3MSLIndex     = 4
-	MvConcatK3DXILSpace    = 0
-	MvConcatK3DXILRegister = 3
-)
+// MvConcatK3Binding says where the StorageBuffer K3 binds on each selected target (Vulkan set 0 binding 3). Treat it as read-only.
+var MvConcatK3Binding = shader.Resource{Name: "K3", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}}
 
-// Binding constants of the StorageBuffer KO: Vulkan set 0 binding 4.
-const (
-	MvConcatKOSet          = 0
-	MvConcatKOBinding      = 4
-	MvConcatKOCount        = 1
-	MvConcatKOKind         = shader.StorageBuffer
-	MvConcatKOMSLIndex     = 5
-	MvConcatKODXILSpace    = 0
-	MvConcatKODXILRegister = 4
-)
+// MvConcatKOBinding says where the StorageBuffer KO binds on each selected target (Vulkan set 0 binding 4). Treat it as read-only.
+var MvConcatKOBinding = shader.Resource{Name: "KO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 4}, shader.MSL: {Valid: true, Set: 0, Binding: 5}, shader.WGSL: {Valid: true, Set: 0, Binding: 4}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 4}}}
 
 // MvConcatBindings lists every resource of the shader in declaration order, with the stages that use each.
 var MvConcatBindings = []shader.Resource{
-	{Name: "K0", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "K1", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
-	{Name: "K2", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
-	{Name: "K3", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}},
-	{Name: "KO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 4}, shader.MSL: {Valid: true, Set: 0, Binding: 5}, shader.WGSL: {Valid: true, Set: 0, Binding: 4}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 4}}},
+	MvConcatK0Binding,
+	MvConcatK1Binding,
+	MvConcatK2Binding,
+	MvConcatK3Binding,
+	MvConcatKOBinding,
 }
 
-// MvConcatReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// MvConcatReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var MvConcatReflectionJSON = genMvConcatBlob0
 
 // MvConcatPushConstantsBlock says how the push-constant block kp is delivered on each target.

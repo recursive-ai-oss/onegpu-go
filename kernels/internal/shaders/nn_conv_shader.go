@@ -46,71 +46,31 @@ type NnConvPushConstants struct {
 // NnConvPushConstantsSize is the size of NnConvPushConstants in bytes.
 const NnConvPushConstantsSize = 116
 
-// Binding constants of the StorageBuffer CX: Vulkan set 0 binding 0.
-const (
-	NnConvCXSet          = 0
-	NnConvCXBinding      = 0
-	NnConvCXCount        = 1
-	NnConvCXKind         = shader.StorageBuffer
-	NnConvCXMSLIndex     = 1
-	NnConvCXDXILSpace    = 0
-	NnConvCXDXILRegister = 0
-)
+// NnConvCXBinding says where the StorageBuffer CX binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var NnConvCXBinding = shader.Resource{Name: "CX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer CW: Vulkan set 0 binding 1.
-const (
-	NnConvCWSet          = 0
-	NnConvCWBinding      = 1
-	NnConvCWCount        = 1
-	NnConvCWKind         = shader.StorageBuffer
-	NnConvCWMSLIndex     = 2
-	NnConvCWDXILSpace    = 0
-	NnConvCWDXILRegister = 1
-)
+// NnConvCWBinding says where the StorageBuffer CW binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var NnConvCWBinding = shader.Resource{Name: "CW", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
-// Binding constants of the StorageBuffer CB: Vulkan set 0 binding 2.
-const (
-	NnConvCBSet          = 0
-	NnConvCBBinding      = 2
-	NnConvCBCount        = 1
-	NnConvCBKind         = shader.StorageBuffer
-	NnConvCBMSLIndex     = 3
-	NnConvCBDXILSpace    = 0
-	NnConvCBDXILRegister = 2
-)
+// NnConvCBBinding says where the StorageBuffer CB binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var NnConvCBBinding = shader.Resource{Name: "CB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
-// Binding constants of the StorageBuffer CR: Vulkan set 0 binding 3.
-const (
-	NnConvCRSet          = 0
-	NnConvCRBinding      = 3
-	NnConvCRCount        = 1
-	NnConvCRKind         = shader.StorageBuffer
-	NnConvCRMSLIndex     = 4
-	NnConvCRDXILSpace    = 0
-	NnConvCRDXILRegister = 3
-)
+// NnConvCRBinding says where the StorageBuffer CR binds on each selected target (Vulkan set 0 binding 3). Treat it as read-only.
+var NnConvCRBinding = shader.Resource{Name: "CR", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}}
 
-// Binding constants of the StorageBuffer CO: Vulkan set 0 binding 4.
-const (
-	NnConvCOSet          = 0
-	NnConvCOBinding      = 4
-	NnConvCOCount        = 1
-	NnConvCOKind         = shader.StorageBuffer
-	NnConvCOMSLIndex     = 5
-	NnConvCODXILSpace    = 0
-	NnConvCODXILRegister = 4
-)
+// NnConvCOBinding says where the StorageBuffer CO binds on each selected target (Vulkan set 0 binding 4). Treat it as read-only.
+var NnConvCOBinding = shader.Resource{Name: "CO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 4}, shader.MSL: {Valid: true, Set: 0, Binding: 5}, shader.WGSL: {Valid: true, Set: 0, Binding: 4}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 4}}}
 
 // NnConvBindings lists every resource of the shader in declaration order, with the stages that use each.
 var NnConvBindings = []shader.Resource{
-	{Name: "CX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "CW", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
-	{Name: "CB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
-	{Name: "CR", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}},
-	{Name: "CO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 4}, shader.MSL: {Valid: true, Set: 0, Binding: 5}, shader.WGSL: {Valid: true, Set: 0, Binding: 4}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 4}}},
+	NnConvCXBinding,
+	NnConvCWBinding,
+	NnConvCBBinding,
+	NnConvCRBinding,
+	NnConvCOBinding,
 }
 
-// NnConvReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// NnConvReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var NnConvReflectionJSON = genNnConvBlob0
 
 // NnConvPushConstantsBlock says how the push-constant block cp is delivered on each target.

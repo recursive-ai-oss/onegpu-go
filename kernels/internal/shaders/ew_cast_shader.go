@@ -25,35 +25,19 @@ type EwCastPushConstants struct {
 // EwCastPushConstantsSize is the size of EwCastPushConstants in bytes.
 const EwCastPushConstantsSize = 32
 
-// Binding constants of the StorageBuffer CS: Vulkan set 0 binding 0.
-const (
-	EwCastCSSet          = 0
-	EwCastCSBinding      = 0
-	EwCastCSCount        = 1
-	EwCastCSKind         = shader.StorageBuffer
-	EwCastCSMSLIndex     = 1
-	EwCastCSDXILSpace    = 0
-	EwCastCSDXILRegister = 0
-)
+// EwCastCSBinding says where the StorageBuffer CS binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var EwCastCSBinding = shader.Resource{Name: "CS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer CD: Vulkan set 0 binding 1.
-const (
-	EwCastCDSet          = 0
-	EwCastCDBinding      = 1
-	EwCastCDCount        = 1
-	EwCastCDKind         = shader.StorageBuffer
-	EwCastCDMSLIndex     = 2
-	EwCastCDDXILSpace    = 0
-	EwCastCDDXILRegister = 1
-)
+// EwCastCDBinding says where the StorageBuffer CD binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var EwCastCDBinding = shader.Resource{Name: "CD", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
 // EwCastBindings lists every resource of the shader in declaration order, with the stages that use each.
 var EwCastBindings = []shader.Resource{
-	{Name: "CS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "CD", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
+	EwCastCSBinding,
+	EwCastCDBinding,
 }
 
-// EwCastReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// EwCastReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var EwCastReflectionJSON = genEwCastBlob0
 
 // EwCastPushConstantsBlock says how the push-constant block cpar is delivered on each target.

@@ -21,47 +21,23 @@ type QtDynstatsPushConstants struct {
 // QtDynstatsPushConstantsSize is the size of QtDynstatsPushConstants in bytes.
 const QtDynstatsPushConstantsSize = 16
 
-// Binding constants of the StorageBuffer SX: Vulkan set 0 binding 0.
-const (
-	QtDynstatsSXSet          = 0
-	QtDynstatsSXBinding      = 0
-	QtDynstatsSXCount        = 1
-	QtDynstatsSXKind         = shader.StorageBuffer
-	QtDynstatsSXMSLIndex     = 1
-	QtDynstatsSXDXILSpace    = 0
-	QtDynstatsSXDXILRegister = 0
-)
+// QtDynstatsSXBinding says where the StorageBuffer SX binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var QtDynstatsSXBinding = shader.Resource{Name: "SX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer SS: Vulkan set 0 binding 2.
-const (
-	QtDynstatsSSSet          = 0
-	QtDynstatsSSBinding      = 2
-	QtDynstatsSSCount        = 1
-	QtDynstatsSSKind         = shader.StorageBuffer
-	QtDynstatsSSMSLIndex     = 2
-	QtDynstatsSSDXILSpace    = 0
-	QtDynstatsSSDXILRegister = 2
-)
+// QtDynstatsSSBinding says where the StorageBuffer SS binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var QtDynstatsSSBinding = shader.Resource{Name: "SS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
-// Binding constants of the StorageBuffer SZ: Vulkan set 0 binding 3.
-const (
-	QtDynstatsSZSet          = 0
-	QtDynstatsSZBinding      = 3
-	QtDynstatsSZCount        = 1
-	QtDynstatsSZKind         = shader.StorageBuffer
-	QtDynstatsSZMSLIndex     = 3
-	QtDynstatsSZDXILSpace    = 0
-	QtDynstatsSZDXILRegister = 3
-)
+// QtDynstatsSZBinding says where the StorageBuffer SZ binds on each selected target (Vulkan set 0 binding 3). Treat it as read-only.
+var QtDynstatsSZBinding = shader.Resource{Name: "SZ", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}}
 
 // QtDynstatsBindings lists every resource of the shader in declaration order, with the stages that use each.
 var QtDynstatsBindings = []shader.Resource{
-	{Name: "SX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "SS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
-	{Name: "SZ", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}},
+	QtDynstatsSXBinding,
+	QtDynstatsSSBinding,
+	QtDynstatsSZBinding,
 }
 
-// QtDynstatsReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// QtDynstatsReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var QtDynstatsReflectionJSON = genQtDynstatsBlob0
 
 // QtDynstatsPushConstantsBlock says how the push-constant block ds is delivered on each target.

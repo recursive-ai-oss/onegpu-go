@@ -21,7 +21,7 @@ void QtDynApply(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID) {
         int e = int(w * 4 + l) - int(da.ooff);
         if (e < 0 || e >= int(da.n)) continue;
         float x = asfloat(AX.Load((da.xoff + uint(e)) * 4));
-        precise float q = x / scale;
+        precise float q = DivExact(x, scale);
         precise float r = round(q);
         precise float t = r + zp;
         uint b = 0;

@@ -22,25 +22,25 @@ struct ResizeParams {
 
 float SourceCoord(uint j, uint outLen, uint size, float scale) {
     float jf = float(j);
-    if (rp.coord == C_HALF_PIXEL) { precise float a = jf + 0.5f; precise float b = a / scale; return b - 0.5f; }
+    if (rp.coord == C_HALF_PIXEL) { precise float a = jf + 0.5f; precise float b = DivExact(a, scale); precise float c = b - 0.5f; return c; }
     if (rp.coord == C_PYTORCH) {
         if (outLen <= 1) return 0.0f;
-        precise float a = jf + 0.5f; precise float b = a / scale; return b - 0.5f;
+        precise float a = jf + 0.5f; precise float b = DivExact(a, scale); precise float c = b - 0.5f; return c;
     }
     if (rp.coord == C_ALIGN) {
         if (outLen <= 1) return 0.0f;
         precise float a = float(size) - 1.0f;
         precise float b = jf * a;
-        return b / (float(outLen) - 1.0f);
+        precise float d = float(outLen) - 1.0f; return DivExact(b, d);
     }
-    if (rp.coord == C_ASYMMETRIC) return jf / scale;
+    if (rp.coord == C_ASYMMETRIC) return DivExact(jf, scale);
     precise float outputWidth = scale * float(size);
-    precise float adjustment = float(outLen) / outputWidth;
+    precise float adjustment = DivExact(float(outLen), outputWidth);
     precise float center = float(size) / 2.0f;
     precise float k = 1.0f - adjustment;
     precise float offset = center * k;
     precise float a = jf + 0.5f;
-    precise float b = a / scale;
+    precise float b = DivExact(a, scale);
     precise float c = b - 0.5f;
     return offset + c;
 }
@@ -68,16 +68,40 @@ void LinearTaps(float x, uint size, out uint i0, out uint i1, out float w1) {
     float f = floor(xc);
     i0 = uint(f);
     i1 = min(i0 + 1, size - 1);
-    w1 = xc - f;
+    precise float d = xc - f;
+    w1 = d;
 }
 
 float Tap(uint plane, uint y, uint x) { return LoadF(RX, rp.t, rp.xoff + (plane * rp.h + y) * rp.w + x); }
 
+// A weighted tap v * w for 0 < w <= 1. Infinities and NaNs are passed on by their bits: a driver may assume that none
+// occur (Vulkan only preserves them on request) and rewrite a sum of weighted taps in a way that turns an infinity into NaN.
+float WTap(float v, float w) {
+    if ((asuint(v) & 0x7F800000u) == 0x7F800000u) return v;
+    precise float p = v * w;
+    return p;
+}
+
+// a + b with infinities and NaNs decided by their bits.
+float WSum(float a, float b) {
+    uint ua = asuint(a), ub = asuint(b);
+    bool fa = (ua & 0x7F800000u) == 0x7F800000u, fb = (ub & 0x7F800000u) == 0x7F800000u;
+    if (fa || fb) {
+        if (IsNaNBits(ua) || IsNaNBits(ub)) return asfloat(0x7FC00000u);
+        if (fa && fb) return ua == ub ? a : asfloat(0x7FC00000u);
+        return fa ? a : b;
+    }
+    precise float s = a + b;
+    return s;
+}
+
 float Mix(float a, float b, float wb) {
-    float wa = 1.0f - wb;
-    float ra = wa == 0.0f ? 0.0f : a * wa;
-    float rb = wb == 0.0f ? 0.0f : b * wb;
-    return ra + rb;
+    precise float wa = 1.0f - wb;
+    float ra = 0.0f;
+    float rb = 0.0f;
+    if (wa != 0.0f) ra = WTap(a, wa);
+    if (wb != 0.0f) rb = WTap(b, wb);
+    return WSum(ra, rb);
 }
 
 uint OneResize(uint e) {
@@ -104,7 +128,8 @@ uint OneResize(uint e) {
     } else {
         float r0 = Mix(Tap(plane, y0, x0), Tap(plane, y0, x1), wx);
         float r1 = Mix(Tap(plane, y1, x0), Tap(plane, y1, x1), wx);
-        res = r0 * (1.0f - wy) + r1 * wy;
+        precise float wy0 = 1.0f - wy;
+        res = WSum(WTap(r0, wy0), WTap(r1, wy));
     }
     return FloatToBits(rp.t, res);
 }

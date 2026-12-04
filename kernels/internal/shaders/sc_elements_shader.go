@@ -33,59 +33,27 @@ type ScElementsPushConstants struct {
 // ScElementsPushConstantsSize is the size of ScElementsPushConstants in bytes.
 const ScElementsPushConstantsSize = 124
 
-// Binding constants of the StorageBuffer SO: Vulkan set 0 binding 0.
-const (
-	ScElementsSOSet          = 0
-	ScElementsSOBinding      = 0
-	ScElementsSOCount        = 1
-	ScElementsSOKind         = shader.StorageBuffer
-	ScElementsSOMSLIndex     = 1
-	ScElementsSODXILSpace    = 0
-	ScElementsSODXILRegister = 0
-)
+// ScElementsSOBinding says where the StorageBuffer SO binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var ScElementsSOBinding = shader.Resource{Name: "SO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer SI: Vulkan set 0 binding 1.
-const (
-	ScElementsSISet          = 0
-	ScElementsSIBinding      = 1
-	ScElementsSICount        = 1
-	ScElementsSIKind         = shader.StorageBuffer
-	ScElementsSIMSLIndex     = 2
-	ScElementsSIDXILSpace    = 0
-	ScElementsSIDXILRegister = 1
-)
+// ScElementsSIBinding says where the StorageBuffer SI binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var ScElementsSIBinding = shader.Resource{Name: "SI", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
-// Binding constants of the StorageBuffer SU: Vulkan set 0 binding 2.
-const (
-	ScElementsSUSet          = 0
-	ScElementsSUBinding      = 2
-	ScElementsSUCount        = 1
-	ScElementsSUKind         = shader.StorageBuffer
-	ScElementsSUMSLIndex     = 3
-	ScElementsSUDXILSpace    = 0
-	ScElementsSUDXILRegister = 2
-)
+// ScElementsSUBinding says where the StorageBuffer SU binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var ScElementsSUBinding = shader.Resource{Name: "SU", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
-// Binding constants of the StorageBuffer SS: Vulkan set 0 binding 3.
-const (
-	ScElementsSSSet          = 0
-	ScElementsSSBinding      = 3
-	ScElementsSSCount        = 1
-	ScElementsSSKind         = shader.StorageBuffer
-	ScElementsSSMSLIndex     = 4
-	ScElementsSSDXILSpace    = 0
-	ScElementsSSDXILRegister = 3
-)
+// ScElementsSSBinding says where the StorageBuffer SS binds on each selected target (Vulkan set 0 binding 3). Treat it as read-only.
+var ScElementsSSBinding = shader.Resource{Name: "SS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}}
 
 // ScElementsBindings lists every resource of the shader in declaration order, with the stages that use each.
 var ScElementsBindings = []shader.Resource{
-	{Name: "SO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "SI", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
-	{Name: "SU", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
-	{Name: "SS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}},
+	ScElementsSOBinding,
+	ScElementsSIBinding,
+	ScElementsSUBinding,
+	ScElementsSSBinding,
 }
 
-// ScElementsReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// ScElementsReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var ScElementsReflectionJSON = genScElementsBlob0
 
 // ScElementsPushConstantsBlock says how the push-constant block sp is delivered on each target.

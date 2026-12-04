@@ -1,4 +1,5 @@
 var<private> const_bits_7fc00000: u32 = 0x7fc00000u;
+var<private> kErfInv: array<f32, 80>;
 @group(0) @binding(4) var<uniform> np: array<vec4<u32>, 7>;
 @group(0) @binding(0) var<storage, read_write> NO: array<atomic<u32>>;
 @group(0) @binding(1) var<storage, read_write> NI: array<u32>;
@@ -111,263 +112,265 @@ fn ScNd(@builtin(workgroup_id) a_ScNd_gid: vec3<u32>, @builtin(local_invocation_
   var p102: bool;
   var p103: u32;
   var p104: bool;
-  var v253: u32;
-  var v549: u32;
-  let v104 = a_ScNd_gid;
-  let v105 = a_ScNd_tid;
+  var v254: u32;
+  var v557: u32;
+  let v104 = array<f32, 80>(0.33333334f, 0.2f, 0.14285715f, 0.11111111f, 0.09090909f, 0.07692308f, 0.06666667f, 0.05882353f, 0.05263158f, 0.04761905f, 0.04347826f, 0.04f, 0.037037037f, 0.03448276f, 0.032258064f, 0.030303031f, 0.028571429f, 0.027027028f, 0.025641026f, 0.024390243f, 0.023255814f, 0.022222223f, 0.021276595f, 0.020408163f, 0.019607844f, 0.018867925f, 0.018181818f, 0.01754386f, 0.016949153f, 0.016393442f, 0.015873017f, 0.015384615f, 0.014925373f, 0.014492754f, 0.014084507f, 0.01369863f, 0.013333334f, 0.012987013f, 0.012658228f, 0.012345679f, 0.012048192f, 0.011764706f, 0.011494253f, 0.011235955f, 0.010989011f, 0.010752688f, 0.010526316f, 0.010309278f, 0.01010101f, 0.00990099f, 0.009708738f, 0.00952381f, 0.009345794f, 0.0091743115f, 0.009009009f, 0.0088495575f, 0.008695652f, 0.008547009f, 0.008403362f, 0.008264462f, 0.008130081f, 0.008f, 0.007874016f, 0.007751938f, 0.007633588f, 0.007518797f, 0.0074074073f, 0.00729927f, 0.007194245f, 0.0070921984f, 0.006993007f, 0.0068965517f, 0.006802721f, 0.0067114094f, 0.0066225166f, 0.006535948f, 0.006451613f, 0.006369427f, 0.006289308f, 0.0062111802f);
+  kErfInv = v104;
+  let v105 = a_ScNd_gid;
+  let v106 = a_ScNd_tid;
   loop {
-    let v106 = np[2][0];
-    let v107 = v104[1];
-    let v108 = v107 * v106;
-    let v109 = v104[0];
-    let v110 = v108 + v109;
-    let v111 = v110 * 256u;
-    let v112 = v105[0];
-    let v113 = v111 + v112;
-    let v114 = (v113 == 0u);
-    if v114 {
-      let v115 = np[2][1];
-      let v116 = (v115 != 0u);
-      p1 = v116;
+    let v107 = np[2][0];
+    let v108 = v105[1];
+    let v109 = v108 * v107;
+    let v110 = v105[0];
+    let v111 = v109 + v110;
+    let v112 = v111 * 256u;
+    let v113 = v106[0];
+    let v114 = v112 + v113;
+    let v115 = (v114 == 0u);
+    if v115 {
+      let v116 = np[2][1];
+      let v117 = (v116 != 0u);
+      p1 = v117;
     } else {
-      p1 = v114;
+      p1 = v115;
     }
     if p1 {
-      let v117 = np[2][1];
-      atomicStore(&NS[1], v117);
+      let v118 = np[2][1];
+      atomicStore(&NS[1], v118);
     }
-    let v118 = np[0][1];
-    let v119 = (v113 >= v118);
-    if v119 {
+    let v119 = np[0][1];
+    let v120 = (v114 >= v119);
+    if v120 {
       break;
     }
-    let v120 = np[0][0];
-    let v121 = (v120 == 1u);
-    if v121 {
-      let v122 = np[3][0];
-      let v123 = v113 / v122;
-      let v124 = v113 % v122;
+    let v121 = np[0][0];
+    let v122 = (v121 == 1u);
+    if v122 {
+      let v123 = np[3][0];
+      let v124 = v114 / v123;
+      let v125 = v114 % v123;
       loop {
         p54 = 0u;
         p55 = 0u;
         loop {
-          let v125 = (p55 < 6u);
-          if !(v125) {
+          let v126 = (p55 < 6u);
+          if !(v126) {
             p56 = false;
             break;
           }
-          let v126 = np[2][2];
-          let v127 = (p55 < v126);
-          if v127 {
-            let v128 = np[1][0];
-            let v129 = np[1][1];
-            let v130 = v123 * v126;
-            let v131 = v129 + v130;
-            let v132 = v131 + p55;
+          let v127 = np[2][2];
+          let v128 = (p55 < v127);
+          if v128 {
+            let v129 = np[1][0];
+            let v130 = np[1][1];
+            let v131 = v124 * v127;
+            let v132 = v130 + v131;
+            let v133 = v132 + p55;
             loop {
-              let v133 = (v128 == 8u);
-              if v133 {
-                let v134 = v132 * 8u;
-                let v135 = v134 >> 2u;
-                let v136 = NI[(v135 * 4u) >> 2u];
-                let v137 = v134 + 4u;
-                let v138 = v137 >> 2u;
-                let v139 = NI[(v138 * 4u) >> 2u];
-                let v140 = i32(v136);
-                let v141 = v136 & 2147483648u;
-                let v142 = (v141 != 0u);
-                if v142 {
+              let v134 = (v129 == 8u);
+              if v134 {
+                let v135 = v133 * 8u;
+                let v136 = v135 >> 2u;
+                let v137 = NI[(v136 * 4u) >> 2u];
+                let v138 = v135 + 4u;
+                let v139 = v138 >> 2u;
+                let v140 = NI[(v139 * 4u) >> 2u];
+                let v141 = i32(v137);
+                let v142 = v137 & 2147483648u;
+                let v143 = (v142 != 0u);
+                if v143 {
                   p96 = 4294967295u;
                 } else {
                   p96 = 0u;
                 }
-                let v143 = (v139 == p96);
-                p97 = v143;
-                p98 = v140;
+                let v144 = (v140 == p96);
+                p97 = v144;
+                p98 = v141;
                 break;
               }
-              let v144 = v132 * 4u;
-              let v145 = v144 >> 2u;
-              let v146 = NI[(v145 * 4u) >> 2u];
-              let v147 = i32(v146);
+              let v145 = v133 * 4u;
+              let v146 = v145 >> 2u;
+              let v147 = NI[(v146 * 4u) >> 2u];
+              let v148 = i32(v147);
               p97 = true;
-              p98 = v147;
+              p98 = v148;
               break;
             }
-            let v148 = !p97;
-            if v148 {
+            let v149 = !p97;
+            if v149 {
               p101 = u32();
-              p102 = v148;
+              p102 = v149;
             } else {
-              let v149 = np[(p55 * 4u + 56u) >> 4u][((p55 * 4u + 56u) >> 2u) & 3u];
+              let v150 = np[(p55 * 4u + 56u) >> 4u][((p55 * 4u + 56u) >> 2u) & 3u];
               loop {
-                let v150 = i32(v149);
-                let v151 = (p98 < 0i);
-                if v151 {
-                  let v152 = -v150;
-                  let v153 = (p98 < v152);
-                  if v153 {
+                let v151 = i32(v150);
+                let v152 = (p98 < 0i);
+                if v152 {
+                  let v153 = -v151;
+                  let v154 = (p98 < v153);
+                  if v154 {
                     p99 = false;
                     p100 = 0u;
                     break;
                   }
-                  let v154 = p98 + v150;
-                  let v155 = u32(v154);
+                  let v155 = p98 + v151;
+                  let v156 = u32(v155);
                   p99 = true;
-                  p100 = v155;
+                  p100 = v156;
                   break;
                 }
-                let v156 = (p98 >= v150);
-                if v156 {
+                let v157 = (p98 >= v151);
+                if v157 {
                   p99 = false;
                   p100 = 0u;
                   break;
                 }
-                let v157 = u32(p98);
+                let v158 = u32(p98);
                 p99 = true;
-                p100 = v157;
+                p100 = v158;
                 break;
               }
-              let v158 = !p99;
+              let v159 = !p99;
               p101 = p100;
-              p102 = v158;
+              p102 = v159;
             }
             if p102 {
-              let v159 = (v124 == 0u);
-              if v159 {
-                let v160 = np[2][1];
-                let v161 = (v160 != 0u);
-                p104 = v161;
+              let v160 = (v125 == 0u);
+              if v160 {
+                let v161 = np[2][1];
+                let v162 = (v161 != 0u);
+                p104 = v162;
               } else {
-                p104 = v159;
+                p104 = v160;
               }
               if p104 {
-                let v162 = v130 + p55;
-                let v163 = atomicMin(&NS[0], v162);
+                let v163 = v131 + p55;
+                let v164 = atomicMin(&NS[0], v163);
               }
               p56 = true;
               break;
             }
-            let v164 = np[(p55 * 4u + 80u) >> 4u][((p55 * 4u + 80u) >> 2u) & 3u];
-            let v165 = p101 * v164;
-            let v166 = p54 + v165;
-            p103 = v166;
+            let v165 = np[(p55 * 4u + 80u) >> 4u][((p55 * 4u + 80u) >> 2u) & 3u];
+            let v166 = p101 * v165;
+            let v167 = p54 + v166;
+            p103 = v167;
           } else {
             p103 = p54;
           }
           continuing {
-            let v167 = p55 + 1u;
+            let v168 = p55 + 1u;
             p54 = p103;
-            p55 = v167;
+            p55 = v168;
           }
         }
         if p56 {
           break;
         }
-        let v168 = np[0][2];
-        let v169 = np[0][3];
-        let v170 = np[1][3];
-        let v171 = v170 + p54;
-        let v172 = v171 + v124;
-        let v173 = np[1][2];
-        let v174 = v123 * v122;
-        let v175 = v173 + v174;
-        let v176 = v175 + v124;
+        let v169 = np[0][2];
+        let v170 = np[0][3];
+        let v171 = np[1][3];
+        let v172 = v171 + p54;
+        let v173 = v172 + v125;
+        let v174 = np[1][2];
+        let v175 = v124 * v123;
+        let v176 = v174 + v175;
+        let v177 = v176 + v125;
         loop {
-          let v177 = (v168 == 5u);
-          if v177 {
-            let v178 = v176 * 8u;
-            let v179 = v178 >> 2u;
-            let v180 = NU[(v179 * 4u) >> 2u];
-            let v181 = v178 + 4u;
-            let v182 = v181 >> 2u;
-            let v183 = NU[(v182 * 4u) >> 2u];
-            let v184 = (v169 == 0u);
-            if v184 {
-              let v185 = v172 * 8u;
-              let v186 = v185 >> 2u;
-              atomicStore(&NO[(v186 * 4u) >> 2u], v180);
-              let v187 = v185 + 4u;
-              let v188 = v187 >> 2u;
-              atomicStore(&NO[(v188 * 4u) >> 2u], v183);
+          let v178 = (v169 == 5u);
+          if v178 {
+            let v179 = v177 * 8u;
+            let v180 = v179 >> 2u;
+            let v181 = NU[(v180 * 4u) >> 2u];
+            let v182 = v179 + 4u;
+            let v183 = v182 >> 2u;
+            let v184 = NU[(v183 * 4u) >> 2u];
+            let v185 = (v170 == 0u);
+            if v185 {
+              let v186 = v173 * 8u;
+              let v187 = v186 >> 2u;
+              atomicStore(&NO[(v187 * 4u) >> 2u], v181);
+              let v188 = v186 + 4u;
+              let v189 = v188 >> 2u;
+              atomicStore(&NO[(v189 * 4u) >> 2u], v184);
               break;
             }
-            let v189 = v172 * 8u;
-            let v190 = v189 >> 2u;
-            let v191 = atomicLoad(&NO[(v190 * 4u) >> 2u]);
-            let v192 = v189 + 4u;
-            let v193 = v192 >> 2u;
-            let v194 = atomicLoad(&NO[(v193 * 4u) >> 2u]);
+            let v190 = v173 * 8u;
+            let v191 = v190 >> 2u;
+            let v192 = atomicLoad(&NO[(v191 * 4u) >> 2u]);
+            let v193 = v190 + 4u;
+            let v194 = v193 >> 2u;
+            let v195 = atomicLoad(&NO[(v194 * 4u) >> 2u]);
             loop {
-              let v195 = (v169 == 1u);
-              if v195 {
-                let v196 = v191 + v180;
-                let v197 = v194 + v183;
-                let v198 = (v196 < v191);
-                if v198 {
+              let v196 = (v170 == 1u);
+              if v196 {
+                let v197 = v192 + v181;
+                let v198 = v195 + v184;
+                let v199 = (v197 < v192);
+                if v199 {
                   p93 = 1u;
                 } else {
                   p93 = 0u;
                 }
-                let v199 = v197 + p93;
-                p94 = v196;
-                p95 = v199;
+                let v200 = v198 + p93;
+                p94 = v197;
+                p95 = v200;
                 break;
               }
-              let v200 = (v169 == 2u);
-              if v200 {
-                let v201 = v191 & 65535u;
-                let v202 = v191 >> 16u;
-                let v203 = v180 & 65535u;
-                let v204 = v180 >> 16u;
-                let v205 = v201 * v203;
-                let v206 = v201 * v204;
-                let v207 = v202 * v203;
-                let v208 = v202 * v204;
-                let v209 = v205 >> 16u;
-                let v210 = v206 & 65535u;
-                let v211 = v209 + v210;
-                let v212 = v207 & 65535u;
-                let v213 = v211 + v212;
-                let v214 = v205 & 65535u;
-                let v215 = v213 << 16u;
-                let v216 = v214 | v215;
-                let v217 = v206 >> 16u;
-                let v218 = v208 + v217;
-                let v219 = v207 >> 16u;
-                let v220 = v218 + v219;
-                let v221 = v213 >> 16u;
-                let v222 = v220 + v221;
-                let v223 = v191 * v183;
-                let v224 = v194 * v180;
-                let v225 = v223 + v224;
-                let v226 = v222 + v225;
-                p94 = v216;
-                p95 = v226;
+              let v201 = (v170 == 2u);
+              if v201 {
+                let v202 = v192 & 65535u;
+                let v203 = v192 >> 16u;
+                let v204 = v181 & 65535u;
+                let v205 = v181 >> 16u;
+                let v206 = v202 * v204;
+                let v207 = v202 * v205;
+                let v208 = v203 * v204;
+                let v209 = v203 * v205;
+                let v210 = v206 >> 16u;
+                let v211 = v207 & 65535u;
+                let v212 = v210 + v211;
+                let v213 = v208 & 65535u;
+                let v214 = v212 + v213;
+                let v215 = v206 & 65535u;
+                let v216 = v214 << 16u;
+                let v217 = v215 | v216;
+                let v218 = v207 >> 16u;
+                let v219 = v209 + v218;
+                let v220 = v208 >> 16u;
+                let v221 = v219 + v220;
+                let v222 = v214 >> 16u;
+                let v223 = v221 + v222;
+                let v224 = v192 * v184;
+                let v225 = v195 * v181;
+                let v226 = v224 + v225;
+                let v227 = v223 + v226;
+                p94 = v217;
+                p95 = v227;
                 break;
               }
-              let v227 = (v169 == 3u);
-              if v227 {
+              let v228 = (v170 == 3u);
+              if v228 {
                 loop {
-                  let v228 = v183 & 2147483648u;
-                  let v229 = (v228 != 0u);
-                  let v230 = v194 & 2147483648u;
-                  let v231 = (v230 != 0u);
-                  let v232 = (v229 != v231);
-                  if v232 {
-                    p90 = v229;
+                  let v229 = v184 & 2147483648u;
+                  let v230 = (v229 != 0u);
+                  let v231 = v195 & 2147483648u;
+                  let v232 = (v231 != 0u);
+                  let v233 = (v230 != v232);
+                  if v233 {
+                    p90 = v230;
                     break;
                   }
-                  let v233 = (v183 < v194);
-                  if v233 {
-                    p89 = v233;
+                  let v234 = (v184 < v195);
+                  if v234 {
+                    p89 = v234;
                   } else {
-                    let v234 = (v183 == v194);
-                    if v234 {
-                      let v235 = (v180 < v191);
-                      p88 = v235;
+                    let v235 = (v184 == v195);
+                    if v235 {
+                      let v236 = (v181 < v192);
+                      p88 = v236;
                     } else {
-                      p88 = v234;
+                      p88 = v235;
                     }
                     p89 = p88;
                   }
@@ -375,36 +378,36 @@ fn ScNd(@builtin(workgroup_id) a_ScNd_gid: vec3<u32>, @builtin(local_invocation_
                   break;
                 }
                 if p90 {
-                  p91 = v180;
-                  p92 = v183;
+                  p91 = v181;
+                  p92 = v184;
                 } else {
-                  p91 = v191;
-                  p92 = v194;
+                  p91 = v192;
+                  p92 = v195;
                 }
                 p94 = p91;
                 p95 = p92;
                 break;
               }
               loop {
-                let v236 = v194 & 2147483648u;
-                let v237 = (v236 != 0u);
-                let v238 = v183 & 2147483648u;
-                let v239 = (v238 != 0u);
-                let v240 = (v237 != v239);
-                if v240 {
-                  p85 = v237;
+                let v237 = v195 & 2147483648u;
+                let v238 = (v237 != 0u);
+                let v239 = v184 & 2147483648u;
+                let v240 = (v239 != 0u);
+                let v241 = (v238 != v240);
+                if v241 {
+                  p85 = v238;
                   break;
                 }
-                let v241 = (v194 < v183);
-                if v241 {
-                  p84 = v241;
+                let v242 = (v195 < v184);
+                if v242 {
+                  p84 = v242;
                 } else {
-                  let v242 = (v194 == v183);
-                  if v242 {
-                    let v243 = (v191 < v180);
-                    p83 = v243;
+                  let v243 = (v195 == v184);
+                  if v243 {
+                    let v244 = (v192 < v181);
+                    p83 = v244;
                   } else {
-                    p83 = v242;
+                    p83 = v243;
                   }
                   p84 = p83;
                 }
@@ -412,166 +415,166 @@ fn ScNd(@builtin(workgroup_id) a_ScNd_gid: vec3<u32>, @builtin(local_invocation_
                 break;
               }
               if p85 {
-                p86 = v180;
-                p87 = v183;
+                p86 = v181;
+                p87 = v184;
               } else {
-                p86 = v191;
-                p87 = v194;
+                p86 = v192;
+                p87 = v195;
               }
               p94 = p86;
               p95 = p87;
               break;
             }
-            atomicStore(&NO[(v190 * 4u) >> 2u], p94);
-            atomicStore(&NO[(v193 * 4u) >> 2u], p95);
+            atomicStore(&NO[(v191 * 4u) >> 2u], p94);
+            atomicStore(&NO[(v194 * 4u) >> 2u], p95);
             break;
           }
-          let v244 = (v168 == 1u);
-          if v244 {
+          let v245 = (v169 == 1u);
+          if v245 {
             loop {
-              let v245 = v176 >> 1u;
-              let v246 = v245 * 4u;
-              let v247 = v246 >> 2u;
-              let v248 = NU[(v247 * 4u) >> 2u];
-              let v249 = v176 & 1u;
-              let v250 = v249 * 16u;
-              let v251 = v250 & 31u;
-              let v252 = v248 >> v251;
-              v253 = v252 & 65535u;
+              let v246 = v177 >> 1u;
+              let v247 = v246 * 4u;
+              let v248 = v247 >> 2u;
+              let v249 = NU[(v248 * 4u) >> 2u];
+              let v250 = v177 & 1u;
+              let v251 = v250 * 16u;
+              let v252 = v251 & 31u;
+              let v253 = v249 >> v252;
+              v254 = v253 & 65535u;
               break;
             }
-            let v254 = v172 & 1u;
-            let v255 = v172 >> 1u;
-            let v256 = v255 * 4u;
+            let v255 = v173 & 1u;
+            let v256 = v173 >> 1u;
+            let v257 = v256 * 4u;
             p66 = 0u;
             loop {
-              let v257 = (p66 < 1000000u);
-              if !(v257) {
+              let v258 = (p66 < 1000000u);
+              if !(v258) {
                 break;
               }
-              let v258 = v256 >> 2u;
-              let v259 = atomicLoad(&NO[(v258 * 4u) >> 2u]);
-              let v260 = v254 * 16u;
-              let v261 = v260 & 31u;
-              let v262 = v259 >> v261;
-              let v263 = v262 & 65535u;
-              let v264 = (v169 != 0u);
-              if v264 {
+              let v259 = v257 >> 2u;
+              let v260 = atomicLoad(&NO[(v259 * 4u) >> 2u]);
+              let v261 = v255 * 16u;
+              let v262 = v261 & 31u;
+              let v263 = v260 >> v262;
+              let v264 = v263 & 65535u;
+              let v265 = (v170 != 0u);
+              if v265 {
                 loop {
-                  let v265 = v263 & 32768u;
-                  let v266 = v265 << 16u;
-                  let v267 = v263 >> 10u;
-                  let v268 = v267 & 31u;
-                  let v269 = v263 & 1023u;
-                  let v270 = (v268 == 31u);
-                  if v270 {
-                    let v271 = v266 | 2139095040u;
-                    let v272 = v269 << 13u;
-                    let v273 = v271 | v272;
-                    let v274 = bitcast<f32>(v273);
-                    p67 = v274;
+                  let v266 = v264 & 32768u;
+                  let v267 = v266 << 16u;
+                  let v268 = v264 >> 10u;
+                  let v269 = v268 & 31u;
+                  let v270 = v264 & 1023u;
+                  let v271 = (v269 == 31u);
+                  if v271 {
+                    let v272 = v267 | 2139095040u;
+                    let v273 = v270 << 13u;
+                    let v274 = v272 | v273;
+                    let v275 = bitcast<f32>(v274);
+                    p67 = v275;
                     break;
                   }
-                  let v275 = (v268 == 0u);
-                  if v275 {
-                    let v276 = (v269 == 0u);
-                    if v276 {
-                      let v277 = bitcast<f32>(v266);
-                      p67 = v277;
+                  let v276 = (v269 == 0u);
+                  if v276 {
+                    let v277 = (v270 == 0u);
+                    if v277 {
+                      let v278 = bitcast<f32>(v267);
+                      p67 = v278;
                       break;
                     }
-                    let v278 = f32(v269);
-                    let v279 = v278 * 5.9604645E-8f;
-                    let v280 = bitcast<u32>(v279);
-                    let v281 = v280 | v266;
-                    let v282 = bitcast<f32>(v281);
-                    p67 = v282;
+                    let v279 = f32(v270);
+                    let v280 = v279 * 5.9604645E-8f;
+                    let v281 = bitcast<u32>(v280);
+                    let v282 = v281 | v267;
+                    let v283 = bitcast<f32>(v282);
+                    p67 = v283;
                     break;
                   }
-                  let v283 = v268 + 112u;
-                  let v284 = v283 << 23u;
-                  let v285 = v266 | v284;
-                  let v286 = v269 << 13u;
-                  let v287 = v285 | v286;
-                  let v288 = bitcast<f32>(v287);
-                  p67 = v288;
+                  let v284 = v269 + 112u;
+                  let v285 = v284 << 23u;
+                  let v286 = v267 | v285;
+                  let v287 = v270 << 13u;
+                  let v288 = v286 | v287;
+                  let v289 = bitcast<f32>(v288);
+                  p67 = v289;
                   break;
                 }
                 loop {
-                  let v289 = v253 & 32768u;
-                  let v290 = v289 << 16u;
-                  let v291 = v253 >> 10u;
-                  let v292 = v291 & 31u;
-                  let v293 = v253 & 1023u;
-                  let v294 = (v292 == 31u);
-                  if v294 {
-                    let v295 = v290 | 2139095040u;
-                    let v296 = v293 << 13u;
-                    let v297 = v295 | v296;
-                    let v298 = bitcast<f32>(v297);
-                    p68 = v298;
+                  let v290 = v254 & 32768u;
+                  let v291 = v290 << 16u;
+                  let v292 = v254 >> 10u;
+                  let v293 = v292 & 31u;
+                  let v294 = v254 & 1023u;
+                  let v295 = (v293 == 31u);
+                  if v295 {
+                    let v296 = v291 | 2139095040u;
+                    let v297 = v294 << 13u;
+                    let v298 = v296 | v297;
+                    let v299 = bitcast<f32>(v298);
+                    p68 = v299;
                     break;
                   }
-                  let v299 = (v292 == 0u);
-                  if v299 {
-                    let v300 = (v293 == 0u);
-                    if v300 {
-                      let v301 = bitcast<f32>(v290);
-                      p68 = v301;
+                  let v300 = (v293 == 0u);
+                  if v300 {
+                    let v301 = (v294 == 0u);
+                    if v301 {
+                      let v302 = bitcast<f32>(v291);
+                      p68 = v302;
                       break;
                     }
-                    let v302 = f32(v293);
-                    let v303 = v302 * 5.9604645E-8f;
-                    let v304 = bitcast<u32>(v303);
-                    let v305 = v304 | v290;
-                    let v306 = bitcast<f32>(v305);
-                    p68 = v306;
+                    let v303 = f32(v294);
+                    let v304 = v303 * 5.9604645E-8f;
+                    let v305 = bitcast<u32>(v304);
+                    let v306 = v305 | v291;
+                    let v307 = bitcast<f32>(v306);
+                    p68 = v307;
                     break;
                   }
-                  let v307 = v292 + 112u;
-                  let v308 = v307 << 23u;
-                  let v309 = v290 | v308;
-                  let v310 = v293 << 13u;
-                  let v311 = v309 | v310;
-                  let v312 = bitcast<f32>(v311);
-                  p68 = v312;
+                  let v308 = v293 + 112u;
+                  let v309 = v308 << 23u;
+                  let v310 = v291 | v309;
+                  let v311 = v294 << 13u;
+                  let v312 = v310 | v311;
+                  let v313 = bitcast<f32>(v312);
+                  p68 = v313;
                   break;
                 }
                 loop {
-                  let v313 = (v169 == 1u);
-                  if v313 {
-                    let v314 = p67 + p68;
-                    p74 = v314;
+                  let v314 = (v170 == 1u);
+                  if v314 {
+                    let v315 = p67 + p68;
+                    p74 = v315;
                     break;
                   }
-                  let v315 = (v169 == 2u);
-                  if v315 {
-                    let v316 = p67 * p68;
-                    p74 = v316;
+                  let v316 = (v170 == 2u);
+                  if v316 {
+                    let v317 = p67 * p68;
+                    p74 = v317;
                     break;
                   }
-                  let v317 = bitcast<u32>(p67);
-                  let v318 = v317 & 2139095040u;
-                  let v319 = (v318 == 2139095040u);
-                  if v319 {
-                    let v320 = v317 & 8388607u;
-                    let v321 = (v320 != 0u);
-                    p69 = v321;
+                  let v318 = bitcast<u32>(p67);
+                  let v319 = v318 & 2139095040u;
+                  let v320 = (v319 == 2139095040u);
+                  if v320 {
+                    let v321 = v318 & 8388607u;
+                    let v322 = (v321 != 0u);
+                    p69 = v322;
                   } else {
-                    p69 = v319;
+                    p69 = v320;
                   }
                   if p69 {
                     p71 = p69;
                   } else {
-                    let v322 = bitcast<u32>(p68);
-                    let v323 = v322 & 2139095040u;
-                    let v324 = (v323 == 2139095040u);
-                    if v324 {
-                      let v325 = v322 & 8388607u;
-                      let v326 = (v325 != 0u);
-                      p70 = v326;
+                    let v323 = bitcast<u32>(p68);
+                    let v324 = v323 & 2139095040u;
+                    let v325 = (v324 == 2139095040u);
+                    if v325 {
+                      let v326 = v323 & 8388607u;
+                      let v327 = (v326 != 0u);
+                      p70 = v327;
                     } else {
-                      p70 = v324;
+                      p70 = v325;
                     }
                     p71 = p70;
                   }
@@ -579,10 +582,18 @@ fn ScNd(@builtin(workgroup_id) a_ScNd_gid: vec3<u32>, @builtin(local_invocation_
                     p74 = bitcast<f32>(const_bits_7fc00000);
                     break;
                   }
-                  let v327 = (v169 == 3u);
-                  if v327 {
-                    let v328 = (p68 < p67);
-                    if v328 {
+                  let v328 = bitcast<u32>(p68);
+                  let v329 = v318 | v328;
+                  let v330 = v329 & 2147483647u;
+                  let v331 = (v330 == 0u);
+                  if v331 {
+                    p74 = p67;
+                    break;
+                  }
+                  let v332 = (v170 == 3u);
+                  if v332 {
+                    let v333 = (p68 < p67);
+                    if v333 {
                       p73 = p68;
                     } else {
                       p73 = p67;
@@ -590,8 +601,8 @@ fn ScNd(@builtin(workgroup_id) a_ScNd_gid: vec3<u32>, @builtin(local_invocation_
                     p74 = p73;
                     break;
                   }
-                  let v329 = (p68 > p67);
-                  if v329 {
+                  let v334 = (p68 > p67);
+                  if v334 {
                     p72 = p68;
                   } else {
                     p72 = p67;
@@ -600,175 +611,175 @@ fn ScNd(@builtin(workgroup_id) a_ScNd_gid: vec3<u32>, @builtin(local_invocation_
                   break;
                 }
                 loop {
-                  let v330 = bitcast<u32>(p74);
-                  let v331 = v330 >> 16u;
-                  let v332 = v331 & 32768u;
-                  let v333 = v330 & 2147483647u;
-                  let v334 = (v333 > 2139095040u);
-                  if v334 {
-                    let v335 = v332 | 32256u;
-                    p81 = v335;
+                  let v335 = bitcast<u32>(p74);
+                  let v336 = v335 >> 16u;
+                  let v337 = v336 & 32768u;
+                  let v338 = v335 & 2147483647u;
+                  let v339 = (v338 > 2139095040u);
+                  if v339 {
+                    let v340 = v337 | 32256u;
+                    p81 = v340;
                     break;
                   }
-                  let v336 = (v333 >= 1199566848u);
-                  if v336 {
-                    let v337 = v332 | 31744u;
+                  let v341 = (v338 >= 1199566848u);
+                  if v341 {
+                    let v342 = v337 | 31744u;
+                    p81 = v342;
+                    break;
+                  }
+                  let v343 = (v338 < 855638017u);
+                  if v343 {
                     p81 = v337;
                     break;
                   }
-                  let v338 = (v333 < 855638017u);
-                  if v338 {
-                    p81 = v332;
-                    break;
-                  }
-                  let v339 = v333 >> 23u;
-                  let v340 = (v339 < 113u);
-                  if v340 {
-                    let v341 = v333 & 8388607u;
-                    let v342 = v341 | 8388608u;
-                    let v343 = 126u - v339;
-                    let v344 = v343 & 31u;
-                    let v345 = v342 >> v344;
-                    let v346 = 1u << v344;
-                    let v347 = v346 - 1u;
-                    let v348 = v342 & v347;
-                    let v349 = v343 - 1u;
-                    let v350 = v349 & 31u;
-                    let v351 = 1u << v350;
-                    let v352 = (v348 > v351);
-                    if v352 {
-                      p79 = v352;
+                  let v344 = v338 >> 23u;
+                  let v345 = (v344 < 113u);
+                  if v345 {
+                    let v346 = v338 & 8388607u;
+                    let v347 = v346 | 8388608u;
+                    let v348 = 126u - v344;
+                    let v349 = v348 & 31u;
+                    let v350 = v347 >> v349;
+                    let v351 = 1u << v349;
+                    let v352 = v351 - 1u;
+                    let v353 = v347 & v352;
+                    let v354 = v348 - 1u;
+                    let v355 = v354 & 31u;
+                    let v356 = 1u << v355;
+                    let v357 = (v353 > v356);
+                    if v357 {
+                      p79 = v357;
                     } else {
-                      let v353 = (v348 == v351);
-                      if v353 {
-                        let v354 = v345 & 1u;
-                        let v355 = (v354 != 0u);
-                        p78 = v355;
+                      let v358 = (v353 == v356);
+                      if v358 {
+                        let v359 = v350 & 1u;
+                        let v360 = (v359 != 0u);
+                        p78 = v360;
                       } else {
-                        p78 = v353;
+                        p78 = v358;
                       }
                       p79 = p78;
                     }
                     if p79 {
-                      let v356 = v345 + 1u;
-                      p80 = v356;
+                      let v361 = v350 + 1u;
+                      p80 = v361;
                     } else {
-                      p80 = v345;
+                      p80 = v350;
                     }
-                    let v357 = v332 | p80;
-                    p81 = v357;
+                    let v362 = v337 | p80;
+                    p81 = v362;
                     break;
                   }
-                  let v358 = v333 & 8388607u;
-                  let v359 = v339 - 112u;
-                  let v360 = v359 << 10u;
-                  let v361 = v358 >> 13u;
-                  let v362 = v360 | v361;
-                  let v363 = v358 & 8191u;
-                  let v364 = (v363 > 4096u);
-                  if v364 {
-                    p76 = v364;
+                  let v363 = v338 & 8388607u;
+                  let v364 = v344 - 112u;
+                  let v365 = v364 << 10u;
+                  let v366 = v363 >> 13u;
+                  let v367 = v365 | v366;
+                  let v368 = v363 & 8191u;
+                  let v369 = (v368 > 4096u);
+                  if v369 {
+                    p76 = v369;
                   } else {
-                    let v365 = (v363 == 4096u);
-                    if v365 {
-                      let v366 = v362 & 1u;
-                      let v367 = (v366 != 0u);
-                      p75 = v367;
+                    let v370 = (v368 == 4096u);
+                    if v370 {
+                      let v371 = v367 & 1u;
+                      let v372 = (v371 != 0u);
+                      p75 = v372;
                     } else {
-                      p75 = v365;
+                      p75 = v370;
                     }
                     p76 = p75;
                   }
                   if p76 {
-                    let v368 = v362 + 1u;
-                    p77 = v368;
+                    let v373 = v367 + 1u;
+                    p77 = v373;
                   } else {
-                    p77 = v362;
+                    p77 = v367;
                   }
-                  let v369 = v332 | p77;
-                  p81 = v369;
+                  let v374 = v337 | p77;
+                  p81 = v374;
                   break;
                 }
                 p82 = p81;
               } else {
-                p82 = v253;
+                p82 = v254;
               }
-              let v370 = 65535u << v261;
-              let v371 = ~v370;
-              let v372 = v259 & v371;
-              let v373 = p82 << v261;
-              let v374 = v373 & v370;
-              let v375 = v372 | v374;
-              var v376: u32;
+              let v375 = 65535u << v262;
+              let v376 = ~v375;
+              let v377 = v260 & v376;
+              let v378 = p82 << v262;
+              let v379 = v378 & v375;
+              let v380 = v377 | v379;
+              var v381: u32;
               loop {
-                let v377 = atomicCompareExchangeWeak(&NO[(v258 * 4u) >> 2u], v259, v375);
-                if v377.exchanged || v377.old_value != v259 {
-                  v376 = v377.old_value;
+                let v382 = atomicCompareExchangeWeak(&NO[(v259 * 4u) >> 2u], v260, v380);
+                if v382.exchanged || v382.old_value != v260 {
+                  v381 = v382.old_value;
                   break;
                 }
               }
-              let v378 = v376;
-              let v379 = (v378 == v259);
-              if v379 {
+              let v383 = v381;
+              let v384 = (v383 == v260);
+              if v384 {
                 break;
               }
               continuing {
-                let v380 = p66 + 1u;
-                p66 = v380;
+                let v385 = p66 + 1u;
+                p66 = v385;
               }
             }
             break;
           }
-          let v381 = v176 * 4u;
-          let v382 = v381 >> 2u;
-          let v383 = NU[(v382 * 4u) >> 2u];
-          let v384 = (v169 == 0u);
-          if v384 {
-            let v385 = v172 * 4u;
-            let v386 = v385 >> 2u;
-            atomicStore(&NO[(v386 * 4u) >> 2u], v383);
+          let v386 = v177 * 4u;
+          let v387 = v386 >> 2u;
+          let v388 = NU[(v387 * 4u) >> 2u];
+          let v389 = (v170 == 0u);
+          if v389 {
+            let v390 = v173 * 4u;
+            let v391 = v390 >> 2u;
+            atomicStore(&NO[(v391 * 4u) >> 2u], v388);
             break;
           }
-          let v387 = v172 * 4u;
-          let v388 = v387 >> 2u;
-          let v389 = atomicLoad(&NO[(v388 * 4u) >> 2u]);
-          let v390 = (v168 == 0u);
-          if v390 {
-            let v391 = bitcast<f32>(v389);
-            let v392 = bitcast<f32>(v383);
+          let v392 = v173 * 4u;
+          let v393 = v392 >> 2u;
+          let v394 = atomicLoad(&NO[(v393 * 4u) >> 2u]);
+          let v395 = (v169 == 0u);
+          if v395 {
+            let v396 = bitcast<f32>(v394);
+            let v397 = bitcast<f32>(v388);
             loop {
-              let v393 = (v169 == 1u);
-              if v393 {
-                let v394 = v391 + v392;
-                p65 = v394;
-                break;
-              }
-              let v395 = (v169 == 2u);
-              if v395 {
-                let v396 = v391 * v392;
-                p65 = v396;
-                break;
-              }
-              let v397 = v389 & 2139095040u;
-              let v398 = (v397 == 2139095040u);
+              let v398 = (v170 == 1u);
               if v398 {
-                let v399 = v389 & 8388607u;
-                let v400 = (v399 != 0u);
-                p60 = v400;
+                let v399 = v396 + v397;
+                p65 = v399;
+                break;
+              }
+              let v400 = (v170 == 2u);
+              if v400 {
+                let v401 = v396 * v397;
+                p65 = v401;
+                break;
+              }
+              let v402 = v394 & 2139095040u;
+              let v403 = (v402 == 2139095040u);
+              if v403 {
+                let v404 = v394 & 8388607u;
+                let v405 = (v404 != 0u);
+                p60 = v405;
               } else {
-                p60 = v398;
+                p60 = v403;
               }
               if p60 {
                 p62 = p60;
               } else {
-                let v401 = v383 & 2139095040u;
-                let v402 = (v401 == 2139095040u);
-                if v402 {
-                  let v403 = v383 & 8388607u;
-                  let v404 = (v403 != 0u);
-                  p61 = v404;
+                let v406 = v388 & 2139095040u;
+                let v407 = (v406 == 2139095040u);
+                if v407 {
+                  let v408 = v388 & 8388607u;
+                  let v409 = (v408 != 0u);
+                  p61 = v409;
                 } else {
-                  p61 = v402;
+                  p61 = v407;
                 }
                 p62 = p61;
               }
@@ -776,66 +787,73 @@ fn ScNd(@builtin(workgroup_id) a_ScNd_gid: vec3<u32>, @builtin(local_invocation_
                 p65 = bitcast<f32>(const_bits_7fc00000);
                 break;
               }
-              let v405 = (v169 == 3u);
-              if v405 {
-                let v406 = (v392 < v391);
-                if v406 {
-                  p64 = v392;
+              let v410 = v394 | v388;
+              let v411 = v410 & 2147483647u;
+              let v412 = (v411 == 0u);
+              if v412 {
+                p65 = v396;
+                break;
+              }
+              let v413 = (v170 == 3u);
+              if v413 {
+                let v414 = (v397 < v396);
+                if v414 {
+                  p64 = v397;
                 } else {
-                  p64 = v391;
+                  p64 = v396;
                 }
                 p65 = p64;
                 break;
               }
-              let v407 = (v392 > v391);
-              if v407 {
-                p63 = v392;
+              let v415 = (v397 > v396);
+              if v415 {
+                p63 = v397;
               } else {
-                p63 = v391;
+                p63 = v396;
               }
               p65 = p63;
               break;
             }
-            let v408 = bitcast<u32>(p65);
-            atomicStore(&NO[(v388 * 4u) >> 2u], v408);
+            let v416 = bitcast<u32>(p65);
+            atomicStore(&NO[(v393 * 4u) >> 2u], v416);
           } else {
-            let v409 = i32(v389);
-            let v410 = i32(v383);
+            let v417 = i32(v394);
+            let v418 = i32(v388);
             loop {
-              let v411 = (v169 == 1u);
-              if v411 {
-                let v412 = v409 + v410;
-                p59 = v412;
+              let v419 = (v170 == 1u);
+              if v419 {
+                let v420 = v417 + v418;
+                p59 = v420;
                 break;
               }
-              let v413 = (v169 == 2u);
-              if v413 {
-                let v414 = v409 * v410;
-                p59 = v414;
+              let v421 = (v170 == 2u);
+              if v421 {
+                let v422 = v417 * v418;
+                p59 = v422;
                 break;
               }
-              let v415 = (v169 == 3u);
-              if v415 {
-                let v416 = (v410 < v409);
-                if v416 {
-                  p58 = v410;
+              let v423 = (v170 == 3u);
+              if v423 {
+                let v424 = (v418 < v417);
+                if v424 {
+                  p58 = v418;
                 } else {
-                  p58 = v409;
+                  p58 = v417;
                 }
                 p59 = p58;
                 break;
               }
-              let v417 = (v410 > v409);
-              if v417 {
-                p57 = v410;
+              let v425 = (v418 > v417);
+              if v425 {
+                p57 = v418;
               } else {
-                p57 = v409;
+                p57 = v417;
               }
               p59 = p57;
               break;
             }
-            let v418 = u32(p59);
-            atomicStore(&NO[(v388 * 4u) >> 2u], v418);
+            let v426 = u32(p59);
+            atomicStore(&NO[(v393 * 4u) >> 2u], v426);
           }
           break;
         }
@@ -845,232 +863,232 @@ fn ScNd(@builtin(workgroup_id) a_ScNd_gid: vec3<u32>, @builtin(local_invocation_
     }
     p2 = 0u;
     loop {
-      let v419 = np[2][3];
-      let v420 = (p2 < v419);
-      if !(v420) {
+      let v427 = np[2][3];
+      let v428 = (p2 < v427);
+      if !(v428) {
         break;
       }
       loop {
         p3 = 0u;
         p4 = 0u;
         loop {
-          let v421 = (p4 < 6u);
-          if !(v421) {
+          let v429 = (p4 < 6u);
+          if !(v429) {
             p5 = false;
             break;
           }
-          let v422 = np[2][2];
-          let v423 = (p4 < v422);
-          if v423 {
-            let v424 = np[1][0];
-            let v425 = np[1][1];
-            let v426 = p2 * v422;
-            let v427 = v425 + v426;
-            let v428 = v427 + p4;
+          let v430 = np[2][2];
+          let v431 = (p4 < v430);
+          if v431 {
+            let v432 = np[1][0];
+            let v433 = np[1][1];
+            let v434 = p2 * v430;
+            let v435 = v433 + v434;
+            let v436 = v435 + p4;
             loop {
-              let v429 = (v424 == 8u);
-              if v429 {
-                let v430 = v428 * 8u;
-                let v431 = v430 >> 2u;
-                let v432 = NI[(v431 * 4u) >> 2u];
-                let v433 = v430 + 4u;
-                let v434 = v433 >> 2u;
-                let v435 = NI[(v434 * 4u) >> 2u];
-                let v436 = i32(v432);
-                let v437 = v432 & 2147483648u;
-                let v438 = (v437 != 0u);
-                if v438 {
+              let v437 = (v432 == 8u);
+              if v437 {
+                let v438 = v436 * 8u;
+                let v439 = v438 >> 2u;
+                let v440 = NI[(v439 * 4u) >> 2u];
+                let v441 = v438 + 4u;
+                let v442 = v441 >> 2u;
+                let v443 = NI[(v442 * 4u) >> 2u];
+                let v444 = i32(v440);
+                let v445 = v440 & 2147483648u;
+                let v446 = (v445 != 0u);
+                if v446 {
                   p45 = 4294967295u;
                 } else {
                   p45 = 0u;
                 }
-                let v439 = (v435 == p45);
-                p46 = v439;
-                p47 = v436;
+                let v447 = (v443 == p45);
+                p46 = v447;
+                p47 = v444;
                 break;
               }
-              let v440 = v428 * 4u;
-              let v441 = v440 >> 2u;
-              let v442 = NI[(v441 * 4u) >> 2u];
-              let v443 = i32(v442);
+              let v448 = v436 * 4u;
+              let v449 = v448 >> 2u;
+              let v450 = NI[(v449 * 4u) >> 2u];
+              let v451 = i32(v450);
               p46 = true;
-              p47 = v443;
+              p47 = v451;
               break;
             }
-            let v444 = !p46;
-            if v444 {
+            let v452 = !p46;
+            if v452 {
               p50 = u32();
-              p51 = v444;
+              p51 = v452;
             } else {
-              let v445 = np[(p4 * 4u + 56u) >> 4u][((p4 * 4u + 56u) >> 2u) & 3u];
+              let v453 = np[(p4 * 4u + 56u) >> 4u][((p4 * 4u + 56u) >> 2u) & 3u];
               loop {
-                let v446 = i32(v445);
-                let v447 = (p47 < 0i);
-                if v447 {
-                  let v448 = -v446;
-                  let v449 = (p47 < v448);
-                  if v449 {
+                let v454 = i32(v453);
+                let v455 = (p47 < 0i);
+                if v455 {
+                  let v456 = -v454;
+                  let v457 = (p47 < v456);
+                  if v457 {
                     p48 = false;
                     p49 = 0u;
                     break;
                   }
-                  let v450 = p47 + v446;
-                  let v451 = u32(v450);
+                  let v458 = p47 + v454;
+                  let v459 = u32(v458);
                   p48 = true;
-                  p49 = v451;
+                  p49 = v459;
                   break;
                 }
-                let v452 = (p47 >= v446);
-                if v452 {
+                let v460 = (p47 >= v454);
+                if v460 {
                   p48 = false;
                   p49 = 0u;
                   break;
                 }
-                let v453 = u32(p47);
+                let v461 = u32(p47);
                 p48 = true;
-                p49 = v453;
+                p49 = v461;
                 break;
               }
-              let v454 = !p48;
+              let v462 = !p48;
               p50 = p49;
-              p51 = v454;
+              p51 = v462;
             }
             if p51 {
-              if v114 {
-                let v455 = np[2][1];
-                let v456 = (v455 != 0u);
-                p53 = v456;
+              if v115 {
+                let v463 = np[2][1];
+                let v464 = (v463 != 0u);
+                p53 = v464;
               } else {
-                p53 = v114;
+                p53 = v115;
               }
               if p53 {
-                let v457 = v426 + p4;
-                let v458 = atomicMin(&NS[0], v457);
+                let v465 = v434 + p4;
+                let v466 = atomicMin(&NS[0], v465);
               }
               p5 = true;
               break;
             }
-            let v459 = np[(p4 * 4u + 80u) >> 4u][((p4 * 4u + 80u) >> 2u) & 3u];
-            let v460 = p50 * v459;
-            let v461 = p3 + v460;
-            p52 = v461;
+            let v467 = np[(p4 * 4u + 80u) >> 4u][((p4 * 4u + 80u) >> 2u) & 3u];
+            let v468 = p50 * v467;
+            let v469 = p3 + v468;
+            p52 = v469;
           } else {
             p52 = p3;
           }
           continuing {
-            let v462 = p4 + 1u;
+            let v470 = p4 + 1u;
             p3 = p52;
-            p4 = v462;
+            p4 = v470;
           }
         }
         if p5 {
           break;
         }
-        let v463 = np[0][2];
-        let v464 = np[0][3];
-        let v465 = np[1][3];
-        let v466 = v465 + p3;
-        let v467 = v466 + v113;
-        let v468 = np[1][2];
-        let v469 = np[3][0];
-        let v470 = p2 * v469;
-        let v471 = v468 + v470;
-        let v472 = v471 + v113;
+        let v471 = np[0][2];
+        let v472 = np[0][3];
+        let v473 = np[1][3];
+        let v474 = v473 + p3;
+        let v475 = v474 + v114;
+        let v476 = np[1][2];
+        let v477 = np[3][0];
+        let v478 = p2 * v477;
+        let v479 = v476 + v478;
+        let v480 = v479 + v114;
         loop {
-          let v473 = (v463 == 5u);
-          if v473 {
-            let v474 = v472 * 8u;
-            let v475 = v474 >> 2u;
-            let v476 = NU[(v475 * 4u) >> 2u];
-            let v477 = v474 + 4u;
-            let v478 = v477 >> 2u;
-            let v479 = NU[(v478 * 4u) >> 2u];
-            let v480 = (v464 == 0u);
-            if v480 {
-              let v481 = v467 * 8u;
-              let v482 = v481 >> 2u;
-              atomicStore(&NO[(v482 * 4u) >> 2u], v476);
-              let v483 = v481 + 4u;
-              let v484 = v483 >> 2u;
-              atomicStore(&NO[(v484 * 4u) >> 2u], v479);
+          let v481 = (v471 == 5u);
+          if v481 {
+            let v482 = v480 * 8u;
+            let v483 = v482 >> 2u;
+            let v484 = NU[(v483 * 4u) >> 2u];
+            let v485 = v482 + 4u;
+            let v486 = v485 >> 2u;
+            let v487 = NU[(v486 * 4u) >> 2u];
+            let v488 = (v472 == 0u);
+            if v488 {
+              let v489 = v475 * 8u;
+              let v490 = v489 >> 2u;
+              atomicStore(&NO[(v490 * 4u) >> 2u], v484);
+              let v491 = v489 + 4u;
+              let v492 = v491 >> 2u;
+              atomicStore(&NO[(v492 * 4u) >> 2u], v487);
               break;
             }
-            let v485 = v467 * 8u;
-            let v486 = v485 >> 2u;
-            let v487 = atomicLoad(&NO[(v486 * 4u) >> 2u]);
-            let v488 = v485 + 4u;
-            let v489 = v488 >> 2u;
-            let v490 = atomicLoad(&NO[(v489 * 4u) >> 2u]);
+            let v493 = v475 * 8u;
+            let v494 = v493 >> 2u;
+            let v495 = atomicLoad(&NO[(v494 * 4u) >> 2u]);
+            let v496 = v493 + 4u;
+            let v497 = v496 >> 2u;
+            let v498 = atomicLoad(&NO[(v497 * 4u) >> 2u]);
             loop {
-              let v491 = (v464 == 1u);
-              if v491 {
-                let v492 = v487 + v476;
-                let v493 = v490 + v479;
-                let v494 = (v492 < v487);
-                if v494 {
+              let v499 = (v472 == 1u);
+              if v499 {
+                let v500 = v495 + v484;
+                let v501 = v498 + v487;
+                let v502 = (v500 < v495);
+                if v502 {
                   p42 = 1u;
                 } else {
                   p42 = 0u;
                 }
-                let v495 = v493 + p42;
-                p43 = v492;
-                p44 = v495;
+                let v503 = v501 + p42;
+                p43 = v500;
+                p44 = v503;
                 break;
               }
-              let v496 = (v464 == 2u);
-              if v496 {
-                let v497 = v487 & 65535u;
-                let v498 = v487 >> 16u;
-                let v499 = v476 & 65535u;
-                let v500 = v476 >> 16u;
-                let v501 = v497 * v499;
-                let v502 = v497 * v500;
-                let v503 = v498 * v499;
-                let v504 = v498 * v500;
-                let v505 = v501 >> 16u;
-                let v506 = v502 & 65535u;
-                let v507 = v505 + v506;
-                let v508 = v503 & 65535u;
-                let v509 = v507 + v508;
-                let v510 = v501 & 65535u;
-                let v511 = v509 << 16u;
-                let v512 = v510 | v511;
-                let v513 = v502 >> 16u;
-                let v514 = v504 + v513;
-                let v515 = v503 >> 16u;
-                let v516 = v514 + v515;
-                let v517 = v509 >> 16u;
-                let v518 = v516 + v517;
-                let v519 = v487 * v479;
-                let v520 = v490 * v476;
-                let v521 = v519 + v520;
-                let v522 = v518 + v521;
-                p43 = v512;
-                p44 = v522;
+              let v504 = (v472 == 2u);
+              if v504 {
+                let v505 = v495 & 65535u;
+                let v506 = v495 >> 16u;
+                let v507 = v484 & 65535u;
+                let v508 = v484 >> 16u;
+                let v509 = v505 * v507;
+                let v510 = v505 * v508;
+                let v511 = v506 * v507;
+                let v512 = v506 * v508;
+                let v513 = v509 >> 16u;
+                let v514 = v510 & 65535u;
+                let v515 = v513 + v514;
+                let v516 = v511 & 65535u;
+                let v517 = v515 + v516;
+                let v518 = v509 & 65535u;
+                let v519 = v517 << 16u;
+                let v520 = v518 | v519;
+                let v521 = v510 >> 16u;
+                let v522 = v512 + v521;
+                let v523 = v511 >> 16u;
+                let v524 = v522 + v523;
+                let v525 = v517 >> 16u;
+                let v526 = v524 + v525;
+                let v527 = v495 * v487;
+                let v528 = v498 * v484;
+                let v529 = v527 + v528;
+                let v530 = v526 + v529;
+                p43 = v520;
+                p44 = v530;
                 break;
               }
-              let v523 = (v464 == 3u);
-              if v523 {
+              let v531 = (v472 == 3u);
+              if v531 {
                 loop {
-                  let v524 = v479 & 2147483648u;
-                  let v525 = (v524 != 0u);
-                  let v526 = v490 & 2147483648u;
-                  let v527 = (v526 != 0u);
-                  let v528 = (v525 != v527);
-                  if v528 {
-                    p39 = v525;
+                  let v532 = v487 & 2147483648u;
+                  let v533 = (v532 != 0u);
+                  let v534 = v498 & 2147483648u;
+                  let v535 = (v534 != 0u);
+                  let v536 = (v533 != v535);
+                  if v536 {
+                    p39 = v533;
                     break;
                   }
-                  let v529 = (v479 < v490);
-                  if v529 {
-                    p38 = v529;
+                  let v537 = (v487 < v498);
+                  if v537 {
+                    p38 = v537;
                   } else {
-                    let v530 = (v479 == v490);
-                    if v530 {
-                      let v531 = (v476 < v487);
-                      p37 = v531;
+                    let v538 = (v487 == v498);
+                    if v538 {
+                      let v539 = (v484 < v495);
+                      p37 = v539;
                     } else {
-                      p37 = v530;
+                      p37 = v538;
                     }
                     p38 = p37;
                   }
@@ -1078,36 +1096,36 @@ fn ScNd(@builtin(workgroup_id) a_ScNd_gid: vec3<u32>, @builtin(local_invocation_
                   break;
                 }
                 if p39 {
-                  p40 = v476;
-                  p41 = v479;
+                  p40 = v484;
+                  p41 = v487;
                 } else {
-                  p40 = v487;
-                  p41 = v490;
+                  p40 = v495;
+                  p41 = v498;
                 }
                 p43 = p40;
                 p44 = p41;
                 break;
               }
               loop {
-                let v532 = v490 & 2147483648u;
-                let v533 = (v532 != 0u);
-                let v534 = v479 & 2147483648u;
-                let v535 = (v534 != 0u);
-                let v536 = (v533 != v535);
-                if v536 {
-                  p34 = v533;
+                let v540 = v498 & 2147483648u;
+                let v541 = (v540 != 0u);
+                let v542 = v487 & 2147483648u;
+                let v543 = (v542 != 0u);
+                let v544 = (v541 != v543);
+                if v544 {
+                  p34 = v541;
                   break;
                 }
-                let v537 = (v490 < v479);
-                if v537 {
-                  p33 = v537;
+                let v545 = (v498 < v487);
+                if v545 {
+                  p33 = v545;
                 } else {
-                  let v538 = (v490 == v479);
-                  if v538 {
-                    let v539 = (v487 < v476);
-                    p32 = v539;
+                  let v546 = (v498 == v487);
+                  if v546 {
+                    let v547 = (v495 < v484);
+                    p32 = v547;
                   } else {
-                    p32 = v538;
+                    p32 = v546;
                   }
                   p33 = p32;
                 }
@@ -1115,166 +1133,166 @@ fn ScNd(@builtin(workgroup_id) a_ScNd_gid: vec3<u32>, @builtin(local_invocation_
                 break;
               }
               if p34 {
-                p35 = v476;
-                p36 = v479;
+                p35 = v484;
+                p36 = v487;
               } else {
-                p35 = v487;
-                p36 = v490;
+                p35 = v495;
+                p36 = v498;
               }
               p43 = p35;
               p44 = p36;
               break;
             }
-            atomicStore(&NO[(v486 * 4u) >> 2u], p43);
-            atomicStore(&NO[(v489 * 4u) >> 2u], p44);
+            atomicStore(&NO[(v494 * 4u) >> 2u], p43);
+            atomicStore(&NO[(v497 * 4u) >> 2u], p44);
             break;
           }
-          let v540 = (v463 == 1u);
-          if v540 {
+          let v548 = (v471 == 1u);
+          if v548 {
             loop {
-              let v541 = v472 >> 1u;
-              let v542 = v541 * 4u;
-              let v543 = v542 >> 2u;
-              let v544 = NU[(v543 * 4u) >> 2u];
-              let v545 = v472 & 1u;
-              let v546 = v545 * 16u;
-              let v547 = v546 & 31u;
-              let v548 = v544 >> v547;
-              v549 = v548 & 65535u;
+              let v549 = v480 >> 1u;
+              let v550 = v549 * 4u;
+              let v551 = v550 >> 2u;
+              let v552 = NU[(v551 * 4u) >> 2u];
+              let v553 = v480 & 1u;
+              let v554 = v553 * 16u;
+              let v555 = v554 & 31u;
+              let v556 = v552 >> v555;
+              v557 = v556 & 65535u;
               break;
             }
-            let v550 = v467 & 1u;
-            let v551 = v467 >> 1u;
-            let v552 = v551 * 4u;
+            let v558 = v475 & 1u;
+            let v559 = v475 >> 1u;
+            let v560 = v559 * 4u;
             p15 = 0u;
             loop {
-              let v553 = (p15 < 1000000u);
-              if !(v553) {
+              let v561 = (p15 < 1000000u);
+              if !(v561) {
                 break;
               }
-              let v554 = v552 >> 2u;
-              let v555 = atomicLoad(&NO[(v554 * 4u) >> 2u]);
-              let v556 = v550 * 16u;
-              let v557 = v556 & 31u;
-              let v558 = v555 >> v557;
-              let v559 = v558 & 65535u;
-              let v560 = (v464 != 0u);
-              if v560 {
+              let v562 = v560 >> 2u;
+              let v563 = atomicLoad(&NO[(v562 * 4u) >> 2u]);
+              let v564 = v558 * 16u;
+              let v565 = v564 & 31u;
+              let v566 = v563 >> v565;
+              let v567 = v566 & 65535u;
+              let v568 = (v472 != 0u);
+              if v568 {
                 loop {
-                  let v561 = v559 & 32768u;
-                  let v562 = v561 << 16u;
-                  let v563 = v559 >> 10u;
-                  let v564 = v563 & 31u;
-                  let v565 = v559 & 1023u;
-                  let v566 = (v564 == 31u);
-                  if v566 {
-                    let v567 = v562 | 2139095040u;
-                    let v568 = v565 << 13u;
-                    let v569 = v567 | v568;
-                    let v570 = bitcast<f32>(v569);
-                    p16 = v570;
-                    break;
-                  }
-                  let v571 = (v564 == 0u);
-                  if v571 {
-                    let v572 = (v565 == 0u);
-                    if v572 {
-                      let v573 = bitcast<f32>(v562);
-                      p16 = v573;
-                      break;
-                    }
-                    let v574 = f32(v565);
-                    let v575 = v574 * 5.9604645E-8f;
-                    let v576 = bitcast<u32>(v575);
-                    let v577 = v576 | v562;
+                  let v569 = v567 & 32768u;
+                  let v570 = v569 << 16u;
+                  let v571 = v567 >> 10u;
+                  let v572 = v571 & 31u;
+                  let v573 = v567 & 1023u;
+                  let v574 = (v572 == 31u);
+                  if v574 {
+                    let v575 = v570 | 2139095040u;
+                    let v576 = v573 << 13u;
+                    let v577 = v575 | v576;
                     let v578 = bitcast<f32>(v577);
                     p16 = v578;
                     break;
                   }
-                  let v579 = v564 + 112u;
-                  let v580 = v579 << 23u;
-                  let v581 = v562 | v580;
-                  let v582 = v565 << 13u;
-                  let v583 = v581 | v582;
-                  let v584 = bitcast<f32>(v583);
-                  p16 = v584;
+                  let v579 = (v572 == 0u);
+                  if v579 {
+                    let v580 = (v573 == 0u);
+                    if v580 {
+                      let v581 = bitcast<f32>(v570);
+                      p16 = v581;
+                      break;
+                    }
+                    let v582 = f32(v573);
+                    let v583 = v582 * 5.9604645E-8f;
+                    let v584 = bitcast<u32>(v583);
+                    let v585 = v584 | v570;
+                    let v586 = bitcast<f32>(v585);
+                    p16 = v586;
+                    break;
+                  }
+                  let v587 = v572 + 112u;
+                  let v588 = v587 << 23u;
+                  let v589 = v570 | v588;
+                  let v590 = v573 << 13u;
+                  let v591 = v589 | v590;
+                  let v592 = bitcast<f32>(v591);
+                  p16 = v592;
                   break;
                 }
                 loop {
-                  let v585 = v549 & 32768u;
-                  let v586 = v585 << 16u;
-                  let v587 = v549 >> 10u;
-                  let v588 = v587 & 31u;
-                  let v589 = v549 & 1023u;
-                  let v590 = (v588 == 31u);
-                  if v590 {
-                    let v591 = v586 | 2139095040u;
-                    let v592 = v589 << 13u;
-                    let v593 = v591 | v592;
-                    let v594 = bitcast<f32>(v593);
-                    p17 = v594;
-                    break;
-                  }
-                  let v595 = (v588 == 0u);
-                  if v595 {
-                    let v596 = (v589 == 0u);
-                    if v596 {
-                      let v597 = bitcast<f32>(v586);
-                      p17 = v597;
-                      break;
-                    }
-                    let v598 = f32(v589);
-                    let v599 = v598 * 5.9604645E-8f;
-                    let v600 = bitcast<u32>(v599);
-                    let v601 = v600 | v586;
+                  let v593 = v557 & 32768u;
+                  let v594 = v593 << 16u;
+                  let v595 = v557 >> 10u;
+                  let v596 = v595 & 31u;
+                  let v597 = v557 & 1023u;
+                  let v598 = (v596 == 31u);
+                  if v598 {
+                    let v599 = v594 | 2139095040u;
+                    let v600 = v597 << 13u;
+                    let v601 = v599 | v600;
                     let v602 = bitcast<f32>(v601);
                     p17 = v602;
                     break;
                   }
-                  let v603 = v588 + 112u;
-                  let v604 = v603 << 23u;
-                  let v605 = v586 | v604;
-                  let v606 = v589 << 13u;
-                  let v607 = v605 | v606;
-                  let v608 = bitcast<f32>(v607);
-                  p17 = v608;
+                  let v603 = (v596 == 0u);
+                  if v603 {
+                    let v604 = (v597 == 0u);
+                    if v604 {
+                      let v605 = bitcast<f32>(v594);
+                      p17 = v605;
+                      break;
+                    }
+                    let v606 = f32(v597);
+                    let v607 = v606 * 5.9604645E-8f;
+                    let v608 = bitcast<u32>(v607);
+                    let v609 = v608 | v594;
+                    let v610 = bitcast<f32>(v609);
+                    p17 = v610;
+                    break;
+                  }
+                  let v611 = v596 + 112u;
+                  let v612 = v611 << 23u;
+                  let v613 = v594 | v612;
+                  let v614 = v597 << 13u;
+                  let v615 = v613 | v614;
+                  let v616 = bitcast<f32>(v615);
+                  p17 = v616;
                   break;
                 }
                 loop {
-                  let v609 = (v464 == 1u);
-                  if v609 {
-                    let v610 = p16 + p17;
-                    p23 = v610;
+                  let v617 = (v472 == 1u);
+                  if v617 {
+                    let v618 = p16 + p17;
+                    p23 = v618;
                     break;
                   }
-                  let v611 = (v464 == 2u);
-                  if v611 {
-                    let v612 = p16 * p17;
-                    p23 = v612;
+                  let v619 = (v472 == 2u);
+                  if v619 {
+                    let v620 = p16 * p17;
+                    p23 = v620;
                     break;
                   }
-                  let v613 = bitcast<u32>(p16);
-                  let v614 = v613 & 2139095040u;
-                  let v615 = (v614 == 2139095040u);
-                  if v615 {
-                    let v616 = v613 & 8388607u;
-                    let v617 = (v616 != 0u);
-                    p18 = v617;
+                  let v621 = bitcast<u32>(p16);
+                  let v622 = v621 & 2139095040u;
+                  let v623 = (v622 == 2139095040u);
+                  if v623 {
+                    let v624 = v621 & 8388607u;
+                    let v625 = (v624 != 0u);
+                    p18 = v625;
                   } else {
-                    p18 = v615;
+                    p18 = v623;
                   }
                   if p18 {
                     p20 = p18;
                   } else {
-                    let v618 = bitcast<u32>(p17);
-                    let v619 = v618 & 2139095040u;
-                    let v620 = (v619 == 2139095040u);
-                    if v620 {
-                      let v621 = v618 & 8388607u;
-                      let v622 = (v621 != 0u);
-                      p19 = v622;
+                    let v626 = bitcast<u32>(p17);
+                    let v627 = v626 & 2139095040u;
+                    let v628 = (v627 == 2139095040u);
+                    if v628 {
+                      let v629 = v626 & 8388607u;
+                      let v630 = (v629 != 0u);
+                      p19 = v630;
                     } else {
-                      p19 = v620;
+                      p19 = v628;
                     }
                     p20 = p19;
                   }
@@ -1282,10 +1300,18 @@ fn ScNd(@builtin(workgroup_id) a_ScNd_gid: vec3<u32>, @builtin(local_invocation_
                     p23 = bitcast<f32>(const_bits_7fc00000);
                     break;
                   }
-                  let v623 = (v464 == 3u);
-                  if v623 {
-                    let v624 = (p17 < p16);
-                    if v624 {
+                  let v631 = bitcast<u32>(p17);
+                  let v632 = v621 | v631;
+                  let v633 = v632 & 2147483647u;
+                  let v634 = (v633 == 0u);
+                  if v634 {
+                    p23 = p16;
+                    break;
+                  }
+                  let v635 = (v472 == 3u);
+                  if v635 {
+                    let v636 = (p17 < p16);
+                    if v636 {
                       p22 = p17;
                     } else {
                       p22 = p16;
@@ -1293,8 +1319,8 @@ fn ScNd(@builtin(workgroup_id) a_ScNd_gid: vec3<u32>, @builtin(local_invocation_
                     p23 = p22;
                     break;
                   }
-                  let v625 = (p17 > p16);
-                  if v625 {
+                  let v637 = (p17 > p16);
+                  if v637 {
                     p21 = p17;
                   } else {
                     p21 = p16;
@@ -1303,175 +1329,175 @@ fn ScNd(@builtin(workgroup_id) a_ScNd_gid: vec3<u32>, @builtin(local_invocation_
                   break;
                 }
                 loop {
-                  let v626 = bitcast<u32>(p23);
-                  let v627 = v626 >> 16u;
-                  let v628 = v627 & 32768u;
-                  let v629 = v626 & 2147483647u;
-                  let v630 = (v629 > 2139095040u);
-                  if v630 {
-                    let v631 = v628 | 32256u;
-                    p30 = v631;
+                  let v638 = bitcast<u32>(p23);
+                  let v639 = v638 >> 16u;
+                  let v640 = v639 & 32768u;
+                  let v641 = v638 & 2147483647u;
+                  let v642 = (v641 > 2139095040u);
+                  if v642 {
+                    let v643 = v640 | 32256u;
+                    p30 = v643;
                     break;
                   }
-                  let v632 = (v629 >= 1199566848u);
-                  if v632 {
-                    let v633 = v628 | 31744u;
-                    p30 = v633;
+                  let v644 = (v641 >= 1199566848u);
+                  if v644 {
+                    let v645 = v640 | 31744u;
+                    p30 = v645;
                     break;
                   }
-                  let v634 = (v629 < 855638017u);
-                  if v634 {
-                    p30 = v628;
+                  let v646 = (v641 < 855638017u);
+                  if v646 {
+                    p30 = v640;
                     break;
                   }
-                  let v635 = v629 >> 23u;
-                  let v636 = (v635 < 113u);
-                  if v636 {
-                    let v637 = v629 & 8388607u;
-                    let v638 = v637 | 8388608u;
-                    let v639 = 126u - v635;
-                    let v640 = v639 & 31u;
-                    let v641 = v638 >> v640;
-                    let v642 = 1u << v640;
-                    let v643 = v642 - 1u;
-                    let v644 = v638 & v643;
-                    let v645 = v639 - 1u;
-                    let v646 = v645 & 31u;
-                    let v647 = 1u << v646;
-                    let v648 = (v644 > v647);
-                    if v648 {
-                      p28 = v648;
+                  let v647 = v641 >> 23u;
+                  let v648 = (v647 < 113u);
+                  if v648 {
+                    let v649 = v641 & 8388607u;
+                    let v650 = v649 | 8388608u;
+                    let v651 = 126u - v647;
+                    let v652 = v651 & 31u;
+                    let v653 = v650 >> v652;
+                    let v654 = 1u << v652;
+                    let v655 = v654 - 1u;
+                    let v656 = v650 & v655;
+                    let v657 = v651 - 1u;
+                    let v658 = v657 & 31u;
+                    let v659 = 1u << v658;
+                    let v660 = (v656 > v659);
+                    if v660 {
+                      p28 = v660;
                     } else {
-                      let v649 = (v644 == v647);
-                      if v649 {
-                        let v650 = v641 & 1u;
-                        let v651 = (v650 != 0u);
-                        p27 = v651;
+                      let v661 = (v656 == v659);
+                      if v661 {
+                        let v662 = v653 & 1u;
+                        let v663 = (v662 != 0u);
+                        p27 = v663;
                       } else {
-                        p27 = v649;
+                        p27 = v661;
                       }
                       p28 = p27;
                     }
                     if p28 {
-                      let v652 = v641 + 1u;
-                      p29 = v652;
+                      let v664 = v653 + 1u;
+                      p29 = v664;
                     } else {
-                      p29 = v641;
+                      p29 = v653;
                     }
-                    let v653 = v628 | p29;
-                    p30 = v653;
+                    let v665 = v640 | p29;
+                    p30 = v665;
                     break;
                   }
-                  let v654 = v629 & 8388607u;
-                  let v655 = v635 - 112u;
-                  let v656 = v655 << 10u;
-                  let v657 = v654 >> 13u;
-                  let v658 = v656 | v657;
-                  let v659 = v654 & 8191u;
-                  let v660 = (v659 > 4096u);
-                  if v660 {
-                    p25 = v660;
+                  let v666 = v641 & 8388607u;
+                  let v667 = v647 - 112u;
+                  let v668 = v667 << 10u;
+                  let v669 = v666 >> 13u;
+                  let v670 = v668 | v669;
+                  let v671 = v666 & 8191u;
+                  let v672 = (v671 > 4096u);
+                  if v672 {
+                    p25 = v672;
                   } else {
-                    let v661 = (v659 == 4096u);
-                    if v661 {
-                      let v662 = v658 & 1u;
-                      let v663 = (v662 != 0u);
-                      p24 = v663;
+                    let v673 = (v671 == 4096u);
+                    if v673 {
+                      let v674 = v670 & 1u;
+                      let v675 = (v674 != 0u);
+                      p24 = v675;
                     } else {
-                      p24 = v661;
+                      p24 = v673;
                     }
                     p25 = p24;
                   }
                   if p25 {
-                    let v664 = v658 + 1u;
-                    p26 = v664;
+                    let v676 = v670 + 1u;
+                    p26 = v676;
                   } else {
-                    p26 = v658;
+                    p26 = v670;
                   }
-                  let v665 = v628 | p26;
-                  p30 = v665;
+                  let v677 = v640 | p26;
+                  p30 = v677;
                   break;
                 }
                 p31 = p30;
               } else {
-                p31 = v549;
+                p31 = v557;
               }
-              let v666 = 65535u << v557;
-              let v667 = ~v666;
-              let v668 = v555 & v667;
-              let v669 = p31 << v557;
-              let v670 = v669 & v666;
-              let v671 = v668 | v670;
-              var v672: u32;
+              let v678 = 65535u << v565;
+              let v679 = ~v678;
+              let v680 = v563 & v679;
+              let v681 = p31 << v565;
+              let v682 = v681 & v678;
+              let v683 = v680 | v682;
+              var v684: u32;
               loop {
-                let v673 = atomicCompareExchangeWeak(&NO[(v554 * 4u) >> 2u], v555, v671);
-                if v673.exchanged || v673.old_value != v555 {
-                  v672 = v673.old_value;
+                let v685 = atomicCompareExchangeWeak(&NO[(v562 * 4u) >> 2u], v563, v683);
+                if v685.exchanged || v685.old_value != v563 {
+                  v684 = v685.old_value;
                   break;
                 }
               }
-              let v674 = v672;
-              let v675 = (v674 == v555);
-              if v675 {
+              let v686 = v684;
+              let v687 = (v686 == v563);
+              if v687 {
                 break;
               }
               continuing {
-                let v676 = p15 + 1u;
-                p15 = v676;
+                let v688 = p15 + 1u;
+                p15 = v688;
               }
             }
             break;
           }
-          let v677 = v472 * 4u;
-          let v678 = v677 >> 2u;
-          let v679 = NU[(v678 * 4u) >> 2u];
-          let v680 = (v464 == 0u);
-          if v680 {
-            let v681 = v467 * 4u;
-            let v682 = v681 >> 2u;
-            atomicStore(&NO[(v682 * 4u) >> 2u], v679);
+          let v689 = v480 * 4u;
+          let v690 = v689 >> 2u;
+          let v691 = NU[(v690 * 4u) >> 2u];
+          let v692 = (v472 == 0u);
+          if v692 {
+            let v693 = v475 * 4u;
+            let v694 = v693 >> 2u;
+            atomicStore(&NO[(v694 * 4u) >> 2u], v691);
             break;
           }
-          let v683 = v467 * 4u;
-          let v684 = v683 >> 2u;
-          let v685 = atomicLoad(&NO[(v684 * 4u) >> 2u]);
-          let v686 = (v463 == 0u);
-          if v686 {
-            let v687 = bitcast<f32>(v685);
-            let v688 = bitcast<f32>(v679);
+          let v695 = v475 * 4u;
+          let v696 = v695 >> 2u;
+          let v697 = atomicLoad(&NO[(v696 * 4u) >> 2u]);
+          let v698 = (v471 == 0u);
+          if v698 {
+            let v699 = bitcast<f32>(v697);
+            let v700 = bitcast<f32>(v691);
             loop {
-              let v689 = (v464 == 1u);
-              if v689 {
-                let v690 = v687 + v688;
-                p14 = v690;
+              let v701 = (v472 == 1u);
+              if v701 {
+                let v702 = v699 + v700;
+                p14 = v702;
                 break;
               }
-              let v691 = (v464 == 2u);
-              if v691 {
-                let v692 = v687 * v688;
-                p14 = v692;
+              let v703 = (v472 == 2u);
+              if v703 {
+                let v704 = v699 * v700;
+                p14 = v704;
                 break;
               }
-              let v693 = v685 & 2139095040u;
-              let v694 = (v693 == 2139095040u);
-              if v694 {
-                let v695 = v685 & 8388607u;
-                let v696 = (v695 != 0u);
-                p9 = v696;
+              let v705 = v697 & 2139095040u;
+              let v706 = (v705 == 2139095040u);
+              if v706 {
+                let v707 = v697 & 8388607u;
+                let v708 = (v707 != 0u);
+                p9 = v708;
               } else {
-                p9 = v694;
+                p9 = v706;
               }
               if p9 {
                 p11 = p9;
               } else {
-                let v697 = v679 & 2139095040u;
-                let v698 = (v697 == 2139095040u);
-                if v698 {
-                  let v699 = v679 & 8388607u;
-                  let v700 = (v699 != 0u);
-                  p10 = v700;
+                let v709 = v691 & 2139095040u;
+                let v710 = (v709 == 2139095040u);
+                if v710 {
+                  let v711 = v691 & 8388607u;
+                  let v712 = (v711 != 0u);
+                  p10 = v712;
                 } else {
-                  p10 = v698;
+                  p10 = v710;
                 }
                 p11 = p10;
               }
@@ -1479,74 +1505,81 @@ fn ScNd(@builtin(workgroup_id) a_ScNd_gid: vec3<u32>, @builtin(local_invocation_
                 p14 = bitcast<f32>(const_bits_7fc00000);
                 break;
               }
-              let v701 = (v464 == 3u);
-              if v701 {
-                let v702 = (v688 < v687);
-                if v702 {
-                  p13 = v688;
+              let v713 = v697 | v691;
+              let v714 = v713 & 2147483647u;
+              let v715 = (v714 == 0u);
+              if v715 {
+                p14 = v699;
+                break;
+              }
+              let v716 = (v472 == 3u);
+              if v716 {
+                let v717 = (v700 < v699);
+                if v717 {
+                  p13 = v700;
                 } else {
-                  p13 = v687;
+                  p13 = v699;
                 }
                 p14 = p13;
                 break;
               }
-              let v703 = (v688 > v687);
-              if v703 {
-                p12 = v688;
+              let v718 = (v700 > v699);
+              if v718 {
+                p12 = v700;
               } else {
-                p12 = v687;
+                p12 = v699;
               }
               p14 = p12;
               break;
             }
-            let v704 = bitcast<u32>(p14);
-            atomicStore(&NO[(v684 * 4u) >> 2u], v704);
+            let v719 = bitcast<u32>(p14);
+            atomicStore(&NO[(v696 * 4u) >> 2u], v719);
           } else {
-            let v705 = i32(v685);
-            let v706 = i32(v679);
+            let v720 = i32(v697);
+            let v721 = i32(v691);
             loop {
-              let v707 = (v464 == 1u);
-              if v707 {
-                let v708 = v705 + v706;
-                p8 = v708;
+              let v722 = (v472 == 1u);
+              if v722 {
+                let v723 = v720 + v721;
+                p8 = v723;
                 break;
               }
-              let v709 = (v464 == 2u);
-              if v709 {
-                let v710 = v705 * v706;
-                p8 = v710;
+              let v724 = (v472 == 2u);
+              if v724 {
+                let v725 = v720 * v721;
+                p8 = v725;
                 break;
               }
-              let v711 = (v464 == 3u);
-              if v711 {
-                let v712 = (v706 < v705);
-                if v712 {
-                  p7 = v706;
+              let v726 = (v472 == 3u);
+              if v726 {
+                let v727 = (v721 < v720);
+                if v727 {
+                  p7 = v721;
                 } else {
-                  p7 = v705;
+                  p7 = v720;
                 }
                 p8 = p7;
                 break;
               }
-              let v713 = (v706 > v705);
-              if v713 {
-                p6 = v706;
+              let v728 = (v721 > v720);
+              if v728 {
+                p6 = v721;
               } else {
-                p6 = v705;
+                p6 = v720;
               }
               p8 = p6;
               break;
             }
-            let v714 = u32(p8);
-            atomicStore(&NO[(v684 * 4u) >> 2u], v714);
+            let v729 = u32(p8);
+            atomicStore(&NO[(v696 * 4u) >> 2u], v729);
           }
           break;
         }
         break;
       }
       continuing {
-        let v715 = p2 + 1u;
-        p2 = v715;
+        let v730 = p2 + 1u;
+        p2 = v730;
       }
     }
     break;

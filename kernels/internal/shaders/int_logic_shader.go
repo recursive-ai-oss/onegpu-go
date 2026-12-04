@@ -32,47 +32,23 @@ type IntLogicPushConstants struct {
 // IntLogicPushConstantsSize is the size of IntLogicPushConstants in bytes.
 const IntLogicPushConstantsSize = 120
 
-// Binding constants of the StorageBuffer IA: Vulkan set 0 binding 0.
-const (
-	IntLogicIASet          = 0
-	IntLogicIABinding      = 0
-	IntLogicIACount        = 1
-	IntLogicIAKind         = shader.StorageBuffer
-	IntLogicIAMSLIndex     = 1
-	IntLogicIADXILSpace    = 0
-	IntLogicIADXILRegister = 0
-)
+// IntLogicIABinding says where the StorageBuffer IA binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var IntLogicIABinding = shader.Resource{Name: "IA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer IB: Vulkan set 0 binding 1.
-const (
-	IntLogicIBSet          = 0
-	IntLogicIBBinding      = 1
-	IntLogicIBCount        = 1
-	IntLogicIBKind         = shader.StorageBuffer
-	IntLogicIBMSLIndex     = 2
-	IntLogicIBDXILSpace    = 0
-	IntLogicIBDXILRegister = 1
-)
+// IntLogicIBBinding says where the StorageBuffer IB binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var IntLogicIBBinding = shader.Resource{Name: "IB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
-// Binding constants of the StorageBuffer IO: Vulkan set 0 binding 2.
-const (
-	IntLogicIOSet          = 0
-	IntLogicIOBinding      = 2
-	IntLogicIOCount        = 1
-	IntLogicIOKind         = shader.StorageBuffer
-	IntLogicIOMSLIndex     = 3
-	IntLogicIODXILSpace    = 0
-	IntLogicIODXILRegister = 2
-)
+// IntLogicIOBinding says where the StorageBuffer IO binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var IntLogicIOBinding = shader.Resource{Name: "IO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
 // IntLogicBindings lists every resource of the shader in declaration order, with the stages that use each.
 var IntLogicBindings = []shader.Resource{
-	{Name: "IA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "IB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
-	{Name: "IO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
+	IntLogicIABinding,
+	IntLogicIBBinding,
+	IntLogicIOBinding,
 }
 
-// IntLogicReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// IntLogicReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var IntLogicReflectionJSON = genIntLogicBlob0
 
 // IntLogicPushConstantsBlock says how the push-constant block ip is delivered on each target.

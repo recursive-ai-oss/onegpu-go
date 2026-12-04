@@ -25,35 +25,19 @@ type RdArgPushConstants struct {
 // RdArgPushConstantsSize is the size of RdArgPushConstants in bytes.
 const RdArgPushConstantsSize = 32
 
-// Binding constants of the StorageBuffer AX: Vulkan set 0 binding 0.
-const (
-	RdArgAXSet          = 0
-	RdArgAXBinding      = 0
-	RdArgAXCount        = 1
-	RdArgAXKind         = shader.StorageBuffer
-	RdArgAXMSLIndex     = 1
-	RdArgAXDXILSpace    = 0
-	RdArgAXDXILRegister = 0
-)
+// RdArgAXBinding says where the StorageBuffer AX binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var RdArgAXBinding = shader.Resource{Name: "AX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer AO: Vulkan set 0 binding 2.
-const (
-	RdArgAOSet          = 0
-	RdArgAOBinding      = 2
-	RdArgAOCount        = 1
-	RdArgAOKind         = shader.StorageBuffer
-	RdArgAOMSLIndex     = 2
-	RdArgAODXILSpace    = 0
-	RdArgAODXILRegister = 2
-)
+// RdArgAOBinding says where the StorageBuffer AO binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var RdArgAOBinding = shader.Resource{Name: "AO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
 // RdArgBindings lists every resource of the shader in declaration order, with the stages that use each.
 var RdArgBindings = []shader.Resource{
-	{Name: "AX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "AO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
+	RdArgAXBinding,
+	RdArgAOBinding,
 }
 
-// RdArgReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// RdArgReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var RdArgReflectionJSON = genRdArgBlob0
 
 // RdArgPushConstantsBlock says how the push-constant block ap is delivered on each target.

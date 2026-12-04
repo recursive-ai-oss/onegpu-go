@@ -33,59 +33,27 @@ type ScNdPushConstants struct {
 // ScNdPushConstantsSize is the size of ScNdPushConstants in bytes.
 const ScNdPushConstantsSize = 104
 
-// Binding constants of the StorageBuffer NO: Vulkan set 0 binding 0.
-const (
-	ScNdNOSet          = 0
-	ScNdNOBinding      = 0
-	ScNdNOCount        = 1
-	ScNdNOKind         = shader.StorageBuffer
-	ScNdNOMSLIndex     = 1
-	ScNdNODXILSpace    = 0
-	ScNdNODXILRegister = 0
-)
+// ScNdNOBinding says where the StorageBuffer NO binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var ScNdNOBinding = shader.Resource{Name: "NO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer NI: Vulkan set 0 binding 1.
-const (
-	ScNdNISet          = 0
-	ScNdNIBinding      = 1
-	ScNdNICount        = 1
-	ScNdNIKind         = shader.StorageBuffer
-	ScNdNIMSLIndex     = 2
-	ScNdNIDXILSpace    = 0
-	ScNdNIDXILRegister = 1
-)
+// ScNdNIBinding says where the StorageBuffer NI binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var ScNdNIBinding = shader.Resource{Name: "NI", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
-// Binding constants of the StorageBuffer NU: Vulkan set 0 binding 2.
-const (
-	ScNdNUSet          = 0
-	ScNdNUBinding      = 2
-	ScNdNUCount        = 1
-	ScNdNUKind         = shader.StorageBuffer
-	ScNdNUMSLIndex     = 3
-	ScNdNUDXILSpace    = 0
-	ScNdNUDXILRegister = 2
-)
+// ScNdNUBinding says where the StorageBuffer NU binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var ScNdNUBinding = shader.Resource{Name: "NU", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
-// Binding constants of the StorageBuffer NS: Vulkan set 0 binding 3.
-const (
-	ScNdNSSet          = 0
-	ScNdNSBinding      = 3
-	ScNdNSCount        = 1
-	ScNdNSKind         = shader.StorageBuffer
-	ScNdNSMSLIndex     = 4
-	ScNdNSDXILSpace    = 0
-	ScNdNSDXILRegister = 3
-)
+// ScNdNSBinding says where the StorageBuffer NS binds on each selected target (Vulkan set 0 binding 3). Treat it as read-only.
+var ScNdNSBinding = shader.Resource{Name: "NS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}}
 
 // ScNdBindings lists every resource of the shader in declaration order, with the stages that use each.
 var ScNdBindings = []shader.Resource{
-	{Name: "NO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "NI", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
-	{Name: "NU", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
-	{Name: "NS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}},
+	ScNdNOBinding,
+	ScNdNIBinding,
+	ScNdNUBinding,
+	ScNdNSBinding,
 }
 
-// ScNdReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// ScNdReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var ScNdReflectionJSON = genScNdBlob0
 
 // ScNdPushConstantsBlock says how the push-constant block np is delivered on each target.

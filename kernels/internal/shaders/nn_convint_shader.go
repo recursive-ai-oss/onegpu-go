@@ -42,71 +42,31 @@ type NnConvintPushConstants struct {
 // NnConvintPushConstantsSize is the size of NnConvintPushConstants in bytes.
 const NnConvintPushConstantsSize = 100
 
-// Binding constants of the StorageBuffer IX: Vulkan set 0 binding 0.
-const (
-	NnConvintIXSet          = 0
-	NnConvintIXBinding      = 0
-	NnConvintIXCount        = 1
-	NnConvintIXKind         = shader.StorageBuffer
-	NnConvintIXMSLIndex     = 1
-	NnConvintIXDXILSpace    = 0
-	NnConvintIXDXILRegister = 0
-)
+// NnConvintIXBinding says where the StorageBuffer IX binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var NnConvintIXBinding = shader.Resource{Name: "IX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer IW: Vulkan set 0 binding 1.
-const (
-	NnConvintIWSet          = 0
-	NnConvintIWBinding      = 1
-	NnConvintIWCount        = 1
-	NnConvintIWKind         = shader.StorageBuffer
-	NnConvintIWMSLIndex     = 2
-	NnConvintIWDXILSpace    = 0
-	NnConvintIWDXILRegister = 1
-)
+// NnConvintIWBinding says where the StorageBuffer IW binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var NnConvintIWBinding = shader.Resource{Name: "IW", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
-// Binding constants of the StorageBuffer IO: Vulkan set 0 binding 2.
-const (
-	NnConvintIOSet          = 0
-	NnConvintIOBinding      = 2
-	NnConvintIOCount        = 1
-	NnConvintIOKind         = shader.StorageBuffer
-	NnConvintIOMSLIndex     = 3
-	NnConvintIODXILSpace    = 0
-	NnConvintIODXILRegister = 2
-)
+// NnConvintIOBinding says where the StorageBuffer IO binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var NnConvintIOBinding = shader.Resource{Name: "IO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
-// Binding constants of the StorageBuffer IXZ: Vulkan set 0 binding 3.
-const (
-	NnConvintIXZSet          = 0
-	NnConvintIXZBinding      = 3
-	NnConvintIXZCount        = 1
-	NnConvintIXZKind         = shader.StorageBuffer
-	NnConvintIXZMSLIndex     = 4
-	NnConvintIXZDXILSpace    = 0
-	NnConvintIXZDXILRegister = 3
-)
+// NnConvintIXZBinding says where the StorageBuffer IXZ binds on each selected target (Vulkan set 0 binding 3). Treat it as read-only.
+var NnConvintIXZBinding = shader.Resource{Name: "IXZ", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}}
 
-// Binding constants of the StorageBuffer IWZ: Vulkan set 0 binding 4.
-const (
-	NnConvintIWZSet          = 0
-	NnConvintIWZBinding      = 4
-	NnConvintIWZCount        = 1
-	NnConvintIWZKind         = shader.StorageBuffer
-	NnConvintIWZMSLIndex     = 5
-	NnConvintIWZDXILSpace    = 0
-	NnConvintIWZDXILRegister = 4
-)
+// NnConvintIWZBinding says where the StorageBuffer IWZ binds on each selected target (Vulkan set 0 binding 4). Treat it as read-only.
+var NnConvintIWZBinding = shader.Resource{Name: "IWZ", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 4}, shader.MSL: {Valid: true, Set: 0, Binding: 5}, shader.WGSL: {Valid: true, Set: 0, Binding: 4}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 4}}}
 
 // NnConvintBindings lists every resource of the shader in declaration order, with the stages that use each.
 var NnConvintBindings = []shader.Resource{
-	{Name: "IX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "IW", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
-	{Name: "IO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
-	{Name: "IXZ", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}},
-	{Name: "IWZ", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 4}, shader.MSL: {Valid: true, Set: 0, Binding: 5}, shader.WGSL: {Valid: true, Set: 0, Binding: 4}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 4}}},
+	NnConvintIXBinding,
+	NnConvintIWBinding,
+	NnConvintIOBinding,
+	NnConvintIXZBinding,
+	NnConvintIWZBinding,
 }
 
-// NnConvintReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// NnConvintReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var NnConvintReflectionJSON = genNnConvintBlob0
 
 // NnConvintPushConstantsBlock says how the push-constant block ip is delivered on each target.

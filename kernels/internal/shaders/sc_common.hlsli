@@ -14,6 +14,8 @@ float CombineF(uint red, float e, float u) {
     if (red == R_MUL) return e * u;
     bool nan = IsNaNBits(asuint(e)) || IsNaNBits(asuint(u));
     if (nan) return asfloat(0x7FC00000u);
+    // Equal values, +0 and -0 included, keep the existing element; a compiler's min/max instruction would order -0 below +0.
+    if (((asuint(e) | asuint(u)) & 0x7FFFFFFFu) == 0) return e;
     if (red == R_MIN) return u < e ? u : e;
     return u > e ? u : e;
 }

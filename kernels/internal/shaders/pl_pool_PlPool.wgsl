@@ -1,4 +1,5 @@
 var<private> const_bits_7fc00000: u32 = 0x7fc00000u;
+var<private> kErfInv: array<f32, 80>;
 @group(0) @binding(2) var<uniform> pp: array<vec4<u32>, 6>;
 @group(0) @binding(0) var<storage, read_write> PX: array<u32>;
 @group(0) @binding(1) var<storage, read_write> PO: array<u32>;
@@ -106,59 +107,61 @@ fn PlPool(@builtin(workgroup_id) a_PlPool_gid: vec3<u32>, @builtin(local_invocat
   var p99: f32;
   var p100: u32;
   var p101: f32;
-  var v180: bool;
-  var v248: u32;
-  var v339: bool;
-  var v407: u32;
-  var v465: u32;
-  let v101 = a_PlPool_gid;
-  let v102 = a_PlPool_tid;
+  var v181: bool;
+  var v249: u32;
+  var v340: bool;
+  var v408: u32;
+  var v466: u32;
+  let v101 = array<f32, 80>(0.33333334f, 0.2f, 0.14285715f, 0.11111111f, 0.09090909f, 0.07692308f, 0.06666667f, 0.05882353f, 0.05263158f, 0.04761905f, 0.04347826f, 0.04f, 0.037037037f, 0.03448276f, 0.032258064f, 0.030303031f, 0.028571429f, 0.027027028f, 0.025641026f, 0.024390243f, 0.023255814f, 0.022222223f, 0.021276595f, 0.020408163f, 0.019607844f, 0.018867925f, 0.018181818f, 0.01754386f, 0.016949153f, 0.016393442f, 0.015873017f, 0.015384615f, 0.014925373f, 0.014492754f, 0.014084507f, 0.01369863f, 0.013333334f, 0.012987013f, 0.012658228f, 0.012345679f, 0.012048192f, 0.011764706f, 0.011494253f, 0.011235955f, 0.010989011f, 0.010752688f, 0.010526316f, 0.010309278f, 0.01010101f, 0.00990099f, 0.009708738f, 0.00952381f, 0.009345794f, 0.0091743115f, 0.009009009f, 0.0088495575f, 0.008695652f, 0.008547009f, 0.008403362f, 0.008264462f, 0.008130081f, 0.008f, 0.007874016f, 0.007751938f, 0.007633588f, 0.007518797f, 0.0074074073f, 0.00729927f, 0.007194245f, 0.0070921984f, 0.006993007f, 0.0068965517f, 0.006802721f, 0.0067114094f, 0.0066225166f, 0.006535948f, 0.006451613f, 0.006369427f, 0.006289308f, 0.0062111802f);
+  kErfInv = v101;
+  let v102 = a_PlPool_gid;
+  let v103 = a_PlPool_tid;
   loop {
-    let v103 = pp[0][3];
-    let v104 = v101[1];
-    let v105 = v104 * v103;
-    let v106 = v101[0];
-    let v107 = v105 + v106;
-    let v108 = v107 * 256u;
-    let v109 = v102[0];
-    let v110 = v108 + v109;
-    let v111 = pp[0][1];
-    let v112 = (v111 == 0u);
-    if v112 {
-      let v113 = pp[0][0];
-      let v114 = (v110 >= v113);
-      if v114 {
+    let v104 = pp[0][3];
+    let v105 = v102[1];
+    let v106 = v105 * v104;
+    let v107 = v102[0];
+    let v108 = v106 + v107;
+    let v109 = v108 * 256u;
+    let v110 = v103[0];
+    let v111 = v109 + v110;
+    let v112 = pp[0][1];
+    let v113 = (v112 == 0u);
+    if v113 {
+      let v114 = pp[0][0];
+      let v115 = (v111 >= v114);
+      if v115 {
         break;
       }
-      let v115 = pp[5][0];
-      let v116 = v115 + v110;
-      let v117 = v116 * 4u;
-      let v118 = v117 >> 2u;
+      let v116 = pp[5][0];
+      let v117 = v116 + v111;
+      let v118 = v117 * 4u;
+      let v119 = v118 >> 2u;
       loop {
-        let v119 = pp[4][2];
-        let v120 = v110 % v119;
-        let v121 = v110 / v119;
-        let v122 = pp[4][1];
-        let v123 = v121 % v122;
-        let v124 = v121 / v122;
-        let v125 = pp[4][3];
-        let v126 = pp[1][1];
-        let v127 = v124 * v126;
-        let v128 = pp[1][2];
-        let v129 = v127 * v128;
-        let v130 = v125 + v129;
-        let v131 = pp[2][1];
-        let v132 = v123 * v131;
-        let v133 = i32(v132);
-        let v134 = pp[3][1];
-        let v135 = i32(v134);
-        let v136 = v133 - v135;
-        let v137 = pp[2][2];
-        let v138 = v120 * v137;
-        let v139 = i32(v138);
-        let v140 = pp[3][2];
-        let v141 = i32(v140);
-        let v142 = v139 - v141;
+        let v120 = pp[4][2];
+        let v121 = v111 % v120;
+        let v122 = v111 / v120;
+        let v123 = pp[4][1];
+        let v124 = v122 % v123;
+        let v125 = v122 / v123;
+        let v126 = pp[4][3];
+        let v127 = pp[1][1];
+        let v128 = v125 * v127;
+        let v129 = pp[1][2];
+        let v130 = v128 * v129;
+        let v131 = v126 + v130;
+        let v132 = pp[2][1];
+        let v133 = v124 * v132;
+        let v134 = i32(v133);
+        let v135 = pp[3][1];
+        let v136 = i32(v135);
+        let v137 = v134 - v136;
+        let v138 = pp[2][2];
+        let v139 = v121 * v138;
+        let v140 = i32(v139);
+        let v141 = pp[3][2];
+        let v142 = i32(v141);
+        let v143 = v140 - v142;
         p57 = -3.4028234663852885981170418348451692544e38f;
         p58 = false;
         p59 = true;
@@ -167,33 +170,33 @@ fn PlPool(@builtin(workgroup_id) a_PlPool_gid: vec3<u32>, @builtin(local_invocat
         p62 = 0u;
         p63 = 0u;
         loop {
-          let v143 = pp[1][3];
-          let v144 = (p63 < v143);
-          if !(v144) {
+          let v144 = pp[1][3];
+          let v145 = (p63 < v144);
+          if !(v145) {
             break;
           }
-          let v145 = pp[2][3];
-          let v146 = p63 * v145;
-          let v147 = i32(v146);
-          let v148 = v136 + v147;
-          let v149 = -v135;
-          let v150 = (v148 >= v149);
-          if v150 {
-            let v151 = pp[3][3];
-            let v152 = v126 + v151;
-            let v153 = i32(v152);
-            let v154 = (v148 < v153);
-            p66 = v154;
+          let v146 = pp[2][3];
+          let v147 = p63 * v146;
+          let v148 = i32(v147);
+          let v149 = v137 + v148;
+          let v150 = -v136;
+          let v151 = (v149 >= v150);
+          if v151 {
+            let v152 = pp[3][3];
+            let v153 = v127 + v152;
+            let v154 = i32(v153);
+            let v155 = (v149 < v154);
+            p66 = v155;
           } else {
-            p66 = v150;
+            p66 = v151;
           }
-          let v155 = (v148 >= 0i);
-          if v155 {
-            let v156 = i32(v126);
-            let v157 = (v148 < v156);
-            p67 = v157;
+          let v156 = (v149 >= 0i);
+          if v156 {
+            let v157 = i32(v127);
+            let v158 = (v149 < v157);
+            p67 = v158;
           } else {
-            p67 = v155;
+            p67 = v156;
           }
           p68 = p57;
           p69 = p58;
@@ -203,50 +206,50 @@ fn PlPool(@builtin(workgroup_id) a_PlPool_gid: vec3<u32>, @builtin(local_invocat
           p73 = p62;
           p74 = 0u;
           loop {
-            let v158 = pp[2][0];
-            let v159 = (p74 < v158);
-            if !(v159) {
+            let v159 = pp[2][0];
+            let v160 = (p74 < v159);
+            if !(v160) {
               break;
             }
-            let v160 = pp[3][0];
-            let v161 = p74 * v160;
-            let v162 = i32(v161);
-            let v163 = v142 + v162;
+            let v161 = pp[3][0];
+            let v162 = p74 * v161;
+            let v163 = i32(v162);
+            let v164 = v143 + v163;
             if p66 {
-              let v164 = -v141;
-              let v165 = (v163 >= v164);
-              p75 = v165;
+              let v165 = -v142;
+              let v166 = (v164 >= v165);
+              p75 = v166;
             } else {
               p75 = p66;
             }
             if p75 {
-              let v166 = pp[4][0];
-              let v167 = v128 + v166;
-              let v168 = i32(v167);
-              let v169 = (v163 < v168);
-              p76 = v169;
+              let v167 = pp[4][0];
+              let v168 = v129 + v167;
+              let v169 = i32(v168);
+              let v170 = (v164 < v169);
+              p76 = v170;
             } else {
               p76 = p75;
             }
             if p76 {
-              let v170 = p73 + 1u;
-              p77 = v170;
+              let v171 = p73 + 1u;
+              p77 = v171;
             } else {
               p77 = p73;
             }
-            let v171 = !p67;
-            if v171 {
-              p78 = v171;
-            } else {
-              let v172 = (v163 < 0i);
+            let v172 = !p67;
+            if v172 {
               p78 = v172;
+            } else {
+              let v173 = (v164 < 0i);
+              p78 = v173;
             }
             if p78 {
               p79 = p78;
             } else {
-              let v173 = i32(v128);
-              let v174 = (v163 >= v173);
-              p79 = v174;
+              let v174 = i32(v129);
+              let v175 = (v164 >= v174);
+              p79 = v175;
             }
             if p79 {
               p96 = p68;
@@ -256,36 +259,36 @@ fn PlPool(@builtin(workgroup_id) a_PlPool_gid: vec3<u32>, @builtin(local_invocat
               p100 = p72;
               continue;
             }
-            let v175 = u32(v148);
-            let v176 = v175 * v128;
-            let v177 = v130 + v176;
-            let v178 = u32(v163);
-            let v179 = v177 + v178;
+            let v176 = u32(v149);
+            let v177 = v176 * v129;
+            let v178 = v131 + v177;
+            let v179 = u32(v164);
+            let v180 = v178 + v179;
             loop {
-              v180 = (v111 == 1u);
-              if v180 {
-                p80 = v180;
-              } else {
-                let v181 = (v111 == 2u);
+              v181 = (v112 == 1u);
+              if v181 {
                 p80 = v181;
+              } else {
+                let v182 = (v112 == 2u);
+                p80 = v182;
               }
               if p80 {
                 p82 = 2u;
                 break;
               }
-              let v182 = (v111 == 6u);
-              if v182 {
-                p81 = v182;
-              } else {
-                let v183 = (v111 == 7u);
+              let v183 = (v112 == 6u);
+              if v183 {
                 p81 = v183;
+              } else {
+                let v184 = (v112 == 7u);
+                p81 = v184;
               }
               if p81 {
                 p82 = 1u;
                 break;
               }
-              let v184 = (v111 == 5u);
-              if v184 {
+              let v185 = (v112 == 5u);
+              if v185 {
                 p82 = 8u;
                 break;
               }
@@ -293,118 +296,118 @@ fn PlPool(@builtin(workgroup_id) a_PlPool_gid: vec3<u32>, @builtin(local_invocat
               break;
             }
             loop {
-              let v185 = (p82 == 4u);
-              if v185 {
-                let v186 = v179 * 4u;
-                let v187 = v186 >> 2u;
-                let v188 = PX[(v187 * 4u) >> 2u];
-                p83 = v188;
+              let v186 = (p82 == 4u);
+              if v186 {
+                let v187 = v180 * 4u;
+                let v188 = v187 >> 2u;
+                let v189 = PX[(v188 * 4u) >> 2u];
+                p83 = v189;
                 break;
               }
-              let v189 = (p82 == 2u);
-              if v189 {
-                let v190 = v179 >> 1u;
-                let v191 = v190 * 4u;
-                let v192 = v191 >> 2u;
-                let v193 = PX[(v192 * 4u) >> 2u];
-                let v194 = v179 & 1u;
-                let v195 = v194 * 16u;
-                let v196 = v195 & 31u;
-                let v197 = v193 >> v196;
-                let v198 = v197 & 65535u;
-                p83 = v198;
+              let v190 = (p82 == 2u);
+              if v190 {
+                let v191 = v180 >> 1u;
+                let v192 = v191 * 4u;
+                let v193 = v192 >> 2u;
+                let v194 = PX[(v193 * 4u) >> 2u];
+                let v195 = v180 & 1u;
+                let v196 = v195 * 16u;
+                let v197 = v196 & 31u;
+                let v198 = v194 >> v197;
+                let v199 = v198 & 65535u;
+                p83 = v199;
                 break;
               }
-              let v199 = v179 >> 2u;
-              let v200 = v199 * 4u;
-              let v201 = v200 >> 2u;
-              let v202 = PX[(v201 * 4u) >> 2u];
-              let v203 = v179 & 3u;
-              let v204 = v203 * 8u;
-              let v205 = v204 & 31u;
-              let v206 = v202 >> v205;
-              let v207 = v206 & 255u;
-              p83 = v207;
+              let v200 = v180 >> 2u;
+              let v201 = v200 * 4u;
+              let v202 = v201 >> 2u;
+              let v203 = PX[(v202 * 4u) >> 2u];
+              let v204 = v180 & 3u;
+              let v205 = v204 * 8u;
+              let v206 = v205 & 31u;
+              let v207 = v203 >> v206;
+              let v208 = v207 & 255u;
+              p83 = v208;
               break;
             }
             loop {
-              if v180 {
+              if v181 {
                 loop {
-                  let v208 = p83 & 32768u;
-                  let v209 = v208 << 16u;
-                  let v210 = p83 >> 10u;
-                  let v211 = v210 & 31u;
-                  let v212 = p83 & 1023u;
-                  let v213 = (v211 == 31u);
-                  if v213 {
-                    let v214 = v209 | 2139095040u;
-                    let v215 = v212 << 13u;
-                    let v216 = v214 | v215;
-                    let v217 = bitcast<f32>(v216);
-                    p84 = v217;
+                  let v209 = p83 & 32768u;
+                  let v210 = v209 << 16u;
+                  let v211 = p83 >> 10u;
+                  let v212 = v211 & 31u;
+                  let v213 = p83 & 1023u;
+                  let v214 = (v212 == 31u);
+                  if v214 {
+                    let v215 = v210 | 2139095040u;
+                    let v216 = v213 << 13u;
+                    let v217 = v215 | v216;
+                    let v218 = bitcast<f32>(v217);
+                    p84 = v218;
                     break;
                   }
-                  let v218 = (v211 == 0u);
-                  if v218 {
-                    let v219 = (v212 == 0u);
-                    if v219 {
-                      let v220 = bitcast<f32>(v209);
-                      p84 = v220;
+                  let v219 = (v212 == 0u);
+                  if v219 {
+                    let v220 = (v213 == 0u);
+                    if v220 {
+                      let v221 = bitcast<f32>(v210);
+                      p84 = v221;
                       break;
                     }
-                    let v221 = f32(v212);
-                    let v222 = v221 * 5.9604645E-8f;
-                    let v223 = bitcast<u32>(v222);
-                    let v224 = v223 | v209;
-                    let v225 = bitcast<f32>(v224);
-                    p84 = v225;
+                    let v222 = f32(v213);
+                    let v223 = v222 * 5.9604645E-8f;
+                    let v224 = bitcast<u32>(v223);
+                    let v225 = v224 | v210;
+                    let v226 = bitcast<f32>(v225);
+                    p84 = v226;
                     break;
                   }
-                  let v226 = v211 + 112u;
-                  let v227 = v226 << 23u;
-                  let v228 = v209 | v227;
-                  let v229 = v212 << 13u;
-                  let v230 = v228 | v229;
-                  let v231 = bitcast<f32>(v230);
-                  p84 = v231;
+                  let v227 = v212 + 112u;
+                  let v228 = v227 << 23u;
+                  let v229 = v210 | v228;
+                  let v230 = v213 << 13u;
+                  let v231 = v229 | v230;
+                  let v232 = bitcast<f32>(v231);
+                  p84 = v232;
                   break;
                 }
                 p85 = p84;
                 break;
               }
-              let v232 = (v111 == 2u);
-              if v232 {
-                let v233 = p83 << 16u;
-                let v234 = bitcast<f32>(v233);
-                p85 = v234;
+              let v233 = (v112 == 2u);
+              if v233 {
+                let v234 = p83 << 16u;
+                let v235 = bitcast<f32>(v234);
+                p85 = v235;
                 break;
               }
-              let v235 = bitcast<f32>(p83);
-              p85 = v235;
+              let v236 = bitcast<f32>(p83);
+              p85 = v236;
               break;
             }
-            let v236 = p72 + 1u;
-            let v237 = pp[0][2];
-            let v238 = (v237 == 0u);
-            if v238 {
-              let v239 = bitcast<u32>(p85);
-              let v240 = v239 & 2139095040u;
-              let v241 = (v240 == 2139095040u);
-              if v241 {
-                let v242 = v239 & 8388607u;
-                let v243 = (v242 != 0u);
-                p86 = v243;
+            let v237 = p72 + 1u;
+            let v238 = pp[0][2];
+            let v239 = (v238 == 0u);
+            if v239 {
+              let v240 = bitcast<u32>(p85);
+              let v241 = v240 & 2139095040u;
+              let v242 = (v241 == 2139095040u);
+              if v242 {
+                let v243 = v240 & 8388607u;
+                let v244 = (v243 != 0u);
+                p86 = v244;
               } else {
-                p86 = v241;
+                p86 = v242;
               }
-              let v244 = !p86;
-              if v244 {
-                let v245 = !p69;
-                if v245 {
-                  p87 = v245;
-                } else {
-                  let v246 = (p85 > p68);
+              let v245 = !p86;
+              if v245 {
+                let v246 = !p69;
+                if v246 {
                   p87 = v246;
+                } else {
+                  let v247 = (p85 > p68);
+                  p87 = v247;
                 }
                 if p87 {
                   p88 = p85;
@@ -424,46 +427,46 @@ fn PlPool(@builtin(workgroup_id) a_PlPool_gid: vec3<u32>, @builtin(local_invocat
               p94 = p91;
               p95 = p71;
             } else {
-              let v247 = p71 + p85;
+              let v248 = p71 + p85;
               p92 = p68;
               p93 = p69;
               p94 = p70;
-              p95 = v247;
+              p95 = v248;
             }
             p96 = p92;
             p97 = p93;
             p98 = p94;
             p99 = p95;
-            p100 = v236;
+            p100 = v237;
             continuing {
-              v248 = p74 + 1u;
+              v249 = p74 + 1u;
               p68 = p96;
               p69 = p97;
               p70 = p98;
               p71 = p99;
               p72 = p100;
               p73 = p77;
-              p74 = v248;
+              p74 = v249;
             }
           }
           continuing {
-            let v249 = p63 + 1u;
+            let v250 = p63 + 1u;
             p57 = p68;
             p58 = p69;
             p59 = p70;
             p60 = p71;
             p61 = p72;
             p62 = p73;
-            p63 = v249;
+            p63 = v250;
           }
         }
-        let v250 = pp[0][2];
-        let v251 = (v250 == 0u);
-        if v251 {
-          let v252 = (p61 == 0u);
-          if v252 {
-            let v253 = (v111 == 1u);
-            if v253 {
+        let v251 = pp[0][2];
+        let v252 = (v251 == 0u);
+        if v252 {
+          let v253 = (p61 == 0u);
+          if v253 {
+            let v254 = (v112 == 1u);
+            if v254 {
               p65 = -65504.0f;
             } else {
               p65 = -3.4028234663852885981170418348451692544e38f;
@@ -478,88 +481,88 @@ fn PlPool(@builtin(workgroup_id) a_PlPool_gid: vec3<u32>, @builtin(local_invocat
           p101 = p57;
           break;
         }
-        let v254 = (v250 == 2u);
-        if v254 {
+        let v255 = (v251 == 2u);
+        if v255 {
           p64 = p62;
         } else {
           p64 = p61;
         }
-        let v255 = (p61 == 0u);
-        if v255 {
+        let v256 = (p61 == 0u);
+        if v256 {
           p101 = bitcast<f32>(const_bits_7fc00000);
           break;
         }
-        let v256 = f32(p64);
-        let v257 = p60 / v256;
-        p101 = v257;
+        let v257 = f32(p64);
+        let v258 = p60 / v257;
+        p101 = v258;
         break;
       }
-      let v258 = bitcast<u32>(p101);
-      PO[(v118 * 4u) >> 2u] = v258;
+      let v259 = bitcast<u32>(p101);
+      PO[(v119 * 4u) >> 2u] = v259;
       break;
     }
-    let v259 = pp[5][0];
-    let v260 = v259 / 2u;
-    let v261 = v110 + v260;
-    let v262 = v261 * 2u;
-    let v263 = pp[0][0];
-    let v264 = v259 + v263;
-    let v265 = (v262 >= v264);
-    if v265 {
+    let v260 = pp[5][0];
+    let v261 = v260 / 2u;
+    let v262 = v111 + v261;
+    let v263 = v262 * 2u;
+    let v264 = pp[0][0];
+    let v265 = v260 + v264;
+    let v266 = (v263 >= v265);
+    if v266 {
       break;
     }
-    let v266 = v261 * 4u;
-    let v267 = v266 >> 2u;
-    let v268 = PO[(v267 * 4u) >> 2u];
-    p1 = v268;
+    let v267 = v262 * 4u;
+    let v268 = v267 >> 2u;
+    let v269 = PO[(v268 * 4u) >> 2u];
+    p1 = v269;
     p2 = 0u;
     loop {
-      let v269 = (p2 < 2u);
-      if !(v269) {
+      let v270 = (p2 < 2u);
+      if !(v270) {
         break;
       }
-      let v270 = v262 + p2;
-      let v271 = i32(v270);
-      let v272 = i32(v259);
-      let v273 = v271 - v272;
-      let v274 = (v273 < 0i);
-      if v274 {
-        p3 = v274;
+      let v271 = v263 + p2;
+      let v272 = i32(v271);
+      let v273 = i32(v260);
+      let v274 = v272 - v273;
+      let v275 = (v274 < 0i);
+      if v275 {
+        p3 = v275;
       } else {
-        let v275 = i32(v263);
-        let v276 = (v273 >= v275);
-        p3 = v276;
+        let v276 = i32(v264);
+        let v277 = (v274 >= v276);
+        p3 = v277;
       }
       if p3 {
         p56 = p1;
         continue;
       }
-      let v277 = u32(v273);
+      let v278 = u32(v274);
       loop {
-        let v278 = pp[4][2];
-        let v279 = v277 % v278;
-        let v280 = v277 / v278;
-        let v281 = pp[4][1];
-        let v282 = v280 % v281;
-        let v283 = v280 / v281;
-        let v284 = pp[4][3];
-        let v285 = pp[1][1];
-        let v286 = v283 * v285;
-        let v287 = pp[1][2];
-        let v288 = v286 * v287;
-        let v289 = v284 + v288;
-        let v290 = pp[2][1];
-        let v291 = v282 * v290;
-        let v292 = i32(v291);
-        let v293 = pp[3][1];
-        let v294 = i32(v293);
-        let v295 = v292 - v294;
-        let v296 = pp[2][2];
-        let v297 = v279 * v296;
-        let v298 = i32(v297);
-        let v299 = pp[3][2];
-        let v300 = i32(v299);
-        let v301 = v298 - v300;
+        let v279 = pp[4][2];
+        let v280 = v278 % v279;
+        let v281 = v278 / v279;
+        let v282 = pp[4][1];
+        let v283 = v281 % v282;
+        let v284 = v281 / v282;
+        let v285 = pp[4][3];
+        let v286 = pp[1][1];
+        let v287 = v284 * v286;
+        let v288 = pp[1][2];
+        let v289 = v287 * v288;
+        let v290 = v285 + v289;
+        let v291 = pp[2][1];
+        let v292 = v283 * v291;
+        let v293 = i32(v292);
+        let v294 = pp[3][1];
+        let v295 = i32(v294);
+        let v296 = v293 - v295;
+        let v297 = pp[2][2];
+        let v298 = v280 * v297;
+        let v299 = i32(v298);
+        let v300 = pp[3][2];
+        let v301 = i32(v300);
+        let v302 = v299 - v301;
         p4 = -3.4028234663852885981170418348451692544e38f;
         p5 = false;
         p6 = true;
@@ -568,33 +571,33 @@ fn PlPool(@builtin(workgroup_id) a_PlPool_gid: vec3<u32>, @builtin(local_invocat
         p9 = 0u;
         p10 = 0u;
         loop {
-          let v302 = pp[1][3];
-          let v303 = (p10 < v302);
-          if !(v303) {
+          let v303 = pp[1][3];
+          let v304 = (p10 < v303);
+          if !(v304) {
             break;
           }
-          let v304 = pp[2][3];
-          let v305 = p10 * v304;
-          let v306 = i32(v305);
-          let v307 = v295 + v306;
-          let v308 = -v294;
-          let v309 = (v307 >= v308);
-          if v309 {
-            let v310 = pp[3][3];
-            let v311 = v285 + v310;
-            let v312 = i32(v311);
-            let v313 = (v307 < v312);
-            p13 = v313;
+          let v305 = pp[2][3];
+          let v306 = p10 * v305;
+          let v307 = i32(v306);
+          let v308 = v296 + v307;
+          let v309 = -v295;
+          let v310 = (v308 >= v309);
+          if v310 {
+            let v311 = pp[3][3];
+            let v312 = v286 + v311;
+            let v313 = i32(v312);
+            let v314 = (v308 < v313);
+            p13 = v314;
           } else {
-            p13 = v309;
+            p13 = v310;
           }
-          let v314 = (v307 >= 0i);
-          if v314 {
-            let v315 = i32(v285);
-            let v316 = (v307 < v315);
-            p14 = v316;
+          let v315 = (v308 >= 0i);
+          if v315 {
+            let v316 = i32(v286);
+            let v317 = (v308 < v316);
+            p14 = v317;
           } else {
-            p14 = v314;
+            p14 = v315;
           }
           p15 = p4;
           p16 = p5;
@@ -604,50 +607,50 @@ fn PlPool(@builtin(workgroup_id) a_PlPool_gid: vec3<u32>, @builtin(local_invocat
           p20 = p9;
           p21 = 0u;
           loop {
-            let v317 = pp[2][0];
-            let v318 = (p21 < v317);
-            if !(v318) {
+            let v318 = pp[2][0];
+            let v319 = (p21 < v318);
+            if !(v319) {
               break;
             }
-            let v319 = pp[3][0];
-            let v320 = p21 * v319;
-            let v321 = i32(v320);
-            let v322 = v301 + v321;
+            let v320 = pp[3][0];
+            let v321 = p21 * v320;
+            let v322 = i32(v321);
+            let v323 = v302 + v322;
             if p13 {
-              let v323 = -v300;
-              let v324 = (v322 >= v323);
-              p22 = v324;
+              let v324 = -v301;
+              let v325 = (v323 >= v324);
+              p22 = v325;
             } else {
               p22 = p13;
             }
             if p22 {
-              let v325 = pp[4][0];
-              let v326 = v287 + v325;
-              let v327 = i32(v326);
-              let v328 = (v322 < v327);
-              p23 = v328;
+              let v326 = pp[4][0];
+              let v327 = v288 + v326;
+              let v328 = i32(v327);
+              let v329 = (v323 < v328);
+              p23 = v329;
             } else {
               p23 = p22;
             }
             if p23 {
-              let v329 = p20 + 1u;
-              p24 = v329;
+              let v330 = p20 + 1u;
+              p24 = v330;
             } else {
               p24 = p20;
             }
-            let v330 = !p14;
-            if v330 {
-              p25 = v330;
-            } else {
-              let v331 = (v322 < 0i);
+            let v331 = !p14;
+            if v331 {
               p25 = v331;
+            } else {
+              let v332 = (v323 < 0i);
+              p25 = v332;
             }
             if p25 {
               p26 = p25;
             } else {
-              let v332 = i32(v287);
-              let v333 = (v322 >= v332);
-              p26 = v333;
+              let v333 = i32(v288);
+              let v334 = (v323 >= v333);
+              p26 = v334;
             }
             if p26 {
               p43 = p15;
@@ -657,36 +660,36 @@ fn PlPool(@builtin(workgroup_id) a_PlPool_gid: vec3<u32>, @builtin(local_invocat
               p47 = p19;
               continue;
             }
-            let v334 = u32(v307);
-            let v335 = v334 * v287;
-            let v336 = v289 + v335;
-            let v337 = u32(v322);
-            let v338 = v336 + v337;
+            let v335 = u32(v308);
+            let v336 = v335 * v288;
+            let v337 = v290 + v336;
+            let v338 = u32(v323);
+            let v339 = v337 + v338;
             loop {
-              v339 = (v111 == 1u);
-              if v339 {
-                p27 = v339;
-              } else {
-                let v340 = (v111 == 2u);
+              v340 = (v112 == 1u);
+              if v340 {
                 p27 = v340;
+              } else {
+                let v341 = (v112 == 2u);
+                p27 = v341;
               }
               if p27 {
                 p29 = 2u;
                 break;
               }
-              let v341 = (v111 == 6u);
-              if v341 {
-                p28 = v341;
-              } else {
-                let v342 = (v111 == 7u);
+              let v342 = (v112 == 6u);
+              if v342 {
                 p28 = v342;
+              } else {
+                let v343 = (v112 == 7u);
+                p28 = v343;
               }
               if p28 {
                 p29 = 1u;
                 break;
               }
-              let v343 = (v111 == 5u);
-              if v343 {
+              let v344 = (v112 == 5u);
+              if v344 {
                 p29 = 8u;
                 break;
               }
@@ -694,118 +697,118 @@ fn PlPool(@builtin(workgroup_id) a_PlPool_gid: vec3<u32>, @builtin(local_invocat
               break;
             }
             loop {
-              let v344 = (p29 == 4u);
-              if v344 {
-                let v345 = v338 * 4u;
-                let v346 = v345 >> 2u;
-                let v347 = PX[(v346 * 4u) >> 2u];
-                p30 = v347;
+              let v345 = (p29 == 4u);
+              if v345 {
+                let v346 = v339 * 4u;
+                let v347 = v346 >> 2u;
+                let v348 = PX[(v347 * 4u) >> 2u];
+                p30 = v348;
                 break;
               }
-              let v348 = (p29 == 2u);
-              if v348 {
-                let v349 = v338 >> 1u;
-                let v350 = v349 * 4u;
-                let v351 = v350 >> 2u;
-                let v352 = PX[(v351 * 4u) >> 2u];
-                let v353 = v338 & 1u;
-                let v354 = v353 * 16u;
-                let v355 = v354 & 31u;
-                let v356 = v352 >> v355;
-                let v357 = v356 & 65535u;
-                p30 = v357;
+              let v349 = (p29 == 2u);
+              if v349 {
+                let v350 = v339 >> 1u;
+                let v351 = v350 * 4u;
+                let v352 = v351 >> 2u;
+                let v353 = PX[(v352 * 4u) >> 2u];
+                let v354 = v339 & 1u;
+                let v355 = v354 * 16u;
+                let v356 = v355 & 31u;
+                let v357 = v353 >> v356;
+                let v358 = v357 & 65535u;
+                p30 = v358;
                 break;
               }
-              let v358 = v338 >> 2u;
-              let v359 = v358 * 4u;
-              let v360 = v359 >> 2u;
-              let v361 = PX[(v360 * 4u) >> 2u];
-              let v362 = v338 & 3u;
-              let v363 = v362 * 8u;
-              let v364 = v363 & 31u;
-              let v365 = v361 >> v364;
-              let v366 = v365 & 255u;
-              p30 = v366;
+              let v359 = v339 >> 2u;
+              let v360 = v359 * 4u;
+              let v361 = v360 >> 2u;
+              let v362 = PX[(v361 * 4u) >> 2u];
+              let v363 = v339 & 3u;
+              let v364 = v363 * 8u;
+              let v365 = v364 & 31u;
+              let v366 = v362 >> v365;
+              let v367 = v366 & 255u;
+              p30 = v367;
               break;
             }
             loop {
-              if v339 {
+              if v340 {
                 loop {
-                  let v367 = p30 & 32768u;
-                  let v368 = v367 << 16u;
-                  let v369 = p30 >> 10u;
-                  let v370 = v369 & 31u;
-                  let v371 = p30 & 1023u;
-                  let v372 = (v370 == 31u);
-                  if v372 {
-                    let v373 = v368 | 2139095040u;
-                    let v374 = v371 << 13u;
-                    let v375 = v373 | v374;
-                    let v376 = bitcast<f32>(v375);
-                    p31 = v376;
+                  let v368 = p30 & 32768u;
+                  let v369 = v368 << 16u;
+                  let v370 = p30 >> 10u;
+                  let v371 = v370 & 31u;
+                  let v372 = p30 & 1023u;
+                  let v373 = (v371 == 31u);
+                  if v373 {
+                    let v374 = v369 | 2139095040u;
+                    let v375 = v372 << 13u;
+                    let v376 = v374 | v375;
+                    let v377 = bitcast<f32>(v376);
+                    p31 = v377;
                     break;
                   }
-                  let v377 = (v370 == 0u);
-                  if v377 {
-                    let v378 = (v371 == 0u);
-                    if v378 {
-                      let v379 = bitcast<f32>(v368);
-                      p31 = v379;
+                  let v378 = (v371 == 0u);
+                  if v378 {
+                    let v379 = (v372 == 0u);
+                    if v379 {
+                      let v380 = bitcast<f32>(v369);
+                      p31 = v380;
                       break;
                     }
-                    let v380 = f32(v371);
-                    let v381 = v380 * 5.9604645E-8f;
-                    let v382 = bitcast<u32>(v381);
-                    let v383 = v382 | v368;
-                    let v384 = bitcast<f32>(v383);
-                    p31 = v384;
+                    let v381 = f32(v372);
+                    let v382 = v381 * 5.9604645E-8f;
+                    let v383 = bitcast<u32>(v382);
+                    let v384 = v383 | v369;
+                    let v385 = bitcast<f32>(v384);
+                    p31 = v385;
                     break;
                   }
-                  let v385 = v370 + 112u;
-                  let v386 = v385 << 23u;
-                  let v387 = v368 | v386;
-                  let v388 = v371 << 13u;
-                  let v389 = v387 | v388;
-                  let v390 = bitcast<f32>(v389);
-                  p31 = v390;
+                  let v386 = v371 + 112u;
+                  let v387 = v386 << 23u;
+                  let v388 = v369 | v387;
+                  let v389 = v372 << 13u;
+                  let v390 = v388 | v389;
+                  let v391 = bitcast<f32>(v390);
+                  p31 = v391;
                   break;
                 }
                 p32 = p31;
                 break;
               }
-              let v391 = (v111 == 2u);
-              if v391 {
-                let v392 = p30 << 16u;
-                let v393 = bitcast<f32>(v392);
-                p32 = v393;
+              let v392 = (v112 == 2u);
+              if v392 {
+                let v393 = p30 << 16u;
+                let v394 = bitcast<f32>(v393);
+                p32 = v394;
                 break;
               }
-              let v394 = bitcast<f32>(p30);
-              p32 = v394;
+              let v395 = bitcast<f32>(p30);
+              p32 = v395;
               break;
             }
-            let v395 = p19 + 1u;
-            let v396 = pp[0][2];
-            let v397 = (v396 == 0u);
-            if v397 {
-              let v398 = bitcast<u32>(p32);
-              let v399 = v398 & 2139095040u;
-              let v400 = (v399 == 2139095040u);
-              if v400 {
-                let v401 = v398 & 8388607u;
-                let v402 = (v401 != 0u);
-                p33 = v402;
+            let v396 = p19 + 1u;
+            let v397 = pp[0][2];
+            let v398 = (v397 == 0u);
+            if v398 {
+              let v399 = bitcast<u32>(p32);
+              let v400 = v399 & 2139095040u;
+              let v401 = (v400 == 2139095040u);
+              if v401 {
+                let v402 = v399 & 8388607u;
+                let v403 = (v402 != 0u);
+                p33 = v403;
               } else {
-                p33 = v400;
+                p33 = v401;
               }
-              let v403 = !p33;
-              if v403 {
-                let v404 = !p16;
-                if v404 {
-                  p34 = v404;
-                } else {
-                  let v405 = (p32 > p15);
+              let v404 = !p33;
+              if v404 {
+                let v405 = !p16;
+                if v405 {
                   p34 = v405;
+                } else {
+                  let v406 = (p32 > p15);
+                  p34 = v406;
                 }
                 if p34 {
                   p35 = p32;
@@ -825,46 +828,46 @@ fn PlPool(@builtin(workgroup_id) a_PlPool_gid: vec3<u32>, @builtin(local_invocat
               p41 = p38;
               p42 = p18;
             } else {
-              let v406 = p18 + p32;
+              let v407 = p18 + p32;
               p39 = p15;
               p40 = p16;
               p41 = p17;
-              p42 = v406;
+              p42 = v407;
             }
             p43 = p39;
             p44 = p40;
             p45 = p41;
             p46 = p42;
-            p47 = v395;
+            p47 = v396;
             continuing {
-              v407 = p21 + 1u;
+              v408 = p21 + 1u;
               p15 = p43;
               p16 = p44;
               p17 = p45;
               p18 = p46;
               p19 = p47;
               p20 = p24;
-              p21 = v407;
+              p21 = v408;
             }
           }
           continuing {
-            let v408 = p10 + 1u;
+            let v409 = p10 + 1u;
             p4 = p15;
             p5 = p16;
             p6 = p17;
             p7 = p18;
             p8 = p19;
             p9 = p20;
-            p10 = v408;
+            p10 = v409;
           }
         }
-        let v409 = pp[0][2];
-        let v410 = (v409 == 0u);
-        if v410 {
-          let v411 = (p8 == 0u);
-          if v411 {
-            let v412 = (v111 == 1u);
-            if v412 {
+        let v410 = pp[0][2];
+        let v411 = (v410 == 0u);
+        if v411 {
+          let v412 = (p8 == 0u);
+          if v412 {
+            let v413 = (v112 == 1u);
+            if v413 {
               p12 = -65504.0f;
             } else {
               p12 = -3.4028234663852885981170418348451692544e38f;
@@ -879,128 +882,128 @@ fn PlPool(@builtin(workgroup_id) a_PlPool_gid: vec3<u32>, @builtin(local_invocat
           p48 = p4;
           break;
         }
-        let v413 = (v409 == 2u);
-        if v413 {
+        let v414 = (v410 == 2u);
+        if v414 {
           p11 = p9;
         } else {
           p11 = p8;
         }
-        let v414 = (p8 == 0u);
-        if v414 {
+        let v415 = (p8 == 0u);
+        if v415 {
           p48 = bitcast<f32>(const_bits_7fc00000);
           break;
         }
-        let v415 = f32(p11);
-        let v416 = p7 / v415;
-        p48 = v416;
+        let v416 = f32(p11);
+        let v417 = p7 / v416;
+        p48 = v417;
         break;
       }
       loop {
-        let v417 = bitcast<u32>(p48);
-        let v418 = v417 >> 16u;
-        let v419 = v418 & 32768u;
-        let v420 = v417 & 2147483647u;
-        let v421 = (v420 > 2139095040u);
-        if v421 {
-          let v422 = v419 | 32256u;
-          p55 = v422;
+        let v418 = bitcast<u32>(p48);
+        let v419 = v418 >> 16u;
+        let v420 = v419 & 32768u;
+        let v421 = v418 & 2147483647u;
+        let v422 = (v421 > 2139095040u);
+        if v422 {
+          let v423 = v420 | 32256u;
+          p55 = v423;
           break;
         }
-        let v423 = (v420 >= 1199566848u);
-        if v423 {
-          let v424 = v419 | 31744u;
-          p55 = v424;
+        let v424 = (v421 >= 1199566848u);
+        if v424 {
+          let v425 = v420 | 31744u;
+          p55 = v425;
           break;
         }
-        let v425 = (v420 < 855638017u);
-        if v425 {
-          p55 = v419;
+        let v426 = (v421 < 855638017u);
+        if v426 {
+          p55 = v420;
           break;
         }
-        let v426 = v420 >> 23u;
-        let v427 = (v426 < 113u);
-        if v427 {
-          let v428 = v420 & 8388607u;
-          let v429 = v428 | 8388608u;
-          let v430 = 126u - v426;
-          let v431 = v430 & 31u;
-          let v432 = v429 >> v431;
-          let v433 = 1u << v431;
-          let v434 = v433 - 1u;
-          let v435 = v429 & v434;
-          let v436 = v430 - 1u;
-          let v437 = v436 & 31u;
-          let v438 = 1u << v437;
-          let v439 = (v435 > v438);
-          if v439 {
-            p53 = v439;
+        let v427 = v421 >> 23u;
+        let v428 = (v427 < 113u);
+        if v428 {
+          let v429 = v421 & 8388607u;
+          let v430 = v429 | 8388608u;
+          let v431 = 126u - v427;
+          let v432 = v431 & 31u;
+          let v433 = v430 >> v432;
+          let v434 = 1u << v432;
+          let v435 = v434 - 1u;
+          let v436 = v430 & v435;
+          let v437 = v431 - 1u;
+          let v438 = v437 & 31u;
+          let v439 = 1u << v438;
+          let v440 = (v436 > v439);
+          if v440 {
+            p53 = v440;
           } else {
-            let v440 = (v435 == v438);
-            if v440 {
-              let v441 = v432 & 1u;
-              let v442 = (v441 != 0u);
-              p52 = v442;
+            let v441 = (v436 == v439);
+            if v441 {
+              let v442 = v433 & 1u;
+              let v443 = (v442 != 0u);
+              p52 = v443;
             } else {
-              p52 = v440;
+              p52 = v441;
             }
             p53 = p52;
           }
           if p53 {
-            let v443 = v432 + 1u;
-            p54 = v443;
+            let v444 = v433 + 1u;
+            p54 = v444;
           } else {
-            p54 = v432;
+            p54 = v433;
           }
-          let v444 = v419 | p54;
-          p55 = v444;
+          let v445 = v420 | p54;
+          p55 = v445;
           break;
         }
-        let v445 = v420 & 8388607u;
-        let v446 = v426 - 112u;
-        let v447 = v446 << 10u;
-        let v448 = v445 >> 13u;
-        let v449 = v447 | v448;
-        let v450 = v445 & 8191u;
-        let v451 = (v450 > 4096u);
-        if v451 {
-          p50 = v451;
+        let v446 = v421 & 8388607u;
+        let v447 = v427 - 112u;
+        let v448 = v447 << 10u;
+        let v449 = v446 >> 13u;
+        let v450 = v448 | v449;
+        let v451 = v446 & 8191u;
+        let v452 = (v451 > 4096u);
+        if v452 {
+          p50 = v452;
         } else {
-          let v452 = (v450 == 4096u);
-          if v452 {
-            let v453 = v449 & 1u;
-            let v454 = (v453 != 0u);
-            p49 = v454;
+          let v453 = (v451 == 4096u);
+          if v453 {
+            let v454 = v450 & 1u;
+            let v455 = (v454 != 0u);
+            p49 = v455;
           } else {
-            p49 = v452;
+            p49 = v453;
           }
           p50 = p49;
         }
         if p50 {
-          let v455 = v449 + 1u;
-          p51 = v455;
+          let v456 = v450 + 1u;
+          p51 = v456;
         } else {
-          p51 = v449;
+          p51 = v450;
         }
-        let v456 = v419 | p51;
-        p55 = v456;
+        let v457 = v420 | p51;
+        p55 = v457;
         break;
       }
-      let v457 = p2 * 16u;
-      let v458 = v457 & 31u;
-      let v459 = 65535u << v458;
-      let v460 = ~v459;
-      let v461 = p1 & v460;
-      let v462 = p55 << v458;
-      let v463 = v462 & v459;
-      let v464 = v461 | v463;
-      p56 = v464;
+      let v458 = p2 * 16u;
+      let v459 = v458 & 31u;
+      let v460 = 65535u << v459;
+      let v461 = ~v460;
+      let v462 = p1 & v461;
+      let v463 = p55 << v459;
+      let v464 = v463 & v460;
+      let v465 = v462 | v464;
+      p56 = v465;
       continuing {
-        v465 = p2 + 1u;
+        v466 = p2 + 1u;
         p1 = p56;
-        p2 = v465;
+        p2 = v466;
       }
     }
-    PO[(v267 * 4u) >> 2u] = p1;
+    PO[(v268 * 4u) >> 2u] = p1;
     break;
   }
   return;

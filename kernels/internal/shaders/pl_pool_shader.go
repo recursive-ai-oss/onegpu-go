@@ -38,35 +38,19 @@ type PlPoolPushConstants struct {
 // PlPoolPushConstantsSize is the size of PlPoolPushConstants in bytes.
 const PlPoolPushConstantsSize = 84
 
-// Binding constants of the StorageBuffer PX: Vulkan set 0 binding 0.
-const (
-	PlPoolPXSet          = 0
-	PlPoolPXBinding      = 0
-	PlPoolPXCount        = 1
-	PlPoolPXKind         = shader.StorageBuffer
-	PlPoolPXMSLIndex     = 1
-	PlPoolPXDXILSpace    = 0
-	PlPoolPXDXILRegister = 0
-)
+// PlPoolPXBinding says where the StorageBuffer PX binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var PlPoolPXBinding = shader.Resource{Name: "PX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer PO: Vulkan set 0 binding 1.
-const (
-	PlPoolPOSet          = 0
-	PlPoolPOBinding      = 1
-	PlPoolPOCount        = 1
-	PlPoolPOKind         = shader.StorageBuffer
-	PlPoolPOMSLIndex     = 2
-	PlPoolPODXILSpace    = 0
-	PlPoolPODXILRegister = 1
-)
+// PlPoolPOBinding says where the StorageBuffer PO binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var PlPoolPOBinding = shader.Resource{Name: "PO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
 // PlPoolBindings lists every resource of the shader in declaration order, with the stages that use each.
 var PlPoolBindings = []shader.Resource{
-	{Name: "PX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "PO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
+	PlPoolPXBinding,
+	PlPoolPOBinding,
 }
 
-// PlPoolReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// PlPoolReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var PlPoolReflectionJSON = genPlPoolBlob0
 
 // PlPoolPushConstantsBlock says how the push-constant block pp is delivered on each target.

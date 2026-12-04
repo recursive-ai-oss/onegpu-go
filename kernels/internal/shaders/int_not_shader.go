@@ -32,35 +32,19 @@ type IntNotPushConstants struct {
 // IntNotPushConstantsSize is the size of IntNotPushConstants in bytes.
 const IntNotPushConstantsSize = 120
 
-// Binding constants of the StorageBuffer IA: Vulkan set 0 binding 0.
-const (
-	IntNotIASet          = 0
-	IntNotIABinding      = 0
-	IntNotIACount        = 1
-	IntNotIAKind         = shader.StorageBuffer
-	IntNotIAMSLIndex     = 1
-	IntNotIADXILSpace    = 0
-	IntNotIADXILRegister = 0
-)
+// IntNotIABinding says where the StorageBuffer IA binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var IntNotIABinding = shader.Resource{Name: "IA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer IO: Vulkan set 0 binding 2.
-const (
-	IntNotIOSet          = 0
-	IntNotIOBinding      = 2
-	IntNotIOCount        = 1
-	IntNotIOKind         = shader.StorageBuffer
-	IntNotIOMSLIndex     = 2
-	IntNotIODXILSpace    = 0
-	IntNotIODXILRegister = 2
-)
+// IntNotIOBinding says where the StorageBuffer IO binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var IntNotIOBinding = shader.Resource{Name: "IO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
 // IntNotBindings lists every resource of the shader in declaration order, with the stages that use each.
 var IntNotBindings = []shader.Resource{
-	{Name: "IA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "IO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
+	IntNotIABinding,
+	IntNotIOBinding,
 }
 
-// IntNotReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// IntNotReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var IntNotReflectionJSON = genIntNotBlob0
 
 // IntNotPushConstantsBlock says how the push-constant block ip is delivered on each target.

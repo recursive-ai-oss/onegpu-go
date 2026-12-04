@@ -10,23 +10,15 @@ import (
 	"recursiveai.org/go/oneshader/shader"
 )
 
-// Binding constants of the StorageBuffer XS: Vulkan set 0 binding 0.
-const (
-	IxResetXSSet          = 0
-	IxResetXSBinding      = 0
-	IxResetXSCount        = 1
-	IxResetXSKind         = shader.StorageBuffer
-	IxResetXSMSLIndex     = 0
-	IxResetXSDXILSpace    = 0
-	IxResetXSDXILRegister = 0
-)
+// IxResetXSBinding says where the StorageBuffer XS binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var IxResetXSBinding = shader.Resource{Name: "XS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 0}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
 // IxResetBindings lists every resource of the shader in declaration order, with the stages that use each.
 var IxResetBindings = []shader.Resource{
-	{Name: "XS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 0}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
+	IxResetXSBinding,
 }
 
-// IxResetReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// IxResetReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var IxResetReflectionJSON = genIxResetBlob0
 
 // IxResetIxReset is the compute entry point IxReset with its compiled code and interface.

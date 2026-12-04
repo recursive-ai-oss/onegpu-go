@@ -25,35 +25,19 @@ type PlGlobalPushConstants struct {
 // PlGlobalPushConstantsSize is the size of PlGlobalPushConstants in bytes.
 const PlGlobalPushConstantsSize = 32
 
-// Binding constants of the StorageBuffer GX: Vulkan set 0 binding 0.
-const (
-	PlGlobalGXSet          = 0
-	PlGlobalGXBinding      = 0
-	PlGlobalGXCount        = 1
-	PlGlobalGXKind         = shader.StorageBuffer
-	PlGlobalGXMSLIndex     = 1
-	PlGlobalGXDXILSpace    = 0
-	PlGlobalGXDXILRegister = 0
-)
+// PlGlobalGXBinding says where the StorageBuffer GX binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var PlGlobalGXBinding = shader.Resource{Name: "GX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer GO: Vulkan set 0 binding 1.
-const (
-	PlGlobalGOSet          = 0
-	PlGlobalGOBinding      = 1
-	PlGlobalGOCount        = 1
-	PlGlobalGOKind         = shader.StorageBuffer
-	PlGlobalGOMSLIndex     = 2
-	PlGlobalGODXILSpace    = 0
-	PlGlobalGODXILRegister = 1
-)
+// PlGlobalGOBinding says where the StorageBuffer GO binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var PlGlobalGOBinding = shader.Resource{Name: "GO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
 // PlGlobalBindings lists every resource of the shader in declaration order, with the stages that use each.
 var PlGlobalBindings = []shader.Resource{
-	{Name: "GX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "GO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
+	PlGlobalGXBinding,
+	PlGlobalGOBinding,
 }
 
-// PlGlobalReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// PlGlobalReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var PlGlobalReflectionJSON = genPlGlobalBlob0
 
 // PlGlobalPushConstantsBlock says how the push-constant block gl is delivered on each target.

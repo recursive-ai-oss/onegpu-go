@@ -28,59 +28,27 @@ type GtGatherPushConstants struct {
 // GtGatherPushConstantsSize is the size of GtGatherPushConstants in bytes.
 const GtGatherPushConstantsSize = 104
 
-// Binding constants of the StorageBuffer GD: Vulkan set 0 binding 0.
-const (
-	GtGatherGDSet          = 0
-	GtGatherGDBinding      = 0
-	GtGatherGDCount        = 1
-	GtGatherGDKind         = shader.StorageBuffer
-	GtGatherGDMSLIndex     = 1
-	GtGatherGDDXILSpace    = 0
-	GtGatherGDDXILRegister = 0
-)
+// GtGatherGDBinding says where the StorageBuffer GD binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var GtGatherGDBinding = shader.Resource{Name: "GD", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer GI: Vulkan set 0 binding 1.
-const (
-	GtGatherGISet          = 0
-	GtGatherGIBinding      = 1
-	GtGatherGICount        = 1
-	GtGatherGIKind         = shader.StorageBuffer
-	GtGatherGIMSLIndex     = 2
-	GtGatherGIDXILSpace    = 0
-	GtGatherGIDXILRegister = 1
-)
+// GtGatherGIBinding says where the StorageBuffer GI binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var GtGatherGIBinding = shader.Resource{Name: "GI", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
-// Binding constants of the StorageBuffer GO: Vulkan set 0 binding 2.
-const (
-	GtGatherGOSet          = 0
-	GtGatherGOBinding      = 2
-	GtGatherGOCount        = 1
-	GtGatherGOKind         = shader.StorageBuffer
-	GtGatherGOMSLIndex     = 3
-	GtGatherGODXILSpace    = 0
-	GtGatherGODXILRegister = 2
-)
+// GtGatherGOBinding says where the StorageBuffer GO binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var GtGatherGOBinding = shader.Resource{Name: "GO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
-// Binding constants of the StorageBuffer GS: Vulkan set 0 binding 3.
-const (
-	GtGatherGSSet          = 0
-	GtGatherGSBinding      = 3
-	GtGatherGSCount        = 1
-	GtGatherGSKind         = shader.StorageBuffer
-	GtGatherGSMSLIndex     = 4
-	GtGatherGSDXILSpace    = 0
-	GtGatherGSDXILRegister = 3
-)
+// GtGatherGSBinding says where the StorageBuffer GS binds on each selected target (Vulkan set 0 binding 3). Treat it as read-only.
+var GtGatherGSBinding = shader.Resource{Name: "GS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}}
 
 // GtGatherBindings lists every resource of the shader in declaration order, with the stages that use each.
 var GtGatherBindings = []shader.Resource{
-	{Name: "GD", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "GI", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
-	{Name: "GO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
-	{Name: "GS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}},
+	GtGatherGDBinding,
+	GtGatherGIBinding,
+	GtGatherGOBinding,
+	GtGatherGSBinding,
 }
 
-// GtGatherReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// GtGatherReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var GtGatherReflectionJSON = genGtGatherBlob0
 
 // GtGatherPushConstantsBlock says how the push-constant block gp is delivered on each target.

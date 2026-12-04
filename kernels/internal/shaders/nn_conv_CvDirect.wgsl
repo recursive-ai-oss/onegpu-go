@@ -1,3 +1,4 @@
+var<private> kErfInv: array<f32, 80>;
 @group(0) @binding(5) var<uniform> cp: array<vec4<u32>, 8>;
 @group(0) @binding(0) var<storage, read_write> CX: array<u32>;
 @group(0) @binding(1) var<storage, read_write> CW: array<u32>;
@@ -251,15 +252,15 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
   var v625: u32;
   var v633: bool;
   var v694: bool;
-  var v959: bool;
-  var v1078: u32;
-  var v1079: u32;
-  var v1143: bool;
-  var v1262: u32;
-  var v1263: u32;
-  var v1271: bool;
-  var v1332: bool;
-  var v1559: u32;
+  var v955: bool;
+  var v1074: u32;
+  var v1075: u32;
+  var v1139: bool;
+  var v1258: u32;
+  var v1259: u32;
+  var v1267: bool;
+  var v1328: bool;
+  var v1551: u32;
   let v239 = cp[0][3];
   let v240 = l0_gid[1];
   let v241 = v240 * v239;
@@ -1452,45 +1453,43 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
               break;
             }
             let v781 = v778 * v778;
+            let v782 = 2.0f * v781;
             p196 = v778;
             p197 = v778;
             p198 = 0u;
             loop {
-              let v782 = (p198 < 80u);
-              if !(v782) {
+              let v783 = (p198 < 80u);
+              if !(v783) {
                 p199 = p197;
                 break;
               }
-              let v783 = 2.0f * v781;
-              let v784 = p196 * v783;
-              let v785 = 2u * p198;
-              let v786 = v785 + 3u;
-              let v787 = f32(v786);
-              let v788 = v784 / v787;
-              let v789 = p197 + v788;
-              let v790 = v789 * 1E-8f;
-              let v791 = (v788 < v790);
-              if v791 {
-                p199 = v789;
+              let v784 = p196 * v782;
+              let v785 = kErfInv[p198];
+              let v786 = v784 * v785;
+              let v787 = p197 + v786;
+              let v788 = v787 * 1E-8f;
+              let v789 = (v786 < v788);
+              if v789 {
+                p199 = v787;
                 break;
               }
               continuing {
-                let v792 = p198 + 1u;
-                p196 = v788;
-                p197 = v789;
-                p198 = v792;
+                let v790 = p198 + 1u;
+                p196 = v786;
+                p197 = v787;
+                p198 = v790;
               }
             }
-            let v793 = -v781;
-            let v794 = exp(v793);
-            let v795 = 1.1283792f * v794;
-            let v796 = v795 * p199;
-            let v797 = (p182 < 0.0f);
-            if v797 {
-              let v798 = -v796;
-              p200 = v798;
-            } else {
+            let v791 = -v781;
+            let v792 = exp(v791);
+            let v793 = 1.1283792f * v792;
+            let v794 = v793 * p199;
+            let v795 = (p182 < 0.0f);
+            if v795 {
+              let v796 = -v794;
               p200 = v796;
+            } else {
+              p200 = v794;
             }
             p202 = p200;
             break;
@@ -1499,41 +1498,41 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
           p207 = true;
         }
         case 9u: {
-          let v799 = -p182;
-          let v800 = exp(v799);
-          let v801 = 1.0f + v800;
-          let v802 = 1.0f / v801;
-          p206 = v802;
+          let v797 = -p182;
+          let v798 = exp(v797);
+          let v799 = 1.0f + v798;
+          let v800 = 1.0f / v799;
+          p206 = v800;
           p207 = true;
         }
         case 10u: {
-          let v803 = bitcast<u32>(p182);
-          let v804 = v803 & 2139095040u;
-          let v805 = (v804 == 2139095040u);
-          if v805 {
-            let v806 = v803 & 8388607u;
-            let v807 = (v806 != 0u);
-            p194 = v807;
-          } else {
+          let v801 = bitcast<u32>(p182);
+          let v802 = v801 & 2139095040u;
+          let v803 = (v802 == 2139095040u);
+          if v803 {
+            let v804 = v801 & 8388607u;
+            let v805 = (v804 != 0u);
             p194 = v805;
+          } else {
+            p194 = v803;
           }
           if p194 {
             p195 = p182;
           } else {
-            let v808 = max(p182, 0.0f);
-            p195 = v808;
+            let v806 = max(p182, 0.0f);
+            p195 = v806;
           }
           p206 = p195;
           p207 = true;
         }
         case 11u: {
-          let v809 = p182 * 0.70710677f;
+          let v807 = p182 * 0.70710677f;
           loop {
-            let v810 = abs(v809);
-            let v811 = (v810 >= 3.9f);
-            if v811 {
-              let v812 = (v809 < 0.0f);
-              if v812 {
+            let v808 = abs(v807);
+            let v809 = (v808 >= 3.9f);
+            if v809 {
+              let v810 = (v807 < 0.0f);
+              if v810 {
                 p192 = -1.0f;
               } else {
                 p192 = 1.0f;
@@ -1541,135 +1540,133 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
               p193 = p192;
               break;
             }
-            let v813 = v810 * v810;
-            p187 = v810;
-            p188 = v810;
+            let v811 = v808 * v808;
+            let v812 = 2.0f * v811;
+            p187 = v808;
+            p188 = v808;
             p189 = 0u;
             loop {
-              let v814 = (p189 < 80u);
-              if !(v814) {
+              let v813 = (p189 < 80u);
+              if !(v813) {
                 p190 = p188;
                 break;
               }
-              let v815 = 2.0f * v813;
-              let v816 = p187 * v815;
-              let v817 = 2u * p189;
-              let v818 = v817 + 3u;
-              let v819 = f32(v818);
-              let v820 = v816 / v819;
-              let v821 = p188 + v820;
-              let v822 = v821 * 1E-8f;
-              let v823 = (v820 < v822);
-              if v823 {
-                p190 = v821;
+              let v814 = p187 * v812;
+              let v815 = kErfInv[p189];
+              let v816 = v814 * v815;
+              let v817 = p188 + v816;
+              let v818 = v817 * 1E-8f;
+              let v819 = (v816 < v818);
+              if v819 {
+                p190 = v817;
                 break;
               }
               continuing {
-                let v824 = p189 + 1u;
-                p187 = v820;
-                p188 = v821;
-                p189 = v824;
+                let v820 = p189 + 1u;
+                p187 = v816;
+                p188 = v817;
+                p189 = v820;
               }
             }
-            let v825 = -v813;
-            let v826 = exp(v825);
-            let v827 = 1.1283792f * v826;
-            let v828 = v827 * p190;
-            let v829 = (v809 < 0.0f);
-            if v829 {
-              let v830 = -v828;
-              p191 = v830;
+            let v821 = -v811;
+            let v822 = exp(v821);
+            let v823 = 1.1283792f * v822;
+            let v824 = v823 * p190;
+            let v825 = (v807 < 0.0f);
+            if v825 {
+              let v826 = -v824;
+              p191 = v826;
             } else {
-              p191 = v828;
+              p191 = v824;
             }
             p193 = p191;
             break;
           }
-          let v831 = 1.0f + p193;
-          let v832 = p182 * 0.5f;
-          let v833 = v832 * v831;
-          p206 = v833;
+          let v827 = 1.0f + p193;
+          let v828 = p182 * 0.5f;
+          let v829 = v828 * v827;
+          p206 = v829;
           p207 = true;
         }
         case 12u: {
-          let v834 = p182 * p182;
-          let v835 = v834 * p182;
-          let v836 = 0.044715f * v835;
-          let v837 = p182 + v836;
-          let v838 = 0.7978846f * v837;
-          let v839 = abs(v838);
-          let v840 = min(v839, 20.0f);
-          let v841 = -2.0f * v840;
-          let v842 = exp(v841);
-          let v843 = 1.0f - v842;
-          let v844 = 1.0f + v842;
-          let v845 = v843 / v844;
-          let v846 = (v838 < 0.0f);
-          if v846 {
-            let v847 = -v845;
-            p186 = v847;
+          let v830 = p182 * p182;
+          let v831 = v830 * p182;
+          let v832 = 0.044715f * v831;
+          let v833 = p182 + v832;
+          let v834 = 0.7978846f * v833;
+          let v835 = abs(v834);
+          let v836 = min(v835, 20.0f);
+          let v837 = -2.0f * v836;
+          let v838 = exp(v837);
+          let v839 = 1.0f - v838;
+          let v840 = 1.0f + v838;
+          let v841 = v839 / v840;
+          let v842 = (v834 < 0.0f);
+          if v842 {
+            let v843 = -v841;
+            p186 = v843;
           } else {
-            let v848 = bitcast<u32>(v838);
-            let v849 = v848 & 2139095040u;
-            let v850 = (v849 == 2139095040u);
-            if v850 {
-              let v851 = v848 & 8388607u;
-              let v852 = (v851 != 0u);
-              p184 = v852;
+            let v844 = bitcast<u32>(v834);
+            let v845 = v844 & 2139095040u;
+            let v846 = (v845 == 2139095040u);
+            if v846 {
+              let v847 = v844 & 8388607u;
+              let v848 = (v847 != 0u);
+              p184 = v848;
             } else {
-              p184 = v850;
+              p184 = v846;
             }
             if p184 {
-              p185 = v838;
+              p185 = v834;
             } else {
-              p185 = v845;
+              p185 = v841;
             }
             p186 = p185;
           }
-          let v853 = 1.0f + p186;
-          let v854 = 0.5f * p182;
-          let v855 = v854 * v853;
-          p206 = v855;
+          let v849 = 1.0f + p186;
+          let v850 = 0.5f * p182;
+          let v851 = v850 * v849;
+          p206 = v851;
           p207 = true;
         }
         case 13u: {
-          let v856 = -p182;
-          let v857 = exp(v856);
-          let v858 = 1.0f + v857;
-          let v859 = p182 / v858;
-          p206 = v859;
+          let v852 = -p182;
+          let v853 = exp(v852);
+          let v854 = 1.0f + v853;
+          let v855 = p182 / v854;
+          p206 = v855;
           p207 = true;
         }
         case 14u: {
-          let v860 = v752 * p182;
-          let v861 = v860 + v753;
-          let v862 = min(1.0f, v861);
-          let v863 = max(0.0f, v862);
-          p206 = v863;
+          let v856 = v752 * p182;
+          let v857 = v856 + v753;
+          let v858 = min(1.0f, v857);
+          let v859 = max(0.0f, v858);
+          p206 = v859;
           p207 = true;
         }
         case 15u: {
-          let v864 = p182 / 6.0f;
-          let v865 = v864 + 0.5f;
-          let v866 = min(1.0f, v865);
-          let v867 = max(0.0f, v866);
-          let v868 = p182 * v867;
-          p206 = v868;
+          let v860 = p182 / 6.0f;
+          let v861 = v860 + 0.5f;
+          let v862 = min(1.0f, v861);
+          let v863 = max(0.0f, v862);
+          let v864 = p182 * v863;
+          p206 = v864;
           p207 = true;
         }
         case 16u: {
-          let v869 = max(p182, v752);
-          let v870 = min(v869, v753);
-          p206 = v870;
+          let v865 = max(p182, v752);
+          let v866 = min(v865, v753);
+          p206 = v866;
           p207 = true;
         }
         case 17u: {
-          let v871 = (p182 >= 0.0f);
-          if v871 {
+          let v867 = (p182 >= 0.0f);
+          if v867 {
             p183 = p182;
           } else {
-            let v872 = v752 * p182;
-            p183 = v872;
+            let v868 = v752 * p182;
+            p183 = v868;
           }
           p206 = p183;
           p207 = true;
@@ -1686,118 +1683,118 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
       p208 = p182;
       break;
     }
-    let v873 = bitcast<u32>(p208);
-    CO[(v254 * 4u) >> 2u] = v873;
+    let v869 = bitcast<u32>(p208);
+    CO[(v254 * 4u) >> 2u] = v869;
     return;
   }
-  let v874 = cp[6][0];
-  let v875 = v874 / 2u;
-  let v876 = v246 + v875;
-  let v877 = v876 * 2u;
-  let v878 = cp[0][0];
-  let v879 = v874 + v878;
-  let v880 = (v877 >= v879);
-  if v880 {
+  let v870 = cp[6][0];
+  let v871 = v870 / 2u;
+  let v872 = v246 + v871;
+  let v873 = v872 * 2u;
+  let v874 = cp[0][0];
+  let v875 = v870 + v874;
+  let v876 = (v873 >= v875);
+  if v876 {
     return;
   }
-  let v881 = v876 * 4u;
-  let v882 = v881 >> 2u;
-  let v883 = CO[(v882 * 4u) >> 2u];
+  let v877 = v872 * 4u;
+  let v878 = v877 >> 2u;
+  let v879 = CO[(v878 * 4u) >> 2u];
   p3 = f32();
-  p4 = v883;
+  p4 = v879;
   p5 = 0u;
   loop {
-    let v884 = (p5 < 2u);
-    if !(v884) {
+    let v880 = (p5 < 2u);
+    if !(v880) {
       break;
     }
-    let v885 = v877 + p5;
-    let v886 = i32(v885);
-    let v887 = i32(v874);
-    let v888 = v886 - v887;
-    let v889 = (v888 < 0i);
-    if v889 {
-      p6 = v889;
+    let v881 = v873 + p5;
+    let v882 = i32(v881);
+    let v883 = i32(v870);
+    let v884 = v882 - v883;
+    let v885 = (v884 < 0i);
+    if v885 {
+      p6 = v885;
     } else {
-      let v890 = i32(v878);
-      let v891 = (v888 >= v890);
-      p6 = v891;
+      let v886 = i32(v874);
+      let v887 = (v884 >= v886);
+      p6 = v887;
     }
     if p6 {
       p126 = p3;
       p127 = p4;
       continue;
     }
-    let v892 = u32(v888);
-    let v893 = cp[4][2];
-    let v894 = v892 % v893;
-    let v895 = v892 / v893;
-    let v896 = cp[4][1];
-    let v897 = v895 % v896;
-    let v898 = v895 / v896;
-    let v899 = cp[1][3];
-    let v900 = v898 % v899;
-    let v901 = v898 / v899;
-    let v902 = cp[0][2];
-    let v903 = (v902 == 0u);
-    if v903 {
-      let v904 = cp[1][0];
-      let v905 = cp[4][0];
-      let v906 = v904 / v905;
-      let v907 = v899 / v905;
-      let v908 = v900 / v907;
+    let v888 = u32(v884);
+    let v889 = cp[4][2];
+    let v890 = v888 % v889;
+    let v891 = v888 / v889;
+    let v892 = cp[4][1];
+    let v893 = v891 % v892;
+    let v894 = v891 / v892;
+    let v895 = cp[1][3];
+    let v896 = v894 % v895;
+    let v897 = v894 / v895;
+    let v898 = cp[0][2];
+    let v899 = (v898 == 0u);
+    if v899 {
+      let v900 = cp[1][0];
+      let v901 = cp[4][0];
+      let v902 = v900 / v901;
+      let v903 = v895 / v901;
+      let v904 = v896 / v903;
       p42 = 0.0f;
       p43 = 0.0f;
       p44 = 0u;
       p45 = 0u;
       loop {
-        let v909 = (p45 < v906);
-        if !(v909) {
+        let v905 = (p45 < v902);
+        if !(v905) {
           break;
         }
-        let v910 = cp[5][0];
-        let v911 = v901 * v904;
-        let v912 = v908 * v906;
-        let v913 = v911 + v912;
-        let v914 = v913 + p45;
-        let v915 = cp[1][1];
-        let v916 = v914 * v915;
-        let v917 = cp[1][2];
-        let v918 = v916 * v917;
-        let v919 = v910 + v918;
-        let v920 = cp[5][1];
-        let v921 = v900 * v906;
-        let v922 = v921 + p45;
-        let v923 = cp[2][0];
-        let v924 = v922 * v923;
-        let v925 = cp[2][1];
-        let v926 = v924 * v925;
-        let v927 = v920 + v926;
+        let v906 = cp[5][0];
+        let v907 = v897 * v900;
+        let v908 = v904 * v902;
+        let v909 = v907 + v908;
+        let v910 = v909 + p45;
+        let v911 = cp[1][1];
+        let v912 = v910 * v911;
+        let v913 = cp[1][2];
+        let v914 = v912 * v913;
+        let v915 = v906 + v914;
+        let v916 = cp[5][1];
+        let v917 = v896 * v902;
+        let v918 = v917 + p45;
+        let v919 = cp[2][0];
+        let v920 = v918 * v919;
+        let v921 = cp[2][1];
+        let v922 = v920 * v921;
+        let v923 = v916 + v922;
         p88 = p42;
         p89 = p43;
         p90 = p44;
         p91 = 0u;
         loop {
-          let v928 = (p91 < v923);
-          if !(v928) {
+          let v924 = (p91 < v919);
+          if !(v924) {
             break;
           }
-          let v929 = cp[2][2];
-          let v930 = v897 * v929;
-          let v931 = cp[3][0];
-          let v932 = p91 * v931;
-          let v933 = v930 + v932;
-          let v934 = i32(v933);
-          let v935 = cp[3][2];
-          let v936 = i32(v935);
-          let v937 = v934 - v936;
-          let v938 = (v937 < 0i);
-          if v938 {
-            p92 = v938;
+          let v925 = cp[2][2];
+          let v926 = v893 * v925;
+          let v927 = cp[3][0];
+          let v928 = p91 * v927;
+          let v929 = v926 + v928;
+          let v930 = i32(v929);
+          let v931 = cp[3][2];
+          let v932 = i32(v931);
+          let v933 = v930 - v932;
+          let v934 = (v933 < 0i);
+          if v934 {
+            p92 = v934;
           } else {
-            let v939 = i32(v915);
-            let v940 = (v937 >= v939);
-            p92 = v940;
+            let v935 = i32(v911);
+            let v936 = (v933 >= v935);
+            p92 = v936;
           }
           if p92 {
             p116 = p88;
@@ -1810,26 +1807,26 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
           p95 = p90;
           p96 = 0u;
           loop {
-            let v941 = (p96 < v925);
-            if !(v941) {
+            let v937 = (p96 < v921);
+            if !(v937) {
               break;
             }
-            let v942 = cp[2][3];
-            let v943 = v894 * v942;
-            let v944 = cp[3][1];
-            let v945 = p96 * v944;
-            let v946 = v943 + v945;
-            let v947 = i32(v946);
-            let v948 = cp[3][3];
-            let v949 = i32(v948);
-            let v950 = v947 - v949;
-            let v951 = (v950 < 0i);
-            if v951 {
-              p97 = v951;
+            let v938 = cp[2][3];
+            let v939 = v890 * v938;
+            let v940 = cp[3][1];
+            let v941 = p96 * v940;
+            let v942 = v939 + v941;
+            let v943 = i32(v942);
+            let v944 = cp[3][3];
+            let v945 = i32(v944);
+            let v946 = v943 - v945;
+            let v947 = (v946 < 0i);
+            if v947 {
+              p97 = v947;
             } else {
-              let v952 = i32(v917);
-              let v953 = (v950 >= v952);
-              p97 = v953;
+              let v948 = i32(v913);
+              let v949 = (v946 >= v948);
+              p97 = v949;
             }
             if p97 {
               p113 = p93;
@@ -1837,36 +1834,36 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
               p115 = p95;
               continue;
             }
-            let v954 = u32(v937);
-            let v955 = v954 * v917;
-            let v956 = v919 + v955;
-            let v957 = u32(v950);
-            let v958 = v956 + v957;
+            let v950 = u32(v933);
+            let v951 = v950 * v913;
+            let v952 = v915 + v951;
+            let v953 = u32(v946);
+            let v954 = v952 + v953;
             loop {
-              v959 = (v247 == 1u);
-              if v959 {
-                p98 = v959;
+              v955 = (v247 == 1u);
+              if v955 {
+                p98 = v955;
               } else {
-                let v960 = (v247 == 2u);
-                p98 = v960;
+                let v956 = (v247 == 2u);
+                p98 = v956;
               }
               if p98 {
                 p100 = 2u;
                 break;
               }
-              let v961 = (v247 == 6u);
-              if v961 {
-                p99 = v961;
+              let v957 = (v247 == 6u);
+              if v957 {
+                p99 = v957;
               } else {
-                let v962 = (v247 == 7u);
-                p99 = v962;
+                let v958 = (v247 == 7u);
+                p99 = v958;
               }
               if p99 {
                 p100 = 1u;
                 break;
               }
-              let v963 = (v247 == 5u);
-              if v963 {
+              let v959 = (v247 == 5u);
+              if v959 {
                 p100 = 8u;
                 break;
               }
@@ -1874,123 +1871,123 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
               break;
             }
             loop {
-              let v964 = (p100 == 4u);
+              let v960 = (p100 == 4u);
+              if v960 {
+                let v961 = v954 * 4u;
+                let v962 = v961 >> 2u;
+                let v963 = CX[(v962 * 4u) >> 2u];
+                p101 = v963;
+                break;
+              }
+              let v964 = (p100 == 2u);
               if v964 {
-                let v965 = v958 * 4u;
-                let v966 = v965 >> 2u;
-                let v967 = CX[(v966 * 4u) >> 2u];
-                p101 = v967;
+                let v965 = v954 >> 1u;
+                let v966 = v965 * 4u;
+                let v967 = v966 >> 2u;
+                let v968 = CX[(v967 * 4u) >> 2u];
+                let v969 = v954 & 1u;
+                let v970 = v969 * 16u;
+                let v971 = v970 & 31u;
+                let v972 = v968 >> v971;
+                let v973 = v972 & 65535u;
+                p101 = v973;
                 break;
               }
-              let v968 = (p100 == 2u);
-              if v968 {
-                let v969 = v958 >> 1u;
-                let v970 = v969 * 4u;
-                let v971 = v970 >> 2u;
-                let v972 = CX[(v971 * 4u) >> 2u];
-                let v973 = v958 & 1u;
-                let v974 = v973 * 16u;
-                let v975 = v974 & 31u;
-                let v976 = v972 >> v975;
-                let v977 = v976 & 65535u;
-                p101 = v977;
-                break;
-              }
-              let v978 = v958 >> 2u;
-              let v979 = v978 * 4u;
-              let v980 = v979 >> 2u;
-              let v981 = CX[(v980 * 4u) >> 2u];
-              let v982 = v958 & 3u;
-              let v983 = v982 * 8u;
-              let v984 = v983 & 31u;
-              let v985 = v981 >> v984;
-              let v986 = v985 & 255u;
-              p101 = v986;
+              let v974 = v954 >> 2u;
+              let v975 = v974 * 4u;
+              let v976 = v975 >> 2u;
+              let v977 = CX[(v976 * 4u) >> 2u];
+              let v978 = v954 & 3u;
+              let v979 = v978 * 8u;
+              let v980 = v979 & 31u;
+              let v981 = v977 >> v980;
+              let v982 = v981 & 255u;
+              p101 = v982;
               break;
             }
             loop {
-              if v959 {
+              if v955 {
                 loop {
-                  let v987 = p101 & 32768u;
-                  let v988 = v987 << 16u;
-                  let v989 = p101 >> 10u;
-                  let v990 = v989 & 31u;
-                  let v991 = p101 & 1023u;
-                  let v992 = (v990 == 31u);
-                  if v992 {
-                    let v993 = v988 | 2139095040u;
-                    let v994 = v991 << 13u;
-                    let v995 = v993 | v994;
-                    let v996 = bitcast<f32>(v995);
-                    p102 = v996;
+                  let v983 = p101 & 32768u;
+                  let v984 = v983 << 16u;
+                  let v985 = p101 >> 10u;
+                  let v986 = v985 & 31u;
+                  let v987 = p101 & 1023u;
+                  let v988 = (v986 == 31u);
+                  if v988 {
+                    let v989 = v984 | 2139095040u;
+                    let v990 = v987 << 13u;
+                    let v991 = v989 | v990;
+                    let v992 = bitcast<f32>(v991);
+                    p102 = v992;
                     break;
                   }
-                  let v997 = (v990 == 0u);
-                  if v997 {
-                    let v998 = (v991 == 0u);
-                    if v998 {
-                      let v999 = bitcast<f32>(v988);
-                      p102 = v999;
+                  let v993 = (v986 == 0u);
+                  if v993 {
+                    let v994 = (v987 == 0u);
+                    if v994 {
+                      let v995 = bitcast<f32>(v984);
+                      p102 = v995;
                       break;
                     }
-                    let v1000 = f32(v991);
-                    let v1001 = v1000 * 5.9604645E-8f;
-                    let v1002 = bitcast<u32>(v1001);
-                    let v1003 = v1002 | v988;
-                    let v1004 = bitcast<f32>(v1003);
-                    p102 = v1004;
+                    let v996 = f32(v987);
+                    let v997 = v996 * 5.9604645E-8f;
+                    let v998 = bitcast<u32>(v997);
+                    let v999 = v998 | v984;
+                    let v1000 = bitcast<f32>(v999);
+                    p102 = v1000;
                     break;
                   }
-                  let v1005 = v990 + 112u;
-                  let v1006 = v1005 << 23u;
-                  let v1007 = v988 | v1006;
-                  let v1008 = v991 << 13u;
-                  let v1009 = v1007 | v1008;
-                  let v1010 = bitcast<f32>(v1009);
-                  p102 = v1010;
+                  let v1001 = v986 + 112u;
+                  let v1002 = v1001 << 23u;
+                  let v1003 = v984 | v1002;
+                  let v1004 = v987 << 13u;
+                  let v1005 = v1003 | v1004;
+                  let v1006 = bitcast<f32>(v1005);
+                  p102 = v1006;
                   break;
                 }
                 p103 = p102;
                 break;
               }
-              let v1011 = (v247 == 2u);
-              if v1011 {
-                let v1012 = p101 << 16u;
-                let v1013 = bitcast<f32>(v1012);
-                p103 = v1013;
+              let v1007 = (v247 == 2u);
+              if v1007 {
+                let v1008 = p101 << 16u;
+                let v1009 = bitcast<f32>(v1008);
+                p103 = v1009;
                 break;
               }
-              let v1014 = bitcast<f32>(p101);
-              p103 = v1014;
+              let v1010 = bitcast<f32>(p101);
+              p103 = v1010;
               break;
             }
-            let v1015 = p91 * v925;
-            let v1016 = v927 + v1015;
-            let v1017 = v1016 + p96;
+            let v1011 = p91 * v921;
+            let v1012 = v923 + v1011;
+            let v1013 = v1012 + p96;
             loop {
-              if v959 {
-                p104 = v959;
+              if v955 {
+                p104 = v955;
               } else {
-                let v1018 = (v247 == 2u);
-                p104 = v1018;
+                let v1014 = (v247 == 2u);
+                p104 = v1014;
               }
               if p104 {
                 p106 = 2u;
                 break;
               }
-              let v1019 = (v247 == 6u);
-              if v1019 {
-                p105 = v1019;
+              let v1015 = (v247 == 6u);
+              if v1015 {
+                p105 = v1015;
               } else {
-                let v1020 = (v247 == 7u);
-                p105 = v1020;
+                let v1016 = (v247 == 7u);
+                p105 = v1016;
               }
               if p105 {
                 p106 = 1u;
                 break;
               }
-              let v1021 = (v247 == 5u);
-              if v1021 {
+              let v1017 = (v247 == 5u);
+              if v1017 {
                 p106 = 8u;
                 break;
               }
@@ -1998,201 +1995,201 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
               break;
             }
             loop {
-              let v1022 = (p106 == 4u);
+              let v1018 = (p106 == 4u);
+              if v1018 {
+                let v1019 = v1013 * 4u;
+                let v1020 = v1019 >> 2u;
+                let v1021 = CW[(v1020 * 4u) >> 2u];
+                p107 = v1021;
+                break;
+              }
+              let v1022 = (p106 == 2u);
               if v1022 {
-                let v1023 = v1017 * 4u;
-                let v1024 = v1023 >> 2u;
-                let v1025 = CW[(v1024 * 4u) >> 2u];
-                p107 = v1025;
+                let v1023 = v1013 >> 1u;
+                let v1024 = v1023 * 4u;
+                let v1025 = v1024 >> 2u;
+                let v1026 = CW[(v1025 * 4u) >> 2u];
+                let v1027 = v1013 & 1u;
+                let v1028 = v1027 * 16u;
+                let v1029 = v1028 & 31u;
+                let v1030 = v1026 >> v1029;
+                let v1031 = v1030 & 65535u;
+                p107 = v1031;
                 break;
               }
-              let v1026 = (p106 == 2u);
-              if v1026 {
-                let v1027 = v1017 >> 1u;
-                let v1028 = v1027 * 4u;
-                let v1029 = v1028 >> 2u;
-                let v1030 = CW[(v1029 * 4u) >> 2u];
-                let v1031 = v1017 & 1u;
-                let v1032 = v1031 * 16u;
-                let v1033 = v1032 & 31u;
-                let v1034 = v1030 >> v1033;
-                let v1035 = v1034 & 65535u;
-                p107 = v1035;
-                break;
-              }
-              let v1036 = v1017 >> 2u;
-              let v1037 = v1036 * 4u;
-              let v1038 = v1037 >> 2u;
-              let v1039 = CW[(v1038 * 4u) >> 2u];
-              let v1040 = v1017 & 3u;
-              let v1041 = v1040 * 8u;
-              let v1042 = v1041 & 31u;
-              let v1043 = v1039 >> v1042;
-              let v1044 = v1043 & 255u;
-              p107 = v1044;
+              let v1032 = v1013 >> 2u;
+              let v1033 = v1032 * 4u;
+              let v1034 = v1033 >> 2u;
+              let v1035 = CW[(v1034 * 4u) >> 2u];
+              let v1036 = v1013 & 3u;
+              let v1037 = v1036 * 8u;
+              let v1038 = v1037 & 31u;
+              let v1039 = v1035 >> v1038;
+              let v1040 = v1039 & 255u;
+              p107 = v1040;
               break;
             }
             loop {
-              if v959 {
+              if v955 {
                 loop {
-                  let v1045 = p107 & 32768u;
-                  let v1046 = v1045 << 16u;
-                  let v1047 = p107 >> 10u;
-                  let v1048 = v1047 & 31u;
-                  let v1049 = p107 & 1023u;
-                  let v1050 = (v1048 == 31u);
-                  if v1050 {
-                    let v1051 = v1046 | 2139095040u;
-                    let v1052 = v1049 << 13u;
-                    let v1053 = v1051 | v1052;
-                    let v1054 = bitcast<f32>(v1053);
-                    p108 = v1054;
+                  let v1041 = p107 & 32768u;
+                  let v1042 = v1041 << 16u;
+                  let v1043 = p107 >> 10u;
+                  let v1044 = v1043 & 31u;
+                  let v1045 = p107 & 1023u;
+                  let v1046 = (v1044 == 31u);
+                  if v1046 {
+                    let v1047 = v1042 | 2139095040u;
+                    let v1048 = v1045 << 13u;
+                    let v1049 = v1047 | v1048;
+                    let v1050 = bitcast<f32>(v1049);
+                    p108 = v1050;
                     break;
                   }
-                  let v1055 = (v1048 == 0u);
-                  if v1055 {
-                    let v1056 = (v1049 == 0u);
-                    if v1056 {
-                      let v1057 = bitcast<f32>(v1046);
-                      p108 = v1057;
+                  let v1051 = (v1044 == 0u);
+                  if v1051 {
+                    let v1052 = (v1045 == 0u);
+                    if v1052 {
+                      let v1053 = bitcast<f32>(v1042);
+                      p108 = v1053;
                       break;
                     }
-                    let v1058 = f32(v1049);
-                    let v1059 = v1058 * 5.9604645E-8f;
-                    let v1060 = bitcast<u32>(v1059);
-                    let v1061 = v1060 | v1046;
-                    let v1062 = bitcast<f32>(v1061);
-                    p108 = v1062;
+                    let v1054 = f32(v1045);
+                    let v1055 = v1054 * 5.9604645E-8f;
+                    let v1056 = bitcast<u32>(v1055);
+                    let v1057 = v1056 | v1042;
+                    let v1058 = bitcast<f32>(v1057);
+                    p108 = v1058;
                     break;
                   }
-                  let v1063 = v1048 + 112u;
-                  let v1064 = v1063 << 23u;
-                  let v1065 = v1046 | v1064;
-                  let v1066 = v1049 << 13u;
-                  let v1067 = v1065 | v1066;
-                  let v1068 = bitcast<f32>(v1067);
-                  p108 = v1068;
+                  let v1059 = v1044 + 112u;
+                  let v1060 = v1059 << 23u;
+                  let v1061 = v1042 | v1060;
+                  let v1062 = v1045 << 13u;
+                  let v1063 = v1061 | v1062;
+                  let v1064 = bitcast<f32>(v1063);
+                  p108 = v1064;
                   break;
                 }
                 p109 = p108;
                 break;
               }
-              let v1069 = (v247 == 2u);
-              if v1069 {
-                let v1070 = p107 << 16u;
-                let v1071 = bitcast<f32>(v1070);
-                p109 = v1071;
+              let v1065 = (v247 == 2u);
+              if v1065 {
+                let v1066 = p107 << 16u;
+                let v1067 = bitcast<f32>(v1066);
+                p109 = v1067;
                 break;
               }
-              let v1072 = bitcast<f32>(p107);
-              p109 = v1072;
+              let v1068 = bitcast<f32>(p107);
+              p109 = v1068;
               break;
             }
-            let v1073 = p103 * p109;
-            let v1074 = p94 + v1073;
-            let v1075 = p95 + 1u;
-            let v1076 = (v1075 == 32u);
-            if v1076 {
-              let v1077 = p93 + v1074;
-              p110 = v1077;
+            let v1069 = p103 * p109;
+            let v1070 = p94 + v1069;
+            let v1071 = p95 + 1u;
+            let v1072 = (v1071 == 32u);
+            if v1072 {
+              let v1073 = p93 + v1070;
+              p110 = v1073;
               p111 = 0.0f;
               p112 = 0u;
             } else {
               p110 = p93;
-              p111 = v1074;
-              p112 = v1075;
+              p111 = v1070;
+              p112 = v1071;
             }
             p113 = p110;
             p114 = p111;
             p115 = p112;
             continuing {
-              v1078 = p96 + 1u;
+              v1074 = p96 + 1u;
               p93 = p113;
               p94 = p114;
               p95 = p115;
-              p96 = v1078;
+              p96 = v1074;
             }
           }
           p116 = p93;
           p117 = p94;
           p118 = p95;
           continuing {
-            v1079 = p91 + 1u;
+            v1075 = p91 + 1u;
             p88 = p116;
             p89 = p117;
             p90 = p118;
-            p91 = v1079;
+            p91 = v1075;
           }
         }
         continuing {
-          let v1080 = p45 + 1u;
+          let v1076 = p45 + 1u;
           p42 = p88;
           p43 = p89;
           p44 = p90;
-          p45 = v1080;
+          p45 = v1076;
         }
       }
       p46 = p42;
       p47 = p43;
     } else {
-      let v1081 = cp[1][0];
-      let v1082 = cp[4][0];
-      let v1083 = v1081 / v1082;
-      let v1084 = v899 / v1082;
-      let v1085 = v900 / v1084;
-      let v1086 = v900 % v1084;
+      let v1077 = cp[1][0];
+      let v1078 = cp[4][0];
+      let v1079 = v1077 / v1078;
+      let v1080 = v895 / v1078;
+      let v1081 = v896 / v1080;
+      let v1082 = v896 % v1080;
       p7 = 0.0f;
       p8 = 0.0f;
       p9 = 0u;
       p10 = 0u;
       loop {
-        let v1087 = (p10 < v1083);
-        if !(v1087) {
+        let v1083 = (p10 < v1079);
+        if !(v1083) {
           break;
         }
-        let v1088 = v1085 * v1083;
-        let v1089 = v1088 + p10;
-        let v1090 = cp[5][0];
-        let v1091 = v901 * v1081;
-        let v1092 = v1091 + v1089;
-        let v1093 = cp[1][1];
-        let v1094 = v1092 * v1093;
-        let v1095 = cp[1][2];
-        let v1096 = v1094 * v1095;
-        let v1097 = v1090 + v1096;
-        let v1098 = cp[5][1];
-        let v1099 = v1089 * v1084;
-        let v1100 = v1099 + v1086;
-        let v1101 = cp[2][0];
-        let v1102 = v1100 * v1101;
-        let v1103 = cp[2][1];
-        let v1104 = v1102 * v1103;
-        let v1105 = v1098 + v1104;
+        let v1084 = v1081 * v1079;
+        let v1085 = v1084 + p10;
+        let v1086 = cp[5][0];
+        let v1087 = v897 * v1077;
+        let v1088 = v1087 + v1085;
+        let v1089 = cp[1][1];
+        let v1090 = v1088 * v1089;
+        let v1091 = cp[1][2];
+        let v1092 = v1090 * v1091;
+        let v1093 = v1086 + v1092;
+        let v1094 = cp[5][1];
+        let v1095 = v1085 * v1080;
+        let v1096 = v1095 + v1082;
+        let v1097 = cp[2][0];
+        let v1098 = v1096 * v1097;
+        let v1099 = cp[2][1];
+        let v1100 = v1098 * v1099;
+        let v1101 = v1094 + v1100;
         p11 = p7;
         p12 = p8;
         p13 = p9;
         p14 = 0u;
         loop {
-          let v1106 = (p14 < v1101);
-          if !(v1106) {
+          let v1102 = (p14 < v1097);
+          if !(v1102) {
             break;
           }
-          let v1107 = cp[3][2];
-          let v1108 = v897 + v1107;
-          let v1109 = i32(v1108);
-          let v1110 = cp[3][0];
-          let v1111 = p14 * v1110;
-          let v1112 = i32(v1111);
-          let v1113 = v1109 - v1112;
-          let v1114 = (v1113 < 0i);
-          if v1114 {
-            p15 = v1114;
+          let v1103 = cp[3][2];
+          let v1104 = v893 + v1103;
+          let v1105 = i32(v1104);
+          let v1106 = cp[3][0];
+          let v1107 = p14 * v1106;
+          let v1108 = i32(v1107);
+          let v1109 = v1105 - v1108;
+          let v1110 = (v1109 < 0i);
+          if v1110 {
+            p15 = v1110;
           } else {
-            let v1115 = u32(v1113);
-            let v1116 = cp[2][2];
-            let v1117 = v1115 % v1116;
-            let v1118 = (v1117 != 0u);
-            p15 = v1118;
+            let v1111 = u32(v1109);
+            let v1112 = cp[2][2];
+            let v1113 = v1111 % v1112;
+            let v1114 = (v1113 != 0u);
+            p15 = v1114;
           }
           if p15 {
             p39 = p11;
@@ -2200,11 +2197,11 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
             p41 = p13;
             continue;
           }
-          let v1119 = u32(v1113);
-          let v1120 = cp[2][2];
-          let v1121 = v1119 / v1120;
-          let v1122 = (v1121 >= v1093);
-          if v1122 {
+          let v1115 = u32(v1109);
+          let v1116 = cp[2][2];
+          let v1117 = v1115 / v1116;
+          let v1118 = (v1117 >= v1089);
+          if v1118 {
             p39 = p11;
             p40 = p12;
             p41 = p13;
@@ -2215,26 +2212,26 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
           p18 = p13;
           p19 = 0u;
           loop {
-            let v1123 = (p19 < v1103);
-            if !(v1123) {
+            let v1119 = (p19 < v1099);
+            if !(v1119) {
               break;
             }
-            let v1124 = cp[3][3];
-            let v1125 = v894 + v1124;
-            let v1126 = i32(v1125);
-            let v1127 = cp[3][1];
-            let v1128 = p19 * v1127;
-            let v1129 = i32(v1128);
-            let v1130 = v1126 - v1129;
-            let v1131 = (v1130 < 0i);
-            if v1131 {
-              p20 = v1131;
+            let v1120 = cp[3][3];
+            let v1121 = v890 + v1120;
+            let v1122 = i32(v1121);
+            let v1123 = cp[3][1];
+            let v1124 = p19 * v1123;
+            let v1125 = i32(v1124);
+            let v1126 = v1122 - v1125;
+            let v1127 = (v1126 < 0i);
+            if v1127 {
+              p20 = v1127;
             } else {
-              let v1132 = u32(v1130);
-              let v1133 = cp[2][3];
-              let v1134 = v1132 % v1133;
-              let v1135 = (v1134 != 0u);
-              p20 = v1135;
+              let v1128 = u32(v1126);
+              let v1129 = cp[2][3];
+              let v1130 = v1128 % v1129;
+              let v1131 = (v1130 != 0u);
+              p20 = v1131;
             }
             if p20 {
               p36 = p16;
@@ -2242,44 +2239,44 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
               p38 = p18;
               continue;
             }
-            let v1136 = u32(v1130);
-            let v1137 = cp[2][3];
-            let v1138 = v1136 / v1137;
-            let v1139 = (v1138 >= v1095);
-            if v1139 {
+            let v1132 = u32(v1126);
+            let v1133 = cp[2][3];
+            let v1134 = v1132 / v1133;
+            let v1135 = (v1134 >= v1091);
+            if v1135 {
               p36 = p16;
               p37 = p17;
               p38 = p18;
               continue;
             }
-            let v1140 = v1121 * v1095;
-            let v1141 = v1097 + v1140;
-            let v1142 = v1141 + v1138;
+            let v1136 = v1117 * v1091;
+            let v1137 = v1093 + v1136;
+            let v1138 = v1137 + v1134;
             loop {
-              v1143 = (v247 == 1u);
-              if v1143 {
-                p21 = v1143;
+              v1139 = (v247 == 1u);
+              if v1139 {
+                p21 = v1139;
               } else {
-                let v1144 = (v247 == 2u);
-                p21 = v1144;
+                let v1140 = (v247 == 2u);
+                p21 = v1140;
               }
               if p21 {
                 p23 = 2u;
                 break;
               }
-              let v1145 = (v247 == 6u);
-              if v1145 {
-                p22 = v1145;
+              let v1141 = (v247 == 6u);
+              if v1141 {
+                p22 = v1141;
               } else {
-                let v1146 = (v247 == 7u);
-                p22 = v1146;
+                let v1142 = (v247 == 7u);
+                p22 = v1142;
               }
               if p22 {
                 p23 = 1u;
                 break;
               }
-              let v1147 = (v247 == 5u);
-              if v1147 {
+              let v1143 = (v247 == 5u);
+              if v1143 {
                 p23 = 8u;
                 break;
               }
@@ -2287,123 +2284,123 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
               break;
             }
             loop {
-              let v1148 = (p23 == 4u);
+              let v1144 = (p23 == 4u);
+              if v1144 {
+                let v1145 = v1138 * 4u;
+                let v1146 = v1145 >> 2u;
+                let v1147 = CX[(v1146 * 4u) >> 2u];
+                p24 = v1147;
+                break;
+              }
+              let v1148 = (p23 == 2u);
               if v1148 {
-                let v1149 = v1142 * 4u;
-                let v1150 = v1149 >> 2u;
-                let v1151 = CX[(v1150 * 4u) >> 2u];
-                p24 = v1151;
+                let v1149 = v1138 >> 1u;
+                let v1150 = v1149 * 4u;
+                let v1151 = v1150 >> 2u;
+                let v1152 = CX[(v1151 * 4u) >> 2u];
+                let v1153 = v1138 & 1u;
+                let v1154 = v1153 * 16u;
+                let v1155 = v1154 & 31u;
+                let v1156 = v1152 >> v1155;
+                let v1157 = v1156 & 65535u;
+                p24 = v1157;
                 break;
               }
-              let v1152 = (p23 == 2u);
-              if v1152 {
-                let v1153 = v1142 >> 1u;
-                let v1154 = v1153 * 4u;
-                let v1155 = v1154 >> 2u;
-                let v1156 = CX[(v1155 * 4u) >> 2u];
-                let v1157 = v1142 & 1u;
-                let v1158 = v1157 * 16u;
-                let v1159 = v1158 & 31u;
-                let v1160 = v1156 >> v1159;
-                let v1161 = v1160 & 65535u;
-                p24 = v1161;
-                break;
-              }
-              let v1162 = v1142 >> 2u;
-              let v1163 = v1162 * 4u;
-              let v1164 = v1163 >> 2u;
-              let v1165 = CX[(v1164 * 4u) >> 2u];
-              let v1166 = v1142 & 3u;
-              let v1167 = v1166 * 8u;
-              let v1168 = v1167 & 31u;
-              let v1169 = v1165 >> v1168;
-              let v1170 = v1169 & 255u;
-              p24 = v1170;
+              let v1158 = v1138 >> 2u;
+              let v1159 = v1158 * 4u;
+              let v1160 = v1159 >> 2u;
+              let v1161 = CX[(v1160 * 4u) >> 2u];
+              let v1162 = v1138 & 3u;
+              let v1163 = v1162 * 8u;
+              let v1164 = v1163 & 31u;
+              let v1165 = v1161 >> v1164;
+              let v1166 = v1165 & 255u;
+              p24 = v1166;
               break;
             }
             loop {
-              if v1143 {
+              if v1139 {
                 loop {
-                  let v1171 = p24 & 32768u;
-                  let v1172 = v1171 << 16u;
-                  let v1173 = p24 >> 10u;
-                  let v1174 = v1173 & 31u;
-                  let v1175 = p24 & 1023u;
-                  let v1176 = (v1174 == 31u);
-                  if v1176 {
-                    let v1177 = v1172 | 2139095040u;
-                    let v1178 = v1175 << 13u;
-                    let v1179 = v1177 | v1178;
-                    let v1180 = bitcast<f32>(v1179);
-                    p25 = v1180;
+                  let v1167 = p24 & 32768u;
+                  let v1168 = v1167 << 16u;
+                  let v1169 = p24 >> 10u;
+                  let v1170 = v1169 & 31u;
+                  let v1171 = p24 & 1023u;
+                  let v1172 = (v1170 == 31u);
+                  if v1172 {
+                    let v1173 = v1168 | 2139095040u;
+                    let v1174 = v1171 << 13u;
+                    let v1175 = v1173 | v1174;
+                    let v1176 = bitcast<f32>(v1175);
+                    p25 = v1176;
                     break;
                   }
-                  let v1181 = (v1174 == 0u);
-                  if v1181 {
-                    let v1182 = (v1175 == 0u);
-                    if v1182 {
-                      let v1183 = bitcast<f32>(v1172);
-                      p25 = v1183;
+                  let v1177 = (v1170 == 0u);
+                  if v1177 {
+                    let v1178 = (v1171 == 0u);
+                    if v1178 {
+                      let v1179 = bitcast<f32>(v1168);
+                      p25 = v1179;
                       break;
                     }
-                    let v1184 = f32(v1175);
-                    let v1185 = v1184 * 5.9604645E-8f;
-                    let v1186 = bitcast<u32>(v1185);
-                    let v1187 = v1186 | v1172;
-                    let v1188 = bitcast<f32>(v1187);
-                    p25 = v1188;
+                    let v1180 = f32(v1171);
+                    let v1181 = v1180 * 5.9604645E-8f;
+                    let v1182 = bitcast<u32>(v1181);
+                    let v1183 = v1182 | v1168;
+                    let v1184 = bitcast<f32>(v1183);
+                    p25 = v1184;
                     break;
                   }
-                  let v1189 = v1174 + 112u;
-                  let v1190 = v1189 << 23u;
-                  let v1191 = v1172 | v1190;
-                  let v1192 = v1175 << 13u;
-                  let v1193 = v1191 | v1192;
-                  let v1194 = bitcast<f32>(v1193);
-                  p25 = v1194;
+                  let v1185 = v1170 + 112u;
+                  let v1186 = v1185 << 23u;
+                  let v1187 = v1168 | v1186;
+                  let v1188 = v1171 << 13u;
+                  let v1189 = v1187 | v1188;
+                  let v1190 = bitcast<f32>(v1189);
+                  p25 = v1190;
                   break;
                 }
                 p26 = p25;
                 break;
               }
-              let v1195 = (v247 == 2u);
-              if v1195 {
-                let v1196 = p24 << 16u;
-                let v1197 = bitcast<f32>(v1196);
-                p26 = v1197;
+              let v1191 = (v247 == 2u);
+              if v1191 {
+                let v1192 = p24 << 16u;
+                let v1193 = bitcast<f32>(v1192);
+                p26 = v1193;
                 break;
               }
-              let v1198 = bitcast<f32>(p24);
-              p26 = v1198;
+              let v1194 = bitcast<f32>(p24);
+              p26 = v1194;
               break;
             }
-            let v1199 = p14 * v1103;
-            let v1200 = v1105 + v1199;
-            let v1201 = v1200 + p19;
+            let v1195 = p14 * v1099;
+            let v1196 = v1101 + v1195;
+            let v1197 = v1196 + p19;
             loop {
-              if v1143 {
-                p27 = v1143;
+              if v1139 {
+                p27 = v1139;
               } else {
-                let v1202 = (v247 == 2u);
-                p27 = v1202;
+                let v1198 = (v247 == 2u);
+                p27 = v1198;
               }
               if p27 {
                 p29 = 2u;
                 break;
               }
-              let v1203 = (v247 == 6u);
-              if v1203 {
-                p28 = v1203;
+              let v1199 = (v247 == 6u);
+              if v1199 {
+                p28 = v1199;
               } else {
-                let v1204 = (v247 == 7u);
-                p28 = v1204;
+                let v1200 = (v247 == 7u);
+                p28 = v1200;
               }
               if p28 {
                 p29 = 1u;
                 break;
               }
-              let v1205 = (v247 == 5u);
-              if v1205 {
+              let v1201 = (v247 == 5u);
+              if v1201 {
                 p29 = 8u;
                 break;
               }
@@ -2411,175 +2408,175 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
               break;
             }
             loop {
-              let v1206 = (p29 == 4u);
+              let v1202 = (p29 == 4u);
+              if v1202 {
+                let v1203 = v1197 * 4u;
+                let v1204 = v1203 >> 2u;
+                let v1205 = CW[(v1204 * 4u) >> 2u];
+                p30 = v1205;
+                break;
+              }
+              let v1206 = (p29 == 2u);
               if v1206 {
-                let v1207 = v1201 * 4u;
-                let v1208 = v1207 >> 2u;
-                let v1209 = CW[(v1208 * 4u) >> 2u];
-                p30 = v1209;
+                let v1207 = v1197 >> 1u;
+                let v1208 = v1207 * 4u;
+                let v1209 = v1208 >> 2u;
+                let v1210 = CW[(v1209 * 4u) >> 2u];
+                let v1211 = v1197 & 1u;
+                let v1212 = v1211 * 16u;
+                let v1213 = v1212 & 31u;
+                let v1214 = v1210 >> v1213;
+                let v1215 = v1214 & 65535u;
+                p30 = v1215;
                 break;
               }
-              let v1210 = (p29 == 2u);
-              if v1210 {
-                let v1211 = v1201 >> 1u;
-                let v1212 = v1211 * 4u;
-                let v1213 = v1212 >> 2u;
-                let v1214 = CW[(v1213 * 4u) >> 2u];
-                let v1215 = v1201 & 1u;
-                let v1216 = v1215 * 16u;
-                let v1217 = v1216 & 31u;
-                let v1218 = v1214 >> v1217;
-                let v1219 = v1218 & 65535u;
-                p30 = v1219;
-                break;
-              }
-              let v1220 = v1201 >> 2u;
-              let v1221 = v1220 * 4u;
-              let v1222 = v1221 >> 2u;
-              let v1223 = CW[(v1222 * 4u) >> 2u];
-              let v1224 = v1201 & 3u;
-              let v1225 = v1224 * 8u;
-              let v1226 = v1225 & 31u;
-              let v1227 = v1223 >> v1226;
-              let v1228 = v1227 & 255u;
-              p30 = v1228;
+              let v1216 = v1197 >> 2u;
+              let v1217 = v1216 * 4u;
+              let v1218 = v1217 >> 2u;
+              let v1219 = CW[(v1218 * 4u) >> 2u];
+              let v1220 = v1197 & 3u;
+              let v1221 = v1220 * 8u;
+              let v1222 = v1221 & 31u;
+              let v1223 = v1219 >> v1222;
+              let v1224 = v1223 & 255u;
+              p30 = v1224;
               break;
             }
             loop {
-              if v1143 {
+              if v1139 {
                 loop {
-                  let v1229 = p30 & 32768u;
-                  let v1230 = v1229 << 16u;
-                  let v1231 = p30 >> 10u;
-                  let v1232 = v1231 & 31u;
-                  let v1233 = p30 & 1023u;
-                  let v1234 = (v1232 == 31u);
-                  if v1234 {
-                    let v1235 = v1230 | 2139095040u;
-                    let v1236 = v1233 << 13u;
-                    let v1237 = v1235 | v1236;
-                    let v1238 = bitcast<f32>(v1237);
-                    p31 = v1238;
+                  let v1225 = p30 & 32768u;
+                  let v1226 = v1225 << 16u;
+                  let v1227 = p30 >> 10u;
+                  let v1228 = v1227 & 31u;
+                  let v1229 = p30 & 1023u;
+                  let v1230 = (v1228 == 31u);
+                  if v1230 {
+                    let v1231 = v1226 | 2139095040u;
+                    let v1232 = v1229 << 13u;
+                    let v1233 = v1231 | v1232;
+                    let v1234 = bitcast<f32>(v1233);
+                    p31 = v1234;
                     break;
                   }
-                  let v1239 = (v1232 == 0u);
-                  if v1239 {
-                    let v1240 = (v1233 == 0u);
-                    if v1240 {
-                      let v1241 = bitcast<f32>(v1230);
-                      p31 = v1241;
+                  let v1235 = (v1228 == 0u);
+                  if v1235 {
+                    let v1236 = (v1229 == 0u);
+                    if v1236 {
+                      let v1237 = bitcast<f32>(v1226);
+                      p31 = v1237;
                       break;
                     }
-                    let v1242 = f32(v1233);
-                    let v1243 = v1242 * 5.9604645E-8f;
-                    let v1244 = bitcast<u32>(v1243);
-                    let v1245 = v1244 | v1230;
-                    let v1246 = bitcast<f32>(v1245);
-                    p31 = v1246;
+                    let v1238 = f32(v1229);
+                    let v1239 = v1238 * 5.9604645E-8f;
+                    let v1240 = bitcast<u32>(v1239);
+                    let v1241 = v1240 | v1226;
+                    let v1242 = bitcast<f32>(v1241);
+                    p31 = v1242;
                     break;
                   }
-                  let v1247 = v1232 + 112u;
-                  let v1248 = v1247 << 23u;
-                  let v1249 = v1230 | v1248;
-                  let v1250 = v1233 << 13u;
-                  let v1251 = v1249 | v1250;
-                  let v1252 = bitcast<f32>(v1251);
-                  p31 = v1252;
+                  let v1243 = v1228 + 112u;
+                  let v1244 = v1243 << 23u;
+                  let v1245 = v1226 | v1244;
+                  let v1246 = v1229 << 13u;
+                  let v1247 = v1245 | v1246;
+                  let v1248 = bitcast<f32>(v1247);
+                  p31 = v1248;
                   break;
                 }
                 p32 = p31;
                 break;
               }
-              let v1253 = (v247 == 2u);
-              if v1253 {
-                let v1254 = p30 << 16u;
-                let v1255 = bitcast<f32>(v1254);
-                p32 = v1255;
+              let v1249 = (v247 == 2u);
+              if v1249 {
+                let v1250 = p30 << 16u;
+                let v1251 = bitcast<f32>(v1250);
+                p32 = v1251;
                 break;
               }
-              let v1256 = bitcast<f32>(p30);
-              p32 = v1256;
+              let v1252 = bitcast<f32>(p30);
+              p32 = v1252;
               break;
             }
-            let v1257 = p26 * p32;
-            let v1258 = p17 + v1257;
-            let v1259 = p18 + 1u;
-            let v1260 = (v1259 == 32u);
-            if v1260 {
-              let v1261 = p16 + v1258;
-              p33 = v1261;
+            let v1253 = p26 * p32;
+            let v1254 = p17 + v1253;
+            let v1255 = p18 + 1u;
+            let v1256 = (v1255 == 32u);
+            if v1256 {
+              let v1257 = p16 + v1254;
+              p33 = v1257;
               p34 = 0.0f;
               p35 = 0u;
             } else {
               p33 = p16;
-              p34 = v1258;
-              p35 = v1259;
+              p34 = v1254;
+              p35 = v1255;
             }
             p36 = p33;
             p37 = p34;
             p38 = p35;
             continuing {
-              v1262 = p19 + 1u;
+              v1258 = p19 + 1u;
               p16 = p36;
               p17 = p37;
               p18 = p38;
-              p19 = v1262;
+              p19 = v1258;
             }
           }
           p39 = p16;
           p40 = p17;
           p41 = p18;
           continuing {
-            v1263 = p14 + 1u;
+            v1259 = p14 + 1u;
             p11 = p39;
             p12 = p40;
             p13 = p41;
-            p14 = v1263;
+            p14 = v1259;
           }
         }
         continuing {
-          let v1264 = p10 + 1u;
+          let v1260 = p10 + 1u;
           p7 = p11;
           p8 = p12;
           p9 = p13;
-          p10 = v1264;
+          p10 = v1260;
         }
       }
       p46 = p7;
       p47 = p8;
     }
-    let v1265 = p46 + p47;
-    let v1266 = cp[7][0];
-    let v1267 = v1266 & 1u;
-    let v1268 = (v1267 != 0u);
-    if v1268 {
-      let v1269 = cp[5][2];
-      let v1270 = v1269 + v900;
+    let v1261 = p46 + p47;
+    let v1262 = cp[7][0];
+    let v1263 = v1262 & 1u;
+    let v1264 = (v1263 != 0u);
+    if v1264 {
+      let v1265 = cp[5][2];
+      let v1266 = v1265 + v896;
       loop {
-        v1271 = (v247 == 1u);
-        if v1271 {
-          p48 = v1271;
+        v1267 = (v247 == 1u);
+        if v1267 {
+          p48 = v1267;
         } else {
-          let v1272 = (v247 == 2u);
-          p48 = v1272;
+          let v1268 = (v247 == 2u);
+          p48 = v1268;
         }
         if p48 {
           p50 = 2u;
           break;
         }
-        let v1273 = (v247 == 6u);
-        if v1273 {
-          p49 = v1273;
+        let v1269 = (v247 == 6u);
+        if v1269 {
+          p49 = v1269;
         } else {
-          let v1274 = (v247 == 7u);
-          p49 = v1274;
+          let v1270 = (v247 == 7u);
+          p49 = v1270;
         }
         if p49 {
           p50 = 1u;
           break;
         }
-        let v1275 = (v247 == 5u);
-        if v1275 {
+        let v1271 = (v247 == 5u);
+        if v1271 {
           p50 = 8u;
           break;
         }
@@ -2587,131 +2584,131 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
         break;
       }
       loop {
-        let v1276 = (p50 == 4u);
+        let v1272 = (p50 == 4u);
+        if v1272 {
+          let v1273 = v1266 * 4u;
+          let v1274 = v1273 >> 2u;
+          let v1275 = CB[(v1274 * 4u) >> 2u];
+          p51 = v1275;
+          break;
+        }
+        let v1276 = (p50 == 2u);
         if v1276 {
-          let v1277 = v1270 * 4u;
-          let v1278 = v1277 >> 2u;
-          let v1279 = CB[(v1278 * 4u) >> 2u];
-          p51 = v1279;
+          let v1277 = v1266 >> 1u;
+          let v1278 = v1277 * 4u;
+          let v1279 = v1278 >> 2u;
+          let v1280 = CB[(v1279 * 4u) >> 2u];
+          let v1281 = v1266 & 1u;
+          let v1282 = v1281 * 16u;
+          let v1283 = v1282 & 31u;
+          let v1284 = v1280 >> v1283;
+          let v1285 = v1284 & 65535u;
+          p51 = v1285;
           break;
         }
-        let v1280 = (p50 == 2u);
-        if v1280 {
-          let v1281 = v1270 >> 1u;
-          let v1282 = v1281 * 4u;
-          let v1283 = v1282 >> 2u;
-          let v1284 = CB[(v1283 * 4u) >> 2u];
-          let v1285 = v1270 & 1u;
-          let v1286 = v1285 * 16u;
-          let v1287 = v1286 & 31u;
-          let v1288 = v1284 >> v1287;
-          let v1289 = v1288 & 65535u;
-          p51 = v1289;
-          break;
-        }
-        let v1290 = v1270 >> 2u;
-        let v1291 = v1290 * 4u;
-        let v1292 = v1291 >> 2u;
-        let v1293 = CB[(v1292 * 4u) >> 2u];
-        let v1294 = v1270 & 3u;
-        let v1295 = v1294 * 8u;
-        let v1296 = v1295 & 31u;
-        let v1297 = v1293 >> v1296;
-        let v1298 = v1297 & 255u;
-        p51 = v1298;
+        let v1286 = v1266 >> 2u;
+        let v1287 = v1286 * 4u;
+        let v1288 = v1287 >> 2u;
+        let v1289 = CB[(v1288 * 4u) >> 2u];
+        let v1290 = v1266 & 3u;
+        let v1291 = v1290 * 8u;
+        let v1292 = v1291 & 31u;
+        let v1293 = v1289 >> v1292;
+        let v1294 = v1293 & 255u;
+        p51 = v1294;
         break;
       }
       loop {
-        if v1271 {
+        if v1267 {
           loop {
-            let v1299 = p51 & 32768u;
-            let v1300 = v1299 << 16u;
-            let v1301 = p51 >> 10u;
-            let v1302 = v1301 & 31u;
-            let v1303 = p51 & 1023u;
-            let v1304 = (v1302 == 31u);
-            if v1304 {
-              let v1305 = v1300 | 2139095040u;
-              let v1306 = v1303 << 13u;
-              let v1307 = v1305 | v1306;
-              let v1308 = bitcast<f32>(v1307);
-              p52 = v1308;
+            let v1295 = p51 & 32768u;
+            let v1296 = v1295 << 16u;
+            let v1297 = p51 >> 10u;
+            let v1298 = v1297 & 31u;
+            let v1299 = p51 & 1023u;
+            let v1300 = (v1298 == 31u);
+            if v1300 {
+              let v1301 = v1296 | 2139095040u;
+              let v1302 = v1299 << 13u;
+              let v1303 = v1301 | v1302;
+              let v1304 = bitcast<f32>(v1303);
+              p52 = v1304;
               break;
             }
-            let v1309 = (v1302 == 0u);
-            if v1309 {
-              let v1310 = (v1303 == 0u);
-              if v1310 {
-                let v1311 = bitcast<f32>(v1300);
-                p52 = v1311;
+            let v1305 = (v1298 == 0u);
+            if v1305 {
+              let v1306 = (v1299 == 0u);
+              if v1306 {
+                let v1307 = bitcast<f32>(v1296);
+                p52 = v1307;
                 break;
               }
-              let v1312 = f32(v1303);
-              let v1313 = v1312 * 5.9604645E-8f;
-              let v1314 = bitcast<u32>(v1313);
-              let v1315 = v1314 | v1300;
-              let v1316 = bitcast<f32>(v1315);
-              p52 = v1316;
+              let v1308 = f32(v1299);
+              let v1309 = v1308 * 5.9604645E-8f;
+              let v1310 = bitcast<u32>(v1309);
+              let v1311 = v1310 | v1296;
+              let v1312 = bitcast<f32>(v1311);
+              p52 = v1312;
               break;
             }
-            let v1317 = v1302 + 112u;
-            let v1318 = v1317 << 23u;
-            let v1319 = v1300 | v1318;
-            let v1320 = v1303 << 13u;
-            let v1321 = v1319 | v1320;
-            let v1322 = bitcast<f32>(v1321);
-            p52 = v1322;
+            let v1313 = v1298 + 112u;
+            let v1314 = v1313 << 23u;
+            let v1315 = v1296 | v1314;
+            let v1316 = v1299 << 13u;
+            let v1317 = v1315 | v1316;
+            let v1318 = bitcast<f32>(v1317);
+            p52 = v1318;
             break;
           }
           p53 = p52;
           break;
         }
-        let v1323 = (v247 == 2u);
-        if v1323 {
-          let v1324 = p51 << 16u;
-          let v1325 = bitcast<f32>(v1324);
-          p53 = v1325;
+        let v1319 = (v247 == 2u);
+        if v1319 {
+          let v1320 = p51 << 16u;
+          let v1321 = bitcast<f32>(v1320);
+          p53 = v1321;
           break;
         }
-        let v1326 = bitcast<f32>(p51);
-        p53 = v1326;
+        let v1322 = bitcast<f32>(p51);
+        p53 = v1322;
         break;
       }
-      let v1327 = v1265 + p53;
-      p54 = v1327;
+      let v1323 = v1261 + p53;
+      p54 = v1323;
     } else {
-      p54 = v1265;
+      p54 = v1261;
     }
-    let v1328 = v1266 & 2u;
-    let v1329 = (v1328 != 0u);
-    if v1329 {
-      let v1330 = cp[5][3];
-      let v1331 = v1330 + v892;
+    let v1324 = v1262 & 2u;
+    let v1325 = (v1324 != 0u);
+    if v1325 {
+      let v1326 = cp[5][3];
+      let v1327 = v1326 + v888;
       loop {
-        v1332 = (v247 == 1u);
-        if v1332 {
-          p55 = v1332;
+        v1328 = (v247 == 1u);
+        if v1328 {
+          p55 = v1328;
         } else {
-          let v1333 = (v247 == 2u);
-          p55 = v1333;
+          let v1329 = (v247 == 2u);
+          p55 = v1329;
         }
         if p55 {
           p57 = 2u;
           break;
         }
-        let v1334 = (v247 == 6u);
-        if v1334 {
-          p56 = v1334;
+        let v1330 = (v247 == 6u);
+        if v1330 {
+          p56 = v1330;
         } else {
-          let v1335 = (v247 == 7u);
-          p56 = v1335;
+          let v1331 = (v247 == 7u);
+          p56 = v1331;
         }
         if p56 {
           p57 = 1u;
           break;
         }
-        let v1336 = (v247 == 5u);
-        if v1336 {
+        let v1332 = (v247 == 5u);
+        if v1332 {
           p57 = 8u;
           break;
         }
@@ -2719,167 +2716,167 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
         break;
       }
       loop {
-        let v1337 = (p57 == 4u);
+        let v1333 = (p57 == 4u);
+        if v1333 {
+          let v1334 = v1327 * 4u;
+          let v1335 = v1334 >> 2u;
+          let v1336 = CR[(v1335 * 4u) >> 2u];
+          p58 = v1336;
+          break;
+        }
+        let v1337 = (p57 == 2u);
         if v1337 {
-          let v1338 = v1331 * 4u;
-          let v1339 = v1338 >> 2u;
-          let v1340 = CR[(v1339 * 4u) >> 2u];
-          p58 = v1340;
+          let v1338 = v1327 >> 1u;
+          let v1339 = v1338 * 4u;
+          let v1340 = v1339 >> 2u;
+          let v1341 = CR[(v1340 * 4u) >> 2u];
+          let v1342 = v1327 & 1u;
+          let v1343 = v1342 * 16u;
+          let v1344 = v1343 & 31u;
+          let v1345 = v1341 >> v1344;
+          let v1346 = v1345 & 65535u;
+          p58 = v1346;
           break;
         }
-        let v1341 = (p57 == 2u);
-        if v1341 {
-          let v1342 = v1331 >> 1u;
-          let v1343 = v1342 * 4u;
-          let v1344 = v1343 >> 2u;
-          let v1345 = CR[(v1344 * 4u) >> 2u];
-          let v1346 = v1331 & 1u;
-          let v1347 = v1346 * 16u;
-          let v1348 = v1347 & 31u;
-          let v1349 = v1345 >> v1348;
-          let v1350 = v1349 & 65535u;
-          p58 = v1350;
-          break;
-        }
-        let v1351 = v1331 >> 2u;
-        let v1352 = v1351 * 4u;
-        let v1353 = v1352 >> 2u;
-        let v1354 = CR[(v1353 * 4u) >> 2u];
-        let v1355 = v1331 & 3u;
-        let v1356 = v1355 * 8u;
-        let v1357 = v1356 & 31u;
-        let v1358 = v1354 >> v1357;
-        let v1359 = v1358 & 255u;
-        p58 = v1359;
+        let v1347 = v1327 >> 2u;
+        let v1348 = v1347 * 4u;
+        let v1349 = v1348 >> 2u;
+        let v1350 = CR[(v1349 * 4u) >> 2u];
+        let v1351 = v1327 & 3u;
+        let v1352 = v1351 * 8u;
+        let v1353 = v1352 & 31u;
+        let v1354 = v1350 >> v1353;
+        let v1355 = v1354 & 255u;
+        p58 = v1355;
         break;
       }
       loop {
-        if v1332 {
+        if v1328 {
           loop {
-            let v1360 = p58 & 32768u;
-            let v1361 = v1360 << 16u;
-            let v1362 = p58 >> 10u;
-            let v1363 = v1362 & 31u;
-            let v1364 = p58 & 1023u;
-            let v1365 = (v1363 == 31u);
-            if v1365 {
-              let v1366 = v1361 | 2139095040u;
-              let v1367 = v1364 << 13u;
-              let v1368 = v1366 | v1367;
-              let v1369 = bitcast<f32>(v1368);
-              p59 = v1369;
+            let v1356 = p58 & 32768u;
+            let v1357 = v1356 << 16u;
+            let v1358 = p58 >> 10u;
+            let v1359 = v1358 & 31u;
+            let v1360 = p58 & 1023u;
+            let v1361 = (v1359 == 31u);
+            if v1361 {
+              let v1362 = v1357 | 2139095040u;
+              let v1363 = v1360 << 13u;
+              let v1364 = v1362 | v1363;
+              let v1365 = bitcast<f32>(v1364);
+              p59 = v1365;
               break;
             }
-            let v1370 = (v1363 == 0u);
-            if v1370 {
-              let v1371 = (v1364 == 0u);
-              if v1371 {
-                let v1372 = bitcast<f32>(v1361);
-                p59 = v1372;
+            let v1366 = (v1359 == 0u);
+            if v1366 {
+              let v1367 = (v1360 == 0u);
+              if v1367 {
+                let v1368 = bitcast<f32>(v1357);
+                p59 = v1368;
                 break;
               }
-              let v1373 = f32(v1364);
-              let v1374 = v1373 * 5.9604645E-8f;
-              let v1375 = bitcast<u32>(v1374);
-              let v1376 = v1375 | v1361;
-              let v1377 = bitcast<f32>(v1376);
-              p59 = v1377;
+              let v1369 = f32(v1360);
+              let v1370 = v1369 * 5.9604645E-8f;
+              let v1371 = bitcast<u32>(v1370);
+              let v1372 = v1371 | v1357;
+              let v1373 = bitcast<f32>(v1372);
+              p59 = v1373;
               break;
             }
-            let v1378 = v1363 + 112u;
-            let v1379 = v1378 << 23u;
-            let v1380 = v1361 | v1379;
-            let v1381 = v1364 << 13u;
-            let v1382 = v1380 | v1381;
-            let v1383 = bitcast<f32>(v1382);
-            p59 = v1383;
+            let v1374 = v1359 + 112u;
+            let v1375 = v1374 << 23u;
+            let v1376 = v1357 | v1375;
+            let v1377 = v1360 << 13u;
+            let v1378 = v1376 | v1377;
+            let v1379 = bitcast<f32>(v1378);
+            p59 = v1379;
             break;
           }
           p60 = p59;
           break;
         }
-        let v1384 = (v247 == 2u);
-        if v1384 {
-          let v1385 = p58 << 16u;
-          let v1386 = bitcast<f32>(v1385);
-          p60 = v1386;
+        let v1380 = (v247 == 2u);
+        if v1380 {
+          let v1381 = p58 << 16u;
+          let v1382 = bitcast<f32>(v1381);
+          p60 = v1382;
           break;
         }
-        let v1387 = bitcast<f32>(p58);
-        p60 = v1387;
+        let v1383 = bitcast<f32>(p58);
+        p60 = v1383;
         break;
       }
-      let v1388 = p54 + p60;
-      p61 = v1388;
+      let v1384 = p54 + p60;
+      p61 = v1384;
     } else {
       p61 = p54;
     }
-    let v1389 = cp[6][1];
-    let v1390 = bitcast<f32>(cp[6][2]);
-    let v1391 = bitcast<f32>(cp[6][3]);
+    let v1385 = cp[6][1];
+    let v1386 = bitcast<f32>(cp[6][2]);
+    let v1387 = bitcast<f32>(cp[6][3]);
     loop {
-      switch v1389 {
+      switch v1385 {
         case 1u: {
-          let v1392 = bitcast<u32>(p61);
-          let v1393 = v1392 ^ 2147483648u;
-          let v1394 = bitcast<f32>(v1393);
-          p85 = v1394;
+          let v1388 = bitcast<u32>(p61);
+          let v1389 = v1388 ^ 2147483648u;
+          let v1390 = bitcast<f32>(v1389);
+          p85 = v1390;
           p86 = true;
         }
         case 2u: {
-          let v1395 = bitcast<u32>(p61);
-          let v1396 = v1395 & 2147483647u;
-          let v1397 = bitcast<f32>(v1396);
-          p85 = v1397;
+          let v1391 = bitcast<u32>(p61);
+          let v1392 = v1391 & 2147483647u;
+          let v1393 = bitcast<f32>(v1392);
+          p85 = v1393;
           p86 = true;
         }
         case 3u: {
-          let v1398 = sqrt(p61);
-          p85 = v1398;
+          let v1394 = sqrt(p61);
+          p85 = v1394;
           p86 = true;
         }
         case 4u: {
-          let v1399 = 1.0f / p61;
-          p85 = v1399;
+          let v1395 = 1.0f / p61;
+          p85 = v1395;
           p86 = true;
         }
         case 5u: {
-          let v1400 = exp(p61);
-          p85 = v1400;
+          let v1396 = exp(p61);
+          p85 = v1396;
           p86 = true;
         }
         case 6u: {
-          let v1401 = log(p61);
-          p85 = v1401;
+          let v1397 = log(p61);
+          p85 = v1397;
           p86 = true;
         }
         case 7u: {
-          let v1402 = abs(p61);
-          let v1403 = min(v1402, 20.0f);
-          let v1404 = -2.0f * v1403;
-          let v1405 = exp(v1404);
-          let v1406 = 1.0f - v1405;
-          let v1407 = 1.0f + v1405;
-          let v1408 = v1406 / v1407;
-          let v1409 = (p61 < 0.0f);
-          if v1409 {
-            let v1410 = -v1408;
-            p84 = v1410;
+          let v1398 = abs(p61);
+          let v1399 = min(v1398, 20.0f);
+          let v1400 = -2.0f * v1399;
+          let v1401 = exp(v1400);
+          let v1402 = 1.0f - v1401;
+          let v1403 = 1.0f + v1401;
+          let v1404 = v1402 / v1403;
+          let v1405 = (p61 < 0.0f);
+          if v1405 {
+            let v1406 = -v1404;
+            p84 = v1406;
           } else {
-            let v1411 = bitcast<u32>(p61);
-            let v1412 = v1411 & 2139095040u;
-            let v1413 = (v1412 == 2139095040u);
-            if v1413 {
-              let v1414 = v1411 & 8388607u;
-              let v1415 = (v1414 != 0u);
-              p82 = v1415;
+            let v1407 = bitcast<u32>(p61);
+            let v1408 = v1407 & 2139095040u;
+            let v1409 = (v1408 == 2139095040u);
+            if v1409 {
+              let v1410 = v1407 & 8388607u;
+              let v1411 = (v1410 != 0u);
+              p82 = v1411;
             } else {
-              p82 = v1413;
+              p82 = v1409;
             }
             if p82 {
               p83 = p61;
             } else {
-              p83 = v1408;
+              p83 = v1404;
             }
             p84 = p83;
           }
@@ -2888,11 +2885,11 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
         }
         case 8u: {
           loop {
-            let v1416 = abs(p61);
-            let v1417 = (v1416 >= 3.9f);
-            if v1417 {
-              let v1418 = (p61 < 0.0f);
-              if v1418 {
+            let v1412 = abs(p61);
+            let v1413 = (v1412 >= 3.9f);
+            if v1413 {
+              let v1414 = (p61 < 0.0f);
+              if v1414 {
                 p80 = -1.0f;
               } else {
                 p80 = 1.0f;
@@ -2900,46 +2897,44 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
               p81 = p80;
               break;
             }
-            let v1419 = v1416 * v1416;
-            p75 = v1416;
-            p76 = v1416;
+            let v1415 = v1412 * v1412;
+            let v1416 = 2.0f * v1415;
+            p75 = v1412;
+            p76 = v1412;
             p77 = 0u;
             loop {
-              let v1420 = (p77 < 80u);
-              if !(v1420) {
+              let v1417 = (p77 < 80u);
+              if !(v1417) {
                 p78 = p76;
                 break;
               }
-              let v1421 = 2.0f * v1419;
-              let v1422 = p75 * v1421;
-              let v1423 = 2u * p77;
-              let v1424 = v1423 + 3u;
-              let v1425 = f32(v1424);
-              let v1426 = v1422 / v1425;
-              let v1427 = p76 + v1426;
-              let v1428 = v1427 * 1E-8f;
-              let v1429 = (v1426 < v1428);
-              if v1429 {
-                p78 = v1427;
+              let v1418 = p75 * v1416;
+              let v1419 = kErfInv[p77];
+              let v1420 = v1418 * v1419;
+              let v1421 = p76 + v1420;
+              let v1422 = v1421 * 1E-8f;
+              let v1423 = (v1420 < v1422);
+              if v1423 {
+                p78 = v1421;
                 break;
               }
               continuing {
-                let v1430 = p77 + 1u;
-                p75 = v1426;
-                p76 = v1427;
-                p77 = v1430;
+                let v1424 = p77 + 1u;
+                p75 = v1420;
+                p76 = v1421;
+                p77 = v1424;
               }
             }
-            let v1431 = -v1419;
-            let v1432 = exp(v1431);
-            let v1433 = 1.1283792f * v1432;
-            let v1434 = v1433 * p78;
-            let v1435 = (p61 < 0.0f);
-            if v1435 {
-              let v1436 = -v1434;
-              p79 = v1436;
+            let v1425 = -v1415;
+            let v1426 = exp(v1425);
+            let v1427 = 1.1283792f * v1426;
+            let v1428 = v1427 * p78;
+            let v1429 = (p61 < 0.0f);
+            if v1429 {
+              let v1430 = -v1428;
+              p79 = v1430;
             } else {
-              p79 = v1434;
+              p79 = v1428;
             }
             p81 = p79;
             break;
@@ -2948,41 +2943,41 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
           p86 = true;
         }
         case 9u: {
-          let v1437 = -p61;
-          let v1438 = exp(v1437);
-          let v1439 = 1.0f + v1438;
-          let v1440 = 1.0f / v1439;
-          p85 = v1440;
+          let v1431 = -p61;
+          let v1432 = exp(v1431);
+          let v1433 = 1.0f + v1432;
+          let v1434 = 1.0f / v1433;
+          p85 = v1434;
           p86 = true;
         }
         case 10u: {
-          let v1441 = bitcast<u32>(p61);
-          let v1442 = v1441 & 2139095040u;
-          let v1443 = (v1442 == 2139095040u);
-          if v1443 {
-            let v1444 = v1441 & 8388607u;
-            let v1445 = (v1444 != 0u);
-            p73 = v1445;
+          let v1435 = bitcast<u32>(p61);
+          let v1436 = v1435 & 2139095040u;
+          let v1437 = (v1436 == 2139095040u);
+          if v1437 {
+            let v1438 = v1435 & 8388607u;
+            let v1439 = (v1438 != 0u);
+            p73 = v1439;
           } else {
-            p73 = v1443;
+            p73 = v1437;
           }
           if p73 {
             p74 = p61;
           } else {
-            let v1446 = max(p61, 0.0f);
-            p74 = v1446;
+            let v1440 = max(p61, 0.0f);
+            p74 = v1440;
           }
           p85 = p74;
           p86 = true;
         }
         case 11u: {
-          let v1447 = p61 * 0.70710677f;
+          let v1441 = p61 * 0.70710677f;
           loop {
-            let v1448 = abs(v1447);
-            let v1449 = (v1448 >= 3.9f);
-            if v1449 {
-              let v1450 = (v1447 < 0.0f);
-              if v1450 {
+            let v1442 = abs(v1441);
+            let v1443 = (v1442 >= 3.9f);
+            if v1443 {
+              let v1444 = (v1441 < 0.0f);
+              if v1444 {
                 p71 = -1.0f;
               } else {
                 p71 = 1.0f;
@@ -2990,135 +2985,133 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
               p72 = p71;
               break;
             }
-            let v1451 = v1448 * v1448;
-            p66 = v1448;
-            p67 = v1448;
+            let v1445 = v1442 * v1442;
+            let v1446 = 2.0f * v1445;
+            p66 = v1442;
+            p67 = v1442;
             p68 = 0u;
             loop {
-              let v1452 = (p68 < 80u);
-              if !(v1452) {
+              let v1447 = (p68 < 80u);
+              if !(v1447) {
                 p69 = p67;
                 break;
               }
-              let v1453 = 2.0f * v1451;
-              let v1454 = p66 * v1453;
-              let v1455 = 2u * p68;
-              let v1456 = v1455 + 3u;
-              let v1457 = f32(v1456);
-              let v1458 = v1454 / v1457;
-              let v1459 = p67 + v1458;
-              let v1460 = v1459 * 1E-8f;
-              let v1461 = (v1458 < v1460);
-              if v1461 {
-                p69 = v1459;
+              let v1448 = p66 * v1446;
+              let v1449 = kErfInv[p68];
+              let v1450 = v1448 * v1449;
+              let v1451 = p67 + v1450;
+              let v1452 = v1451 * 1E-8f;
+              let v1453 = (v1450 < v1452);
+              if v1453 {
+                p69 = v1451;
                 break;
               }
               continuing {
-                let v1462 = p68 + 1u;
-                p66 = v1458;
-                p67 = v1459;
-                p68 = v1462;
+                let v1454 = p68 + 1u;
+                p66 = v1450;
+                p67 = v1451;
+                p68 = v1454;
               }
             }
-            let v1463 = -v1451;
-            let v1464 = exp(v1463);
-            let v1465 = 1.1283792f * v1464;
-            let v1466 = v1465 * p69;
-            let v1467 = (v1447 < 0.0f);
-            if v1467 {
-              let v1468 = -v1466;
-              p70 = v1468;
+            let v1455 = -v1445;
+            let v1456 = exp(v1455);
+            let v1457 = 1.1283792f * v1456;
+            let v1458 = v1457 * p69;
+            let v1459 = (v1441 < 0.0f);
+            if v1459 {
+              let v1460 = -v1458;
+              p70 = v1460;
             } else {
-              p70 = v1466;
+              p70 = v1458;
             }
             p72 = p70;
             break;
           }
-          let v1469 = 1.0f + p72;
-          let v1470 = p61 * 0.5f;
-          let v1471 = v1470 * v1469;
-          p85 = v1471;
+          let v1461 = 1.0f + p72;
+          let v1462 = p61 * 0.5f;
+          let v1463 = v1462 * v1461;
+          p85 = v1463;
           p86 = true;
         }
         case 12u: {
-          let v1472 = p61 * p61;
-          let v1473 = v1472 * p61;
-          let v1474 = 0.044715f * v1473;
-          let v1475 = p61 + v1474;
-          let v1476 = 0.7978846f * v1475;
-          let v1477 = abs(v1476);
-          let v1478 = min(v1477, 20.0f);
-          let v1479 = -2.0f * v1478;
-          let v1480 = exp(v1479);
-          let v1481 = 1.0f - v1480;
-          let v1482 = 1.0f + v1480;
-          let v1483 = v1481 / v1482;
-          let v1484 = (v1476 < 0.0f);
-          if v1484 {
-            let v1485 = -v1483;
-            p65 = v1485;
+          let v1464 = p61 * p61;
+          let v1465 = v1464 * p61;
+          let v1466 = 0.044715f * v1465;
+          let v1467 = p61 + v1466;
+          let v1468 = 0.7978846f * v1467;
+          let v1469 = abs(v1468);
+          let v1470 = min(v1469, 20.0f);
+          let v1471 = -2.0f * v1470;
+          let v1472 = exp(v1471);
+          let v1473 = 1.0f - v1472;
+          let v1474 = 1.0f + v1472;
+          let v1475 = v1473 / v1474;
+          let v1476 = (v1468 < 0.0f);
+          if v1476 {
+            let v1477 = -v1475;
+            p65 = v1477;
           } else {
-            let v1486 = bitcast<u32>(v1476);
-            let v1487 = v1486 & 2139095040u;
-            let v1488 = (v1487 == 2139095040u);
-            if v1488 {
-              let v1489 = v1486 & 8388607u;
-              let v1490 = (v1489 != 0u);
-              p63 = v1490;
+            let v1478 = bitcast<u32>(v1468);
+            let v1479 = v1478 & 2139095040u;
+            let v1480 = (v1479 == 2139095040u);
+            if v1480 {
+              let v1481 = v1478 & 8388607u;
+              let v1482 = (v1481 != 0u);
+              p63 = v1482;
             } else {
-              p63 = v1488;
+              p63 = v1480;
             }
             if p63 {
-              p64 = v1476;
+              p64 = v1468;
             } else {
-              p64 = v1483;
+              p64 = v1475;
             }
             p65 = p64;
           }
-          let v1491 = 1.0f + p65;
-          let v1492 = 0.5f * p61;
-          let v1493 = v1492 * v1491;
-          p85 = v1493;
+          let v1483 = 1.0f + p65;
+          let v1484 = 0.5f * p61;
+          let v1485 = v1484 * v1483;
+          p85 = v1485;
           p86 = true;
         }
         case 13u: {
-          let v1494 = -p61;
-          let v1495 = exp(v1494);
-          let v1496 = 1.0f + v1495;
-          let v1497 = p61 / v1496;
-          p85 = v1497;
+          let v1486 = -p61;
+          let v1487 = exp(v1486);
+          let v1488 = 1.0f + v1487;
+          let v1489 = p61 / v1488;
+          p85 = v1489;
           p86 = true;
         }
         case 14u: {
-          let v1498 = v1390 * p61;
-          let v1499 = v1498 + v1391;
-          let v1500 = min(1.0f, v1499);
-          let v1501 = max(0.0f, v1500);
-          p85 = v1501;
+          let v1490 = v1386 * p61;
+          let v1491 = v1490 + v1387;
+          let v1492 = min(1.0f, v1491);
+          let v1493 = max(0.0f, v1492);
+          p85 = v1493;
           p86 = true;
         }
         case 15u: {
-          let v1502 = p61 / 6.0f;
-          let v1503 = v1502 + 0.5f;
-          let v1504 = min(1.0f, v1503);
-          let v1505 = max(0.0f, v1504);
-          let v1506 = p61 * v1505;
-          p85 = v1506;
+          let v1494 = p61 / 6.0f;
+          let v1495 = v1494 + 0.5f;
+          let v1496 = min(1.0f, v1495);
+          let v1497 = max(0.0f, v1496);
+          let v1498 = p61 * v1497;
+          p85 = v1498;
           p86 = true;
         }
         case 16u: {
-          let v1507 = max(p61, v1390);
-          let v1508 = min(v1507, v1391);
-          p85 = v1508;
+          let v1499 = max(p61, v1386);
+          let v1500 = min(v1499, v1387);
+          p85 = v1500;
           p86 = true;
         }
         case 17u: {
-          let v1509 = (p61 >= 0.0f);
-          if v1509 {
+          let v1501 = (p61 >= 0.0f);
+          if v1501 {
             p62 = p61;
           } else {
-            let v1510 = v1390 * p61;
-            p62 = v1510;
+            let v1502 = v1386 * p61;
+            p62 = v1502;
           }
           p85 = p62;
           p86 = true;
@@ -3136,120 +3129,122 @@ fn CvDirect_2(l0_gid: vec3<u32>, l1_tid: vec3<u32>) {
       break;
     }
     loop {
-      let v1511 = bitcast<u32>(p87);
-      let v1512 = v1511 >> 16u;
-      let v1513 = v1512 & 32768u;
-      let v1514 = v1511 & 2147483647u;
-      let v1515 = (v1514 > 2139095040u);
-      if v1515 {
-        let v1516 = v1513 | 32256u;
-        p125 = v1516;
+      let v1503 = bitcast<u32>(p87);
+      let v1504 = v1503 >> 16u;
+      let v1505 = v1504 & 32768u;
+      let v1506 = v1503 & 2147483647u;
+      let v1507 = (v1506 > 2139095040u);
+      if v1507 {
+        let v1508 = v1505 | 32256u;
+        p125 = v1508;
         break;
       }
-      let v1517 = (v1514 >= 1199566848u);
-      if v1517 {
-        let v1518 = v1513 | 31744u;
-        p125 = v1518;
+      let v1509 = (v1506 >= 1199566848u);
+      if v1509 {
+        let v1510 = v1505 | 31744u;
+        p125 = v1510;
         break;
       }
-      let v1519 = (v1514 < 855638017u);
-      if v1519 {
-        p125 = v1513;
+      let v1511 = (v1506 < 855638017u);
+      if v1511 {
+        p125 = v1505;
         break;
       }
-      let v1520 = v1514 >> 23u;
-      let v1521 = (v1520 < 113u);
-      if v1521 {
-        let v1522 = v1514 & 8388607u;
-        let v1523 = v1522 | 8388608u;
-        let v1524 = 126u - v1520;
-        let v1525 = v1524 & 31u;
-        let v1526 = v1523 >> v1525;
-        let v1527 = 1u << v1525;
-        let v1528 = v1527 - 1u;
-        let v1529 = v1523 & v1528;
-        let v1530 = v1524 - 1u;
-        let v1531 = v1530 & 31u;
-        let v1532 = 1u << v1531;
-        let v1533 = (v1529 > v1532);
-        if v1533 {
-          p123 = v1533;
+      let v1512 = v1506 >> 23u;
+      let v1513 = (v1512 < 113u);
+      if v1513 {
+        let v1514 = v1506 & 8388607u;
+        let v1515 = v1514 | 8388608u;
+        let v1516 = 126u - v1512;
+        let v1517 = v1516 & 31u;
+        let v1518 = v1515 >> v1517;
+        let v1519 = 1u << v1517;
+        let v1520 = v1519 - 1u;
+        let v1521 = v1515 & v1520;
+        let v1522 = v1516 - 1u;
+        let v1523 = v1522 & 31u;
+        let v1524 = 1u << v1523;
+        let v1525 = (v1521 > v1524);
+        if v1525 {
+          p123 = v1525;
         } else {
-          let v1534 = (v1529 == v1532);
-          if v1534 {
-            let v1535 = v1526 & 1u;
-            let v1536 = (v1535 != 0u);
-            p122 = v1536;
+          let v1526 = (v1521 == v1524);
+          if v1526 {
+            let v1527 = v1518 & 1u;
+            let v1528 = (v1527 != 0u);
+            p122 = v1528;
           } else {
-            p122 = v1534;
+            p122 = v1526;
           }
           p123 = p122;
         }
         if p123 {
-          let v1537 = v1526 + 1u;
-          p124 = v1537;
+          let v1529 = v1518 + 1u;
+          p124 = v1529;
         } else {
-          p124 = v1526;
+          p124 = v1518;
         }
-        let v1538 = v1513 | p124;
-        p125 = v1538;
+        let v1530 = v1505 | p124;
+        p125 = v1530;
         break;
       }
-      let v1539 = v1514 & 8388607u;
-      let v1540 = v1520 - 112u;
-      let v1541 = v1540 << 10u;
-      let v1542 = v1539 >> 13u;
-      let v1543 = v1541 | v1542;
-      let v1544 = v1539 & 8191u;
-      let v1545 = (v1544 > 4096u);
-      if v1545 {
-        p120 = v1545;
+      let v1531 = v1506 & 8388607u;
+      let v1532 = v1512 - 112u;
+      let v1533 = v1532 << 10u;
+      let v1534 = v1531 >> 13u;
+      let v1535 = v1533 | v1534;
+      let v1536 = v1531 & 8191u;
+      let v1537 = (v1536 > 4096u);
+      if v1537 {
+        p120 = v1537;
       } else {
-        let v1546 = (v1544 == 4096u);
-        if v1546 {
-          let v1547 = v1543 & 1u;
-          let v1548 = (v1547 != 0u);
-          p119 = v1548;
+        let v1538 = (v1536 == 4096u);
+        if v1538 {
+          let v1539 = v1535 & 1u;
+          let v1540 = (v1539 != 0u);
+          p119 = v1540;
         } else {
-          p119 = v1546;
+          p119 = v1538;
         }
         p120 = p119;
       }
       if p120 {
-        let v1549 = v1543 + 1u;
-        p121 = v1549;
+        let v1541 = v1535 + 1u;
+        p121 = v1541;
       } else {
-        p121 = v1543;
+        p121 = v1535;
       }
-      let v1550 = v1513 | p121;
-      p125 = v1550;
+      let v1542 = v1505 | p121;
+      p125 = v1542;
       break;
     }
-    let v1551 = p5 * 16u;
-    let v1552 = v1551 & 31u;
-    let v1553 = 65535u << v1552;
-    let v1554 = ~v1553;
-    let v1555 = p4 & v1554;
-    let v1556 = p125 << v1552;
-    let v1557 = v1556 & v1553;
-    let v1558 = v1555 | v1557;
+    let v1543 = p5 * 16u;
+    let v1544 = v1543 & 31u;
+    let v1545 = 65535u << v1544;
+    let v1546 = ~v1545;
+    let v1547 = p4 & v1546;
+    let v1548 = p125 << v1544;
+    let v1549 = v1548 & v1545;
+    let v1550 = v1547 | v1549;
     p126 = p87;
-    p127 = v1558;
+    p127 = v1550;
     continuing {
-      v1559 = p5 + 1u;
+      v1551 = p5 + 1u;
       p3 = p126;
       p4 = p127;
-      p5 = v1559;
+      p5 = v1551;
     }
   }
-  CO[(v882 * 4u) >> 2u] = p4;
+  CO[(v878 * 4u) >> 2u] = p4;
   return;
 }
 
 @compute @workgroup_size(256, 1, 1)
 fn CvDirect(@builtin(workgroup_id) a_CvDirect_gid: vec3<u32>, @builtin(local_invocation_id) a_CvDirect_tid: vec3<u32>) {
-  let v1560 = a_CvDirect_gid;
-  let v1561 = a_CvDirect_tid;
-  CvDirect_2(v1560, v1561);
+  let v1552 = array<f32, 80>(0.33333334f, 0.2f, 0.14285715f, 0.11111111f, 0.09090909f, 0.07692308f, 0.06666667f, 0.05882353f, 0.05263158f, 0.04761905f, 0.04347826f, 0.04f, 0.037037037f, 0.03448276f, 0.032258064f, 0.030303031f, 0.028571429f, 0.027027028f, 0.025641026f, 0.024390243f, 0.023255814f, 0.022222223f, 0.021276595f, 0.020408163f, 0.019607844f, 0.018867925f, 0.018181818f, 0.01754386f, 0.016949153f, 0.016393442f, 0.015873017f, 0.015384615f, 0.014925373f, 0.014492754f, 0.014084507f, 0.01369863f, 0.013333334f, 0.012987013f, 0.012658228f, 0.012345679f, 0.012048192f, 0.011764706f, 0.011494253f, 0.011235955f, 0.010989011f, 0.010752688f, 0.010526316f, 0.010309278f, 0.01010101f, 0.00990099f, 0.009708738f, 0.00952381f, 0.009345794f, 0.0091743115f, 0.009009009f, 0.0088495575f, 0.008695652f, 0.008547009f, 0.008403362f, 0.008264462f, 0.008130081f, 0.008f, 0.007874016f, 0.007751938f, 0.007633588f, 0.007518797f, 0.0074074073f, 0.00729927f, 0.007194245f, 0.0070921984f, 0.006993007f, 0.0068965517f, 0.006802721f, 0.0067114094f, 0.0066225166f, 0.006535948f, 0.006451613f, 0.006369427f, 0.006289308f, 0.0062111802f);
+  kErfInv = v1552;
+  let v1553 = a_CvDirect_gid;
+  let v1554 = a_CvDirect_tid;
+  CvDirect_2(v1553, v1554);
   return;
 }

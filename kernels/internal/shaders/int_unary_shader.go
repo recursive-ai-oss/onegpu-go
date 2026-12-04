@@ -32,35 +32,19 @@ type IntUnaryPushConstants struct {
 // IntUnaryPushConstantsSize is the size of IntUnaryPushConstants in bytes.
 const IntUnaryPushConstantsSize = 120
 
-// Binding constants of the StorageBuffer IA: Vulkan set 0 binding 0.
-const (
-	IntUnaryIASet          = 0
-	IntUnaryIABinding      = 0
-	IntUnaryIACount        = 1
-	IntUnaryIAKind         = shader.StorageBuffer
-	IntUnaryIAMSLIndex     = 1
-	IntUnaryIADXILSpace    = 0
-	IntUnaryIADXILRegister = 0
-)
+// IntUnaryIABinding says where the StorageBuffer IA binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var IntUnaryIABinding = shader.Resource{Name: "IA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer IO: Vulkan set 0 binding 2.
-const (
-	IntUnaryIOSet          = 0
-	IntUnaryIOBinding      = 2
-	IntUnaryIOCount        = 1
-	IntUnaryIOKind         = shader.StorageBuffer
-	IntUnaryIOMSLIndex     = 2
-	IntUnaryIODXILSpace    = 0
-	IntUnaryIODXILRegister = 2
-)
+// IntUnaryIOBinding says where the StorageBuffer IO binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var IntUnaryIOBinding = shader.Resource{Name: "IO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
 // IntUnaryBindings lists every resource of the shader in declaration order, with the stages that use each.
 var IntUnaryBindings = []shader.Resource{
-	{Name: "IA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "IO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
+	IntUnaryIABinding,
+	IntUnaryIOBinding,
 }
 
-// IntUnaryReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// IntUnaryReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var IntUnaryReflectionJSON = genIntUnaryBlob0
 
 // IntUnaryPushConstantsBlock says how the push-constant block ip is delivered on each target.

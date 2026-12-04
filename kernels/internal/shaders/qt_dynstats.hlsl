@@ -36,12 +36,13 @@ void QtDynStats(uint3 tid : SV_GroupThreadID) {
     if (tid.x != 0) return;
     float l = smin[0];
     float h = smax[0];
-    float scale = (h - l) / 255.0f;
+    precise float range = h - l;
+    float scale = DivExact(range, 255.0f);
     float zp = 0.0f;
     if (scale == 0.0f) {
         scale = 1.0f;
     } else {
-        precise float q = l / scale;
+        precise float q = DivExact(l, scale);
         zp = min(max(round(-q), 0.0f), 255.0f);
     }
     SS.Store(ds.soff * 4, asuint(scale));

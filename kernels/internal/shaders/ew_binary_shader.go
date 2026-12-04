@@ -32,47 +32,23 @@ type EwBinaryPushConstants struct {
 // EwBinaryPushConstantsSize is the size of EwBinaryPushConstants in bytes.
 const EwBinaryPushConstantsSize = 120
 
-// Binding constants of the StorageBuffer BA: Vulkan set 0 binding 0.
-const (
-	EwBinaryBASet          = 0
-	EwBinaryBABinding      = 0
-	EwBinaryBACount        = 1
-	EwBinaryBAKind         = shader.StorageBuffer
-	EwBinaryBAMSLIndex     = 1
-	EwBinaryBADXILSpace    = 0
-	EwBinaryBADXILRegister = 0
-)
+// EwBinaryBABinding says where the StorageBuffer BA binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var EwBinaryBABinding = shader.Resource{Name: "BA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer BB: Vulkan set 0 binding 1.
-const (
-	EwBinaryBBSet          = 0
-	EwBinaryBBBinding      = 1
-	EwBinaryBBCount        = 1
-	EwBinaryBBKind         = shader.StorageBuffer
-	EwBinaryBBMSLIndex     = 2
-	EwBinaryBBDXILSpace    = 0
-	EwBinaryBBDXILRegister = 1
-)
+// EwBinaryBBBinding says where the StorageBuffer BB binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var EwBinaryBBBinding = shader.Resource{Name: "BB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
-// Binding constants of the StorageBuffer BO: Vulkan set 0 binding 2.
-const (
-	EwBinaryBOSet          = 0
-	EwBinaryBOBinding      = 2
-	EwBinaryBOCount        = 1
-	EwBinaryBOKind         = shader.StorageBuffer
-	EwBinaryBOMSLIndex     = 3
-	EwBinaryBODXILSpace    = 0
-	EwBinaryBODXILRegister = 2
-)
+// EwBinaryBOBinding says where the StorageBuffer BO binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var EwBinaryBOBinding = shader.Resource{Name: "BO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
 // EwBinaryBindings lists every resource of the shader in declaration order, with the stages that use each.
 var EwBinaryBindings = []shader.Resource{
-	{Name: "BA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "BB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
-	{Name: "BO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
+	EwBinaryBABinding,
+	EwBinaryBBBinding,
+	EwBinaryBOBinding,
 }
 
-// EwBinaryReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// EwBinaryReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var EwBinaryReflectionJSON = genEwBinaryBlob0
 
 // EwBinaryPushConstantsBlock says how the push-constant block bp is delivered on each target.

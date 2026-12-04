@@ -31,35 +31,19 @@ type RsResizePushConstants struct {
 // RsResizePushConstantsSize is the size of RsResizePushConstants in bytes.
 const RsResizePushConstantsSize = 56
 
-// Binding constants of the StorageBuffer RX: Vulkan set 0 binding 0.
-const (
-	RsResizeRXSet          = 0
-	RsResizeRXBinding      = 0
-	RsResizeRXCount        = 1
-	RsResizeRXKind         = shader.StorageBuffer
-	RsResizeRXMSLIndex     = 1
-	RsResizeRXDXILSpace    = 0
-	RsResizeRXDXILRegister = 0
-)
+// RsResizeRXBinding says where the StorageBuffer RX binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var RsResizeRXBinding = shader.Resource{Name: "RX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer RO: Vulkan set 0 binding 1.
-const (
-	RsResizeROSet          = 0
-	RsResizeROBinding      = 1
-	RsResizeROCount        = 1
-	RsResizeROKind         = shader.StorageBuffer
-	RsResizeROMSLIndex     = 2
-	RsResizeRODXILSpace    = 0
-	RsResizeRODXILRegister = 1
-)
+// RsResizeROBinding says where the StorageBuffer RO binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var RsResizeROBinding = shader.Resource{Name: "RO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
 // RsResizeBindings lists every resource of the shader in declaration order, with the stages that use each.
 var RsResizeBindings = []shader.Resource{
-	{Name: "RX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "RO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
+	RsResizeRXBinding,
+	RsResizeROBinding,
 }
 
-// RsResizeReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// RsResizeReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var RsResizeReflectionJSON = genRsResizeBlob0
 
 // RsResizePushConstantsBlock says how the push-constant block rp is delivered on each target.

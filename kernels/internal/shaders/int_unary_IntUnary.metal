@@ -50,11 +50,12 @@ kernel void IntUnary(
     uint3 IntUnary_gid_in [[threadgroup_position_in_grid]],
     uint3 IntUnary_tid_in [[thread_position_in_threadgroup]])
 {
+    thread array<float, 80> kErfInv = array<float, 80>{};
     thread uint3 IntUnary_gid = uint3(IntUnary_gid_in);
     thread uint3 IntUnary_tid = uint3(IntUnary_tid_in);
-    uint3 v;
+    array<float, 80> v;
     uint3 v_1;
-    uint v_2;
+    uint3 v_2;
     uint v_3;
     uint v_4;
     uint v_5;
@@ -63,10 +64,10 @@ kernel void IntUnary(
     uint v_8;
     uint v_9;
     uint v_10;
-    bool v_11;
-    uint v_12;
-    bool v_13;
-    uint v_14;
+    uint v_11;
+    bool v_12;
+    uint v_13;
+    bool v_14;
     uint v_15;
     uint v_16;
     uint v_17;
@@ -77,26 +78,26 @@ kernel void IntUnary(
     uint v_22;
     uint v_23;
     uint v_24;
-    bool v_25;
-    uint v_26;
+    uint v_25;
+    bool v_26;
     uint v_27;
     uint v_28;
-    bool v_29;
+    uint v_29;
+    bool v_30;
     uint cond;
-    uint v_30;
+    uint v_31;
     uint cond_lo;
     uint cond_hi;
-    uint v_31;
-    bool v_32;
-    uint v_33;
+    uint v_32;
+    bool v_33;
     uint v_34;
     uint v_35;
-    bool v_36;
+    uint v_36;
+    bool v_37;
     uint cond_1;
-    uint v_37;
+    uint v_38;
     uint cond_lo_1;
     uint cond_hi_1;
-    uint v_38;
     uint v_39;
     uint v_40;
     uint v_41;
@@ -106,117 +107,120 @@ kernel void IntUnary(
     uint v_45;
     uint v_46;
     uint v_47;
-    bool v_48;
-    uint v_49;
+    uint v_48;
+    bool v_49;
+    uint v_50;
     uint cond_2;
-    int v_50;
-    bool v_51;
-    uint v_52;
-    uint cond_3;
+    int v_51;
+    bool v_52;
     uint v_53;
+    uint cond_3;
     uint v_54;
     uint v_55;
     uint v_56;
-    v = IntUnary_gid;
-    v_1 = IntUnary_tid;
+    uint v_57;
+    v = array<float, 80>{0.33333334f, 0.2f, 0.14285715f, 0.11111111f, 0.09090909f, 0.07692308f, 0.06666667f, 0.05882353f, 0.05263158f, 0.04761905f, 0.04347826f, 0.04f, 0.037037037f, 0.03448276f, 0.032258064f, 0.030303031f, 0.028571429f, 0.027027028f, 0.025641026f, 0.024390243f, 0.023255814f, 0.022222223f, 0.021276595f, 0.020408163f, 0.019607844f, 0.018867925f, 0.018181818f, 0.01754386f, 0.016949153f, 0.016393442f, 0.015873017f, 0.015384615f, 0.014925373f, 0.014492754f, 0.014084507f, 0.01369863f, 0.013333334f, 0.012987013f, 0.012658228f, 0.012345679f, 0.012048192f, 0.011764706f, 0.011494253f, 0.011235955f, 0.010989011f, 0.010752688f, 0.010526316f, 0.010309278f, 0.01010101f, 0.00990099f, 0.009708738f, 0.00952381f, 0.009345794f, 0.0091743115f, 0.009009009f, 0.0088495575f, 0.008695652f, 0.008547009f, 0.008403362f, 0.008264462f, 0.008130081f, 0.008f, 0.007874016f, 0.007751938f, 0.007633588f, 0.007518797f, 0.0074074073f, 0.00729927f, 0.007194245f, 0.0070921984f, 0.006993007f, 0.0068965517f, 0.006802721f, 0.0067114094f, 0.0066225166f, 0.006535948f, 0.006451613f, 0.006369427f, 0.006289308f, 0.0062111802f};
+    kErfInv = v;
+    v_1 = IntUnary_gid;
+    v_2 = IntUnary_tid;
     while (true) {
-        v_2 = ip.gridX;
-        v_3 = v.y;
-        v_4 = v_3 * v_2;
-        v_5 = v.x;
-        v_6 = v_4 + v_5;
-        v_7 = v_6 * 256u;
-        v_8 = v_1.x;
-        v_9 = v_7 + v_8;
-        v_10 = ip.n;
-        v_11 = v_9 >= v_10;
-        if (v_11) {
+        v_3 = ip.gridX;
+        v_4 = v_1.y;
+        v_5 = v_4 * v_3;
+        v_6 = v_1.x;
+        v_7 = v_5 + v_6;
+        v_8 = v_7 * 256u;
+        v_9 = v_2.x;
+        v_10 = v_8 + v_9;
+        v_11 = ip.n;
+        v_12 = v_10 >= v_11;
+        if (v_12) {
             break;
         }
-        v_12 = ip.ty;
-        v_13 = v_12 == 5u;
-        if (v_13) {
-            v_14 = ip.aoff;
-            v_15 = v_14 + v_9;
-            v_16 = v_15 * 8u;
-            v_17 = v_16 >> 2u;
-            v_18 = IA.data[v_17];
-            v_19 = v_16 + 4u;
-            v_20 = v_19 >> 2u;
-            v_21 = IA.data[v_20];
-            v_22 = ip.ooff;
-            v_23 = v_22 + v_9;
-            v_24 = ip.op;
-            v_25 = v_24 == 0u;
-            if (v_25) {
-                v_26 = ~v_18;
-                v_27 = v_26 + 1u;
-                v_28 = ~v_21;
-                v_29 = v_27 == 0u;
-                if (v_29) {
+        v_13 = ip.ty;
+        v_14 = v_13 == 5u;
+        if (v_14) {
+            v_15 = ip.aoff;
+            v_16 = v_15 + v_10;
+            v_17 = v_16 * 8u;
+            v_18 = v_17 >> 2u;
+            v_19 = IA.data[v_18];
+            v_20 = v_17 + 4u;
+            v_21 = v_20 >> 2u;
+            v_22 = IA.data[v_21];
+            v_23 = ip.ooff;
+            v_24 = v_23 + v_10;
+            v_25 = ip.op;
+            v_26 = v_25 == 0u;
+            if (v_26) {
+                v_27 = ~v_19;
+                v_28 = v_27 + 1u;
+                v_29 = ~v_22;
+                v_30 = v_28 == 0u;
+                if (v_30) {
                     cond = 1u;
                 } else {
                     cond = 0u;
                 }
-                v_30 = v_28 + cond;
-                cond_lo = v_27;
-                cond_hi = v_30;
+                v_31 = v_29 + cond;
+                cond_lo = v_28;
+                cond_hi = v_31;
             } else {
-                v_31 = v_21 & 2147483648u;
-                v_32 = v_31 != 0u;
-                if (v_32) {
-                    v_33 = ~v_18;
-                    v_34 = v_33 + 1u;
-                    v_35 = ~v_21;
-                    v_36 = v_34 == 0u;
-                    if (v_36) {
+                v_32 = v_22 & 2147483648u;
+                v_33 = v_32 != 0u;
+                if (v_33) {
+                    v_34 = ~v_19;
+                    v_35 = v_34 + 1u;
+                    v_36 = ~v_22;
+                    v_37 = v_35 == 0u;
+                    if (v_37) {
                         cond_1 = 1u;
                     } else {
                         cond_1 = 0u;
                     }
-                    v_37 = v_35 + cond_1;
-                    cond_lo_1 = v_34;
-                    cond_hi_1 = v_37;
+                    v_38 = v_36 + cond_1;
+                    cond_lo_1 = v_35;
+                    cond_hi_1 = v_38;
                 } else {
-                    cond_lo_1 = v_18;
-                    cond_hi_1 = v_21;
+                    cond_lo_1 = v_19;
+                    cond_hi_1 = v_22;
                 }
                 cond_lo = cond_lo_1;
                 cond_hi = cond_hi_1;
             }
-            v_38 = v_23 * 8u;
-            v_39 = v_38 >> 2u;
-            IO.data[v_39] = cond_lo;
-            v_40 = v_38 + 4u;
-            v_41 = v_40 >> 2u;
-            IO.data[v_41] = cond_hi;
+            v_39 = v_24 * 8u;
+            v_40 = v_39 >> 2u;
+            IO.data[v_40] = cond_lo;
+            v_41 = v_39 + 4u;
+            v_42 = v_41 >> 2u;
+            IO.data[v_42] = cond_hi;
         } else {
-            v_42 = ip.aoff;
-            v_43 = v_42 + v_9;
-            v_44 = v_43 * 4u;
-            v_45 = v_44 >> 2u;
-            v_46 = IA.data[v_45];
-            v_47 = ip.op;
-            v_48 = v_47 == 0u;
-            if (v_48) {
-                v_49 = 0u - v_46;
-                cond_2 = v_49;
+            v_43 = ip.aoff;
+            v_44 = v_43 + v_10;
+            v_45 = v_44 * 4u;
+            v_46 = v_45 >> 2u;
+            v_47 = IA.data[v_46];
+            v_48 = ip.op;
+            v_49 = v_48 == 0u;
+            if (v_49) {
+                v_50 = 0u - v_47;
+                cond_2 = v_50;
             } else {
-                v_50 = int(v_46);
-                v_51 = v_50 < 0;
-                if (v_51) {
-                    v_52 = 0u - v_46;
-                    cond_3 = v_52;
+                v_51 = int(v_47);
+                v_52 = v_51 < 0;
+                if (v_52) {
+                    v_53 = 0u - v_47;
+                    cond_3 = v_53;
                 } else {
-                    cond_3 = v_46;
+                    cond_3 = v_47;
                 }
                 cond_2 = cond_3;
             }
-            v_53 = ip.ooff;
-            v_54 = v_53 + v_9;
-            v_55 = v_54 * 4u;
-            v_56 = v_55 >> 2u;
-            IO.data[v_56] = cond_2;
+            v_54 = ip.ooff;
+            v_55 = v_54 + v_10;
+            v_56 = v_55 * 4u;
+            v_57 = v_56 >> 2u;
+            IO.data[v_57] = cond_2;
         }
         break;
     }

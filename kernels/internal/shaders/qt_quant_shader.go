@@ -29,59 +29,27 @@ type QtQuantPushConstants struct {
 // QtQuantPushConstantsSize is the size of QtQuantPushConstants in bytes.
 const QtQuantPushConstantsSize = 48
 
-// Binding constants of the StorageBuffer QX: Vulkan set 0 binding 0.
-const (
-	QtQuantQXSet          = 0
-	QtQuantQXBinding      = 0
-	QtQuantQXCount        = 1
-	QtQuantQXKind         = shader.StorageBuffer
-	QtQuantQXMSLIndex     = 1
-	QtQuantQXDXILSpace    = 0
-	QtQuantQXDXILRegister = 0
-)
+// QtQuantQXBinding says where the StorageBuffer QX binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var QtQuantQXBinding = shader.Resource{Name: "QX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer QS: Vulkan set 0 binding 1.
-const (
-	QtQuantQSSet          = 0
-	QtQuantQSBinding      = 1
-	QtQuantQSCount        = 1
-	QtQuantQSKind         = shader.StorageBuffer
-	QtQuantQSMSLIndex     = 2
-	QtQuantQSDXILSpace    = 0
-	QtQuantQSDXILRegister = 1
-)
+// QtQuantQSBinding says where the StorageBuffer QS binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var QtQuantQSBinding = shader.Resource{Name: "QS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
-// Binding constants of the StorageBuffer QZ: Vulkan set 0 binding 2.
-const (
-	QtQuantQZSet          = 0
-	QtQuantQZBinding      = 2
-	QtQuantQZCount        = 1
-	QtQuantQZKind         = shader.StorageBuffer
-	QtQuantQZMSLIndex     = 3
-	QtQuantQZDXILSpace    = 0
-	QtQuantQZDXILRegister = 2
-)
+// QtQuantQZBinding says where the StorageBuffer QZ binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var QtQuantQZBinding = shader.Resource{Name: "QZ", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
-// Binding constants of the StorageBuffer QO: Vulkan set 0 binding 3.
-const (
-	QtQuantQOSet          = 0
-	QtQuantQOBinding      = 3
-	QtQuantQOCount        = 1
-	QtQuantQOKind         = shader.StorageBuffer
-	QtQuantQOMSLIndex     = 4
-	QtQuantQODXILSpace    = 0
-	QtQuantQODXILRegister = 3
-)
+// QtQuantQOBinding says where the StorageBuffer QO binds on each selected target (Vulkan set 0 binding 3). Treat it as read-only.
+var QtQuantQOBinding = shader.Resource{Name: "QO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}}
 
 // QtQuantBindings lists every resource of the shader in declaration order, with the stages that use each.
 var QtQuantBindings = []shader.Resource{
-	{Name: "QX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "QS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
-	{Name: "QZ", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
-	{Name: "QO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}},
+	QtQuantQXBinding,
+	QtQuantQSBinding,
+	QtQuantQZBinding,
+	QtQuantQOBinding,
 }
 
-// QtQuantReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// QtQuantReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var QtQuantReflectionJSON = genQtQuantBlob0
 
 // QtQuantPushConstantsBlock says how the push-constant block qp is delivered on each target.

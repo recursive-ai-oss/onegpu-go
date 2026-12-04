@@ -23,59 +23,27 @@ type QtDynapplyPushConstants struct {
 // QtDynapplyPushConstantsSize is the size of QtDynapplyPushConstants in bytes.
 const QtDynapplyPushConstantsSize = 24
 
-// Binding constants of the StorageBuffer AX: Vulkan set 0 binding 0.
-const (
-	QtDynapplyAXSet          = 0
-	QtDynapplyAXBinding      = 0
-	QtDynapplyAXCount        = 1
-	QtDynapplyAXKind         = shader.StorageBuffer
-	QtDynapplyAXMSLIndex     = 1
-	QtDynapplyAXDXILSpace    = 0
-	QtDynapplyAXDXILRegister = 0
-)
+// QtDynapplyAXBinding says where the StorageBuffer AX binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
+var QtDynapplyAXBinding = shader.Resource{Name: "AX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}}
 
-// Binding constants of the StorageBuffer AO: Vulkan set 0 binding 1.
-const (
-	QtDynapplyAOSet          = 0
-	QtDynapplyAOBinding      = 1
-	QtDynapplyAOCount        = 1
-	QtDynapplyAOKind         = shader.StorageBuffer
-	QtDynapplyAOMSLIndex     = 2
-	QtDynapplyAODXILSpace    = 0
-	QtDynapplyAODXILRegister = 1
-)
+// QtDynapplyAOBinding says where the StorageBuffer AO binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
+var QtDynapplyAOBinding = shader.Resource{Name: "AO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}}
 
-// Binding constants of the StorageBuffer AS: Vulkan set 0 binding 2.
-const (
-	QtDynapplyASSet          = 0
-	QtDynapplyASBinding      = 2
-	QtDynapplyASCount        = 1
-	QtDynapplyASKind         = shader.StorageBuffer
-	QtDynapplyASMSLIndex     = 3
-	QtDynapplyASDXILSpace    = 0
-	QtDynapplyASDXILRegister = 2
-)
+// QtDynapplyASBinding says where the StorageBuffer AS binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
+var QtDynapplyASBinding = shader.Resource{Name: "AS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}}
 
-// Binding constants of the StorageBuffer AZ: Vulkan set 0 binding 3.
-const (
-	QtDynapplyAZSet          = 0
-	QtDynapplyAZBinding      = 3
-	QtDynapplyAZCount        = 1
-	QtDynapplyAZKind         = shader.StorageBuffer
-	QtDynapplyAZMSLIndex     = 4
-	QtDynapplyAZDXILSpace    = 0
-	QtDynapplyAZDXILRegister = 3
-)
+// QtDynapplyAZBinding says where the StorageBuffer AZ binds on each selected target (Vulkan set 0 binding 3). Treat it as read-only.
+var QtDynapplyAZBinding = shader.Resource{Name: "AZ", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}}
 
 // QtDynapplyBindings lists every resource of the shader in declaration order, with the stages that use each.
 var QtDynapplyBindings = []shader.Resource{
-	{Name: "AX", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}, shader.WGSL: {Valid: true, Set: 0, Binding: 0}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 0}}},
-	{Name: "AO", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}, shader.WGSL: {Valid: true, Set: 0, Binding: 1}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 1}}},
-	{Name: "AS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}, shader.WGSL: {Valid: true, Set: 0, Binding: 2}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 2}}},
-	{Name: "AZ", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}, shader.WGSL: {Valid: true, Set: 0, Binding: 3}, shader.IR: {Valid: true, Set: 0, Binding: 0}, shader.DXIL: {Valid: true, Set: 0, Binding: 3}}},
+	QtDynapplyAXBinding,
+	QtDynapplyAOBinding,
+	QtDynapplyASBinding,
+	QtDynapplyAZBinding,
 }
 
-// QtDynapplyReflectionJSON is the shader's reflection as the JSON document Reflection.MarshalJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
+// QtDynapplyReflectionJSON is the shader's reflection as the JSON document Reflection.AppendJSON writes; read it with json.Unmarshal into a oneshader.Reflection.
 var QtDynapplyReflectionJSON = genQtDynapplyBlob0
 
 // QtDynapplyPushConstantsBlock says how the push-constant block da is delivered on each target.

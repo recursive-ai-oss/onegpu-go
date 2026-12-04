@@ -1,3 +1,4 @@
+var<private> kErfInv: array<f32, 80>;
 @group(0) @binding(4) var<uniform> qp: array<vec4<u32>, 3>;
 @group(0) @binding(0) var<storage, read_write> QX: array<u32>;
 @group(0) @binding(1) var<storage, read_write> QS: array<u32>;
@@ -24,129 +25,131 @@ fn QtQuant(@builtin(workgroup_id) a_QtQuant_gid: vec3<u32>, @builtin(local_invoc
   var p16: u32;
   var p17: u32;
   var p18: u32;
-  var v64: u32;
-  var v75: bool;
-  var v160: u32;
-  let v18 = a_QtQuant_gid;
-  let v19 = a_QtQuant_tid;
+  var v65: u32;
+  var v76: bool;
+  var v161: u32;
+  let v18 = array<f32, 80>(0.33333334f, 0.2f, 0.14285715f, 0.11111111f, 0.09090909f, 0.07692308f, 0.06666667f, 0.05882353f, 0.05263158f, 0.04761905f, 0.04347826f, 0.04f, 0.037037037f, 0.03448276f, 0.032258064f, 0.030303031f, 0.028571429f, 0.027027028f, 0.025641026f, 0.024390243f, 0.023255814f, 0.022222223f, 0.021276595f, 0.020408163f, 0.019607844f, 0.018867925f, 0.018181818f, 0.01754386f, 0.016949153f, 0.016393442f, 0.015873017f, 0.015384615f, 0.014925373f, 0.014492754f, 0.014084507f, 0.01369863f, 0.013333334f, 0.012987013f, 0.012658228f, 0.012345679f, 0.012048192f, 0.011764706f, 0.011494253f, 0.011235955f, 0.010989011f, 0.010752688f, 0.010526316f, 0.010309278f, 0.01010101f, 0.00990099f, 0.009708738f, 0.00952381f, 0.009345794f, 0.0091743115f, 0.009009009f, 0.0088495575f, 0.008695652f, 0.008547009f, 0.008403362f, 0.008264462f, 0.008130081f, 0.008f, 0.007874016f, 0.007751938f, 0.007633588f, 0.007518797f, 0.0074074073f, 0.00729927f, 0.007194245f, 0.0070921984f, 0.006993007f, 0.0068965517f, 0.006802721f, 0.0067114094f, 0.0066225166f, 0.006535948f, 0.006451613f, 0.006369427f, 0.006289308f, 0.0062111802f);
+  kErfInv = v18;
+  let v19 = a_QtQuant_gid;
+  let v20 = a_QtQuant_tid;
   loop {
-    let v20 = qp[0][3];
-    let v21 = v18[1];
-    let v22 = v21 * v20;
-    let v23 = v18[0];
-    let v24 = v22 + v23;
-    let v25 = v24 * 256u;
-    let v26 = v19[0];
-    let v27 = v25 + v26;
-    let v28 = qp[2][1];
-    let v29 = v28 / 4u;
-    let v30 = v27 + v29;
-    let v31 = v30 * 4u;
-    let v32 = qp[0][0];
-    let v33 = v28 + v32;
-    let v34 = (v31 >= v33);
-    if v34 {
+    let v21 = qp[0][3];
+    let v22 = v19[1];
+    let v23 = v22 * v21;
+    let v24 = v19[0];
+    let v25 = v23 + v24;
+    let v26 = v25 * 256u;
+    let v27 = v20[0];
+    let v28 = v26 + v27;
+    let v29 = qp[2][1];
+    let v30 = v29 / 4u;
+    let v31 = v28 + v30;
+    let v32 = v31 * 4u;
+    let v33 = qp[0][0];
+    let v34 = v29 + v33;
+    let v35 = (v32 >= v34);
+    if v35 {
       break;
     }
-    let v35 = v31 >> 2u;
-    let v36 = QO[(v35 * 4u) >> 2u];
-    p1 = v36;
+    let v36 = v32 >> 2u;
+    let v37 = QO[(v36 * 4u) >> 2u];
+    p1 = v37;
     p2 = 0u;
     loop {
-      let v37 = (p2 < 4u);
-      if !(v37) {
+      let v38 = (p2 < 4u);
+      if !(v38) {
         break;
       }
-      let v38 = v31 + p2;
-      let v39 = i32(v38);
-      let v40 = i32(v28);
-      let v41 = v39 - v40;
-      let v42 = (v41 < 0i);
-      if v42 {
-        p3 = v42;
+      let v39 = v32 + p2;
+      let v40 = i32(v39);
+      let v41 = i32(v29);
+      let v42 = v40 - v41;
+      let v43 = (v42 < 0i);
+      if v43 {
+        p3 = v43;
       } else {
-        let v43 = i32(v32);
-        let v44 = (v41 >= v43);
-        p3 = v44;
+        let v44 = i32(v33);
+        let v45 = (v42 >= v44);
+        p3 = v45;
       }
       if p3 {
         p18 = p1;
         continue;
       }
-      let v45 = u32(v41);
+      let v46 = u32(v42);
       loop {
-        let v46 = qp[1][2];
-        let v47 = (v46 != 0u);
-        if v47 {
-          let v48 = qp[1][0];
-          let v49 = v45 / v48;
-          let v50 = qp[1][1];
-          let v51 = v49 % v50;
-          p4 = v51;
+        let v47 = qp[1][2];
+        let v48 = (v47 != 0u);
+        if v48 {
+          let v49 = qp[1][0];
+          let v50 = v46 / v49;
+          let v51 = qp[1][1];
+          let v52 = v50 % v51;
+          p4 = v52;
         } else {
           p4 = 0u;
         }
-        let v52 = qp[1][3];
-        let v53 = (v52 != 0u);
-        if v53 {
-          let v54 = qp[2][3];
-          let v55 = v54 + p4;
+        let v53 = qp[1][3];
+        let v54 = (v53 != 0u);
+        if v54 {
+          let v55 = qp[2][3];
+          let v56 = v55 + p4;
           loop {
-            let v56 = v55 >> 2u;
-            let v57 = v56 * 4u;
-            let v58 = v57 >> 2u;
-            let v59 = QZ[(v58 * 4u) >> 2u];
-            let v60 = v55 & 3u;
-            let v61 = v60 * 8u;
-            let v62 = v61 & 31u;
-            let v63 = v59 >> v62;
-            v64 = v63 & 255u;
+            let v57 = v56 >> 2u;
+            let v58 = v57 * 4u;
+            let v59 = v58 >> 2u;
+            let v60 = QZ[(v59 * 4u) >> 2u];
+            let v61 = v56 & 3u;
+            let v62 = v61 * 8u;
+            let v63 = v62 & 31u;
+            let v64 = v60 >> v63;
+            v65 = v64 & 255u;
             break;
           }
-          let v65 = qp[0][2];
-          let v66 = (v65 == 7u);
-          if v66 {
-            let v67 = v64 << 24u;
-            let v68 = i32(v67);
-            let v69 = v68 >> (u32(24i));
-            let v70 = f32(v69);
-            p5 = v70;
-          } else {
-            let v71 = f32(v64);
+          let v66 = qp[0][2];
+          let v67 = (v66 == 7u);
+          if v67 {
+            let v68 = v65 << 24u;
+            let v69 = i32(v68);
+            let v70 = v69 >> (u32(24i));
+            let v71 = f32(v70);
             p5 = v71;
+          } else {
+            let v72 = f32(v65);
+            p5 = v72;
           }
           p6 = p5;
         } else {
           p6 = 0.0f;
         }
-        let v72 = qp[0][1];
-        let v73 = qp[2][0];
-        let v74 = v73 + v45;
+        let v73 = qp[0][1];
+        let v74 = qp[2][0];
+        let v75 = v74 + v46;
         loop {
-          v75 = (v72 == 1u);
-          if v75 {
-            p7 = v75;
-          } else {
-            let v76 = (v72 == 2u);
+          v76 = (v73 == 1u);
+          if v76 {
             p7 = v76;
+          } else {
+            let v77 = (v73 == 2u);
+            p7 = v77;
           }
           if p7 {
             p9 = 2u;
             break;
           }
-          let v77 = (v72 == 6u);
-          if v77 {
-            p8 = v77;
-          } else {
-            let v78 = (v72 == 7u);
+          let v78 = (v73 == 6u);
+          if v78 {
             p8 = v78;
+          } else {
+            let v79 = (v73 == 7u);
+            p8 = v79;
           }
           if p8 {
             p9 = 1u;
             break;
           }
-          let v79 = (v72 == 5u);
-          if v79 {
+          let v80 = (v73 == 5u);
+          if v80 {
             p9 = 8u;
             break;
           }
@@ -154,129 +157,129 @@ fn QtQuant(@builtin(workgroup_id) a_QtQuant_gid: vec3<u32>, @builtin(local_invoc
           break;
         }
         loop {
-          let v80 = (p9 == 4u);
-          if v80 {
-            let v81 = v74 * 4u;
-            let v82 = v81 >> 2u;
-            let v83 = QX[(v82 * 4u) >> 2u];
-            p10 = v83;
+          let v81 = (p9 == 4u);
+          if v81 {
+            let v82 = v75 * 4u;
+            let v83 = v82 >> 2u;
+            let v84 = QX[(v83 * 4u) >> 2u];
+            p10 = v84;
             break;
           }
-          let v84 = (p9 == 2u);
-          if v84 {
-            let v85 = v74 >> 1u;
-            let v86 = v85 * 4u;
-            let v87 = v86 >> 2u;
-            let v88 = QX[(v87 * 4u) >> 2u];
-            let v89 = v74 & 1u;
-            let v90 = v89 * 16u;
-            let v91 = v90 & 31u;
-            let v92 = v88 >> v91;
-            let v93 = v92 & 65535u;
-            p10 = v93;
+          let v85 = (p9 == 2u);
+          if v85 {
+            let v86 = v75 >> 1u;
+            let v87 = v86 * 4u;
+            let v88 = v87 >> 2u;
+            let v89 = QX[(v88 * 4u) >> 2u];
+            let v90 = v75 & 1u;
+            let v91 = v90 * 16u;
+            let v92 = v91 & 31u;
+            let v93 = v89 >> v92;
+            let v94 = v93 & 65535u;
+            p10 = v94;
             break;
           }
-          let v94 = v74 >> 2u;
-          let v95 = v94 * 4u;
-          let v96 = v95 >> 2u;
-          let v97 = QX[(v96 * 4u) >> 2u];
-          let v98 = v74 & 3u;
-          let v99 = v98 * 8u;
-          let v100 = v99 & 31u;
-          let v101 = v97 >> v100;
-          let v102 = v101 & 255u;
-          p10 = v102;
+          let v95 = v75 >> 2u;
+          let v96 = v95 * 4u;
+          let v97 = v96 >> 2u;
+          let v98 = QX[(v97 * 4u) >> 2u];
+          let v99 = v75 & 3u;
+          let v100 = v99 * 8u;
+          let v101 = v100 & 31u;
+          let v102 = v98 >> v101;
+          let v103 = v102 & 255u;
+          p10 = v103;
           break;
         }
         loop {
-          if v75 {
+          if v76 {
             loop {
-              let v103 = p10 & 32768u;
-              let v104 = v103 << 16u;
-              let v105 = p10 >> 10u;
-              let v106 = v105 & 31u;
-              let v107 = p10 & 1023u;
-              let v108 = (v106 == 31u);
-              if v108 {
-                let v109 = v104 | 2139095040u;
-                let v110 = v107 << 13u;
-                let v111 = v109 | v110;
-                let v112 = bitcast<f32>(v111);
-                p11 = v112;
+              let v104 = p10 & 32768u;
+              let v105 = v104 << 16u;
+              let v106 = p10 >> 10u;
+              let v107 = v106 & 31u;
+              let v108 = p10 & 1023u;
+              let v109 = (v107 == 31u);
+              if v109 {
+                let v110 = v105 | 2139095040u;
+                let v111 = v108 << 13u;
+                let v112 = v110 | v111;
+                let v113 = bitcast<f32>(v112);
+                p11 = v113;
                 break;
               }
-              let v113 = (v106 == 0u);
-              if v113 {
-                let v114 = (v107 == 0u);
-                if v114 {
-                  let v115 = bitcast<f32>(v104);
-                  p11 = v115;
+              let v114 = (v107 == 0u);
+              if v114 {
+                let v115 = (v108 == 0u);
+                if v115 {
+                  let v116 = bitcast<f32>(v105);
+                  p11 = v116;
                   break;
                 }
-                let v116 = f32(v107);
-                let v117 = v116 * 5.9604645E-8f;
-                let v118 = bitcast<u32>(v117);
-                let v119 = v118 | v104;
-                let v120 = bitcast<f32>(v119);
-                p11 = v120;
+                let v117 = f32(v108);
+                let v118 = v117 * 5.9604645E-8f;
+                let v119 = bitcast<u32>(v118);
+                let v120 = v119 | v105;
+                let v121 = bitcast<f32>(v120);
+                p11 = v121;
                 break;
               }
-              let v121 = v106 + 112u;
-              let v122 = v121 << 23u;
-              let v123 = v104 | v122;
-              let v124 = v107 << 13u;
-              let v125 = v123 | v124;
-              let v126 = bitcast<f32>(v125);
-              p11 = v126;
+              let v122 = v107 + 112u;
+              let v123 = v122 << 23u;
+              let v124 = v105 | v123;
+              let v125 = v108 << 13u;
+              let v126 = v124 | v125;
+              let v127 = bitcast<f32>(v126);
+              p11 = v127;
               break;
             }
             p12 = p11;
             break;
           }
-          let v127 = (v72 == 2u);
-          if v127 {
-            let v128 = p10 << 16u;
-            let v129 = bitcast<f32>(v128);
-            p12 = v129;
+          let v128 = (v73 == 2u);
+          if v128 {
+            let v129 = p10 << 16u;
+            let v130 = bitcast<f32>(v129);
+            p12 = v130;
             break;
           }
-          let v130 = bitcast<f32>(p10);
-          p12 = v130;
+          let v131 = bitcast<f32>(p10);
+          p12 = v131;
           break;
         }
-        let v131 = qp[2][2];
-        let v132 = v131 + p4;
-        let v133 = v132 * 4u;
-        let v134 = v133 >> 2u;
-        let v135 = QS[(v134 * 4u) >> 2u];
-        let v136 = bitcast<f32>(v135);
-        let v137 = qp[0][2];
-        let v138 = (v137 == 7u);
-        if v138 {
+        let v132 = qp[2][2];
+        let v133 = v132 + p4;
+        let v134 = v133 * 4u;
+        let v135 = v134 >> 2u;
+        let v136 = QS[(v135 * 4u) >> 2u];
+        let v137 = bitcast<f32>(v136);
+        let v138 = qp[0][2];
+        let v139 = (v138 == 7u);
+        if v139 {
           p13 = -128.0f;
         } else {
           p13 = 0.0f;
         }
-        if v138 {
+        if v139 {
           p14 = 127.0f;
         } else {
           p14 = 255.0f;
         }
-        let v139 = p12 / v136;
-        let v140 = round(v139);
-        let v141 = v140 + p6;
-        let v142 = bitcast<u32>(v141);
-        let v143 = v142 & 2139095040u;
-        let v144 = (v143 == 2139095040u);
-        if v144 {
-          let v145 = v142 & 8388607u;
-          let v146 = (v145 != 0u);
-          p15 = v146;
+        let v140 = p12 / v137;
+        let v141 = round(v140);
+        let v142 = v141 + p6;
+        let v143 = bitcast<u32>(v142);
+        let v144 = v143 & 2139095040u;
+        let v145 = (v144 == 2139095040u);
+        if v145 {
+          let v146 = v143 & 8388607u;
+          let v147 = (v146 != 0u);
+          p15 = v147;
         } else {
-          p15 = v144;
+          p15 = v145;
         }
         if p15 {
-          if v138 {
+          if v139 {
             p16 = 128u;
           } else {
             p16 = 0u;
@@ -284,30 +287,30 @@ fn QtQuant(@builtin(workgroup_id) a_QtQuant_gid: vec3<u32>, @builtin(local_invoc
           p17 = p16;
           break;
         }
-        let v147 = max(v141, p13);
-        let v148 = min(v147, p14);
-        let v149 = i32(v148);
-        let v150 = u32(v149);
-        let v151 = v150 & 255u;
-        p17 = v151;
+        let v148 = max(v142, p13);
+        let v149 = min(v148, p14);
+        let v150 = i32(v149);
+        let v151 = u32(v150);
+        let v152 = v151 & 255u;
+        p17 = v152;
         break;
       }
-      let v152 = p2 * 8u;
-      let v153 = v152 & 31u;
-      let v154 = 255u << v153;
-      let v155 = ~v154;
-      let v156 = p1 & v155;
-      let v157 = p17 << v153;
-      let v158 = v157 & v154;
-      let v159 = v156 | v158;
-      p18 = v159;
+      let v153 = p2 * 8u;
+      let v154 = v153 & 31u;
+      let v155 = 255u << v154;
+      let v156 = ~v155;
+      let v157 = p1 & v156;
+      let v158 = p17 << v154;
+      let v159 = v158 & v155;
+      let v160 = v157 | v159;
+      p18 = v160;
       continuing {
-        v160 = p2 + 1u;
+        v161 = p2 + 1u;
         p1 = p18;
-        p2 = v160;
+        p2 = v161;
       }
     }
-    QO[(v35 * 4u) >> 2u] = p1;
+    QO[(v36 * 4u) >> 2u] = p1;
     break;
   }
   return;
