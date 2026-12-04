@@ -250,7 +250,7 @@ func (k *Layout) Concat(enc *onegpu.Encoder, typ Type, inputs []ConcatInput, out
 		var w pushWriter
 		w.u32(uint32(n), uint32(out.Offset), uint32(typ.Size()), gx, uint32(inner), uint32(outShape[ax]), uint32(len(chunk)), 0)
 		var starts, lens, offs [4]uint32
-		bufs := [6]*onegpu.Buffer{out.Buffer, out.Buffer, out.Buffer, out.Buffer, out.Buffer}
+		bufs := [8]*onegpu.Buffer{out.Buffer, out.Buffer, out.Buffer, out.Buffer, out.Buffer}
 		for j, in := range chunk {
 			starts[j], lens[j], offs[j] = uint32(a0), uint32(in.AxisLen), uint32(in.Offset)
 			bufs[j] = in.Buffer

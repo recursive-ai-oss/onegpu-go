@@ -17,14 +17,14 @@ func (b Bindings) Created() int { return b.e.created }
 // step is one dispatch of a call: the entry point, the buffers by binding number, the push block and the grid.
 type step struct {
 	entry  *shader.Entry
-	bufs   [6]*onegpu.Buffer
+	bufs   [8]*onegpu.Buffer
 	push   []byte
 	gx, gy uint32
 }
 
 type groupKey struct {
 	entry *shader.Entry
-	bufs  [6]*onegpu.Buffer
+	bufs  [8]*onegpu.Buffer
 }
 
 type retired struct {
@@ -118,7 +118,7 @@ func (e *engine) kernel(en *shader.Entry) (*onegpu.Kernel, error) {
 	return k, nil
 }
 
-func (e *engine) group(k *onegpu.Kernel, en *shader.Entry, bufs [6]*onegpu.Buffer, enc *onegpu.Encoder) (*onegpu.BindGroup, error) {
+func (e *engine) group(k *onegpu.Kernel, en *shader.Entry, bufs [8]*onegpu.Buffer, enc *onegpu.Encoder) (*onegpu.BindGroup, error) {
 	key := groupKey{en, bufs}
 	if g, ok := e.groups[key]; ok {
 		g.enc = enc

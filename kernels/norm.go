@@ -102,5 +102,5 @@ func (k *Norm) Encode(enc *onegpu.Encoder, rms bool, x Span, rows, length int, s
 	w.u32(uint32(x.Type), uint32(x.Offset), uint32(out.Offset), uint32(rows), uint32(length), b(rms), b(scale != nil), b(bias != nil && !rms), soff, boff)
 	w.f32(eps)
 	w.u32(gx)
-	return k.e.record(enc, step{entry: shaders.NmNormNmNorm, bufs: [6]*onegpu.Buffer{x.Buffer, sbuf, out.Buffer, bbuf}, push: w.b, gx: gx, gy: gy})
+	return k.e.record(enc, step{entry: shaders.NmNormNmNorm, bufs: [8]*onegpu.Buffer{x.Buffer, sbuf, out.Buffer, bbuf}, push: w.b, gx: gx, gy: gy})
 }

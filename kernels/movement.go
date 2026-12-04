@@ -85,7 +85,7 @@ func (m movement) copyView(enc *onegpu.Encoder, name string, x Span, v view, out
 			w.u32(0)
 		}
 	}
-	return m.e.record(enc, step{entry: shaders.MvCopyMvCopy, bufs: [6]*onegpu.Buffer{x.Buffer, nil, out.Buffer}, push: w.b, gx: gx, gy: gy})
+	return m.e.record(enc, step{entry: shaders.MvCopyMvCopy, bufs: [8]*onegpu.Buffer{x.Buffer, nil, out.Buffer}, push: w.b, gx: gx, gy: gy})
 }
 
 // mergeView drops size-1 dimensions and merges neighbours that walk the source contiguously.

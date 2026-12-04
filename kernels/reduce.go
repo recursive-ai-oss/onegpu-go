@@ -220,7 +220,7 @@ func (k *Reduce) Reduce(enc *onegpu.Encoder, op ReduceOp, x Tensor, axes []int, 
 	if p == nil {
 		p = out.Buffer
 	}
-	steps := []step{{entry: shaders.RdPartialRdPartial, bufs: [6]*onegpu.Buffer{x.Buffer, p, out.Buffer}, push: data, gx: gx, gy: gy}}
+	steps := []step{{entry: shaders.RdPartialRdPartial, bufs: [8]*onegpu.Buffer{x.Buffer, p, out.Buffer}, push: data, gx: gx, gy: gy}}
 	if chunks > 1 {
 		gx2, gy2, err := k.e.gridGroups(name, words)
 		if err != nil {
@@ -228,7 +228,7 @@ func (k *Reduce) Reduce(enc *onegpu.Encoder, op ReduceOp, x Tensor, axes []int, 
 		}
 		d2 := append([]byte(nil), data...)
 		putU32(d2, 9*4, gx2)
-		steps = append(steps, step{entry: shaders.RdFinalRdFinal, bufs: [6]*onegpu.Buffer{nil, p, out.Buffer}, push: d2, gx: gx2, gy: gy2})
+		steps = append(steps, step{entry: shaders.RdFinalRdFinal, bufs: [8]*onegpu.Buffer{nil, p, out.Buffer}, push: d2, gx: gx2, gy: gy2})
 	}
 	return k.e.record(enc, steps...)
 }
@@ -292,5 +292,5 @@ func (k *Reduce) Arg(enc *onegpu.Encoder, op ArgOp, x Tensor, axis int, out Span
 		isMax = 1
 	}
 	w.u32(isMax, uint32(x.Type), uint32(x.Offset), uint32(out.Offset), uint32(outputs), uint32(n), uint32(inner), gx)
-	return k.e.record(enc, step{entry: shaders.RdArgRdArg, bufs: [6]*onegpu.Buffer{x.Buffer, nil, out.Buffer}, push: w.b, gx: gx, gy: gy})
+	return k.e.record(enc, step{entry: shaders.RdArgRdArg, bufs: [8]*onegpu.Buffer{x.Buffer, nil, out.Buffer}, push: w.b, gx: gx, gy: gy})
 }

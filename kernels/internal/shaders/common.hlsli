@@ -116,6 +116,16 @@ float ErfF(float x) {
     return x < 0 ? -r : r;
 }
 
+// tanh through exp of a bounded argument, so large inputs do not overflow.
+float TanhF(float x) {
+    precise float a = min(abs(x), 20.0f);
+    precise float e = exp(-2.0f * a);
+    precise float n = 1.0f - e;
+    precise float d = 1.0f + e;
+    float r = n / d;
+    return x < 0 ? -r : (IsNaNBits(asuint(x)) ? x : r);
+}
+
 #define U_IDENTITY 0
 #define U_NEG 1
 #define U_ABS 2
@@ -145,28 +155,46 @@ float ApplyUnary(uint op, float x, float p0, float p1) {
     case U_RECIPROCAL: return 1.0f / x;
     case U_EXP: return exp(x);
     case U_LOG: return log(x);
-    case U_TANH: {
-        // tanh through exp of a bounded argument, so large inputs do not overflow
-        float a = min(abs(x), 20.0f);
-        float e = exp(-2.0f * a);
-        float r = (1.0f - e) / (1.0f + e);
-        return x < 0 ? -r : (IsNaNBits(asuint(x)) ? x : r);
-    }
+    case U_TANH: return TanhF(x);
     case U_ERF: return ErfF(x);
-    case U_SIGMOID: return 1.0f / (1.0f + exp(-x));
-    case U_RELU: return IsNaNBits(asuint(x)) ? x : max(x, 0.0f);
-    case U_GELU_ERF: return x * 0.5f * (1.0f + ErfF(x * 0.70710678118654752f));
-    case U_GELU_TANH: {
-        float u = 0.7978845608028654f * (x + 0.044715f * x * x * x);
-        float a = min(abs(u), 20.0f);
-        float e = exp(-2.0f * a);
-        float r = (1.0f - e) / (1.0f + e);
-        float th = u < 0 ? -r : r;
-        return 0.5f * x * (1.0f + th);
+    case U_SIGMOID: {
+        precise float e = exp(-x);
+        precise float d = 1.0f + e;
+        return 1.0f / d;
     }
-    case U_SILU: return x / (1.0f + exp(-x));
-    case U_HARD_SIGMOID: return max(0.0f, min(1.0f, p0 * x + p1));
-    case U_HARD_SWISH: return x * max(0.0f, min(1.0f, x / 6.0f + 0.5f));
+    case U_RELU: return IsNaNBits(asuint(x)) ? x : max(x, 0.0f);
+    case U_GELU_ERF: {
+        precise float e = ErfF(x * 0.70710678118654752f);
+        precise float s = 1.0f + e;
+        precise float h = x * 0.5f;
+        return h * s;
+    }
+    case U_GELU_TANH: {
+        precise float x2 = x * x;
+        precise float x3 = x2 * x;
+        precise float c = 0.044715f * x3;
+        precise float sum = x + c;
+        precise float u = 0.7978845608028654f * sum;
+        precise float th = TanhF(u);
+        precise float s = 1.0f + th;
+        precise float h = 0.5f * x;
+        return h * s;
+    }
+    case U_SILU: {
+        precise float e = exp(-x);
+        precise float d = 1.0f + e;
+        return x / d;
+    }
+    case U_HARD_SIGMOID: {
+        precise float m = p0 * x;
+        precise float v = m + p1;
+        return max(0.0f, min(1.0f, v));
+    }
+    case U_HARD_SWISH: {
+        precise float q = x / 6.0f;
+        precise float v = q + 0.5f;
+        return x * max(0.0f, min(1.0f, v));
+    }
     case U_CLIP: return min(max(x, p0), p1);
     case U_LEAKY_RELU: return x >= 0 ? x : p0 * x;
     }

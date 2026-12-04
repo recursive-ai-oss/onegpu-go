@@ -83,5 +83,5 @@ func (k *Softmax) Encode(enc *onegpu.Encoder, x Tensor, axis int, out Span, log 
 		isLog = 1
 	}
 	w.u32(uint32(x.Type), uint32(x.Offset), uint32(out.Offset), uint32(rows), uint32(n), uint32(inner), isLog, gx)
-	return k.e.record(enc, step{entry: shaders.SmSoftmaxSmSoftmax, bufs: [6]*onegpu.Buffer{x.Buffer, nil, out.Buffer}, push: w.b, gx: gx, gy: gy})
+	return k.e.record(enc, step{entry: shaders.SmSoftmaxSmSoftmax, bufs: [8]*onegpu.Buffer{x.Buffer, nil, out.Buffer}, push: w.b, gx: gx, gy: gy})
 }

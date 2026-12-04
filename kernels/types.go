@@ -139,6 +139,9 @@ type Option func(*config)
 type config struct {
 	maxCached   int
 	noSubgroups bool
+	noMatrixHW  bool
+	noSplitting bool
+	budget      uint64
 }
 
 // WithMaxCachedBindGroups sets the bound of the family's bind-group cache; n below 1 means
@@ -147,6 +150,16 @@ func WithMaxCachedBindGroups(n int) Option { return func(c *config) { c.maxCache
 
 // WithoutSubgroups keeps a family off its subgroup variants, which the device may offer, and on its portable ones.
 func WithoutSubgroups() Option { return func(c *config) { c.noSubgroups = true } }
+
+// WithoutMatrixHardware keeps [Gemm] on its portable tiled kernel even where the device has matrix hardware.
+func WithoutMatrixHardware() Option { return func(c *config) { c.noMatrixHW = true } }
+
+// WithoutSplitting stops [Gemm] cutting a product that exceeds the submission work budget into pieces.
+func WithoutSplitting() Option { return func(c *config) { c.noSplitting = true } }
+
+// WithWorkBudget sets the number of operations above which [Gemm] cuts a product into pieces, instead of the device's
+// own submission budget; 0 keeps the device's (no cut where it has none).
+func WithWorkBudget(ops uint64) Option { return func(c *config) { c.budget = ops } }
 
 func newConfig(opts []Option) config {
 	c := config{maxCached: DefaultMaxCachedBindGroups}

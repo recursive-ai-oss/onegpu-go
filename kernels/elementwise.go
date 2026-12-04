@@ -185,7 +185,7 @@ func (k *Elementwise) Binary(enc *onegpu.Encoder, op BinaryOp, a, b Tensor, out 
 	}
 	w.u32(uint32(a.Type), gx, 0, 0)
 	plan.push(&w, 6)
-	return k.e.record(enc, step{entry: shaders.EwBinaryEWBinary, bufs: [6]*onegpu.Buffer{a.Buffer, b.Buffer, out.Buffer}, push: w.b, gx: gx, gy: gy})
+	return k.e.record(enc, step{entry: shaders.EwBinaryEWBinary, bufs: [8]*onegpu.Buffer{a.Buffer, b.Buffer, out.Buffer}, push: w.b, gx: gx, gy: gy})
 }
 
 // wordThreads is how many invocations cover n output elements: one per 32-bit word the range touches.
@@ -228,7 +228,7 @@ func (k *Elementwise) Unary(enc *onegpu.Encoder, op UnaryOp, x, y Span, count in
 	w.f32(p0)
 	w.f32(p1)
 	w.u32(uint32(x.Type), gx)
-	return k.e.record(enc, step{entry: shaders.EwUnaryEWUnary, bufs: [6]*onegpu.Buffer{x.Buffer, y.Buffer}, push: w.b, gx: gx, gy: gy})
+	return k.e.record(enc, step{entry: shaders.EwUnaryEWUnary, bufs: [8]*onegpu.Buffer{x.Buffer, y.Buffer}, push: w.b, gx: gx, gy: gy})
 }
 
 func outOverlapIdentity(op string, out Span, n int, in Span) error {
@@ -273,7 +273,7 @@ func (k *Elementwise) Compare(enc *onegpu.Encoder, op CompareOp, a, b Tensor, ou
 	var w pushWriter
 	w.u32(uint32(plan.n), uint32(a.Offset), uint32(b.Offset), uint32(out.Offset), uint32(op), uint32(a.Type), gx, 0)
 	plan.push(&w, 6)
-	return k.e.record(enc, step{entry: shaders.EwCompareEWCompare, bufs: [6]*onegpu.Buffer{a.Buffer, b.Buffer, out.Buffer}, push: w.b, gx: gx, gy: gy})
+	return k.e.record(enc, step{entry: shaders.EwCompareEWCompare, bufs: [8]*onegpu.Buffer{a.Buffer, b.Buffer, out.Buffer}, push: w.b, gx: gx, gy: gy})
 }
 
 // Where records out = cond ? a : b with broadcasting over the three shapes. cond is a bool tensor; a, b and out hold
@@ -317,7 +317,7 @@ func (k *Elementwise) Where(enc *onegpu.Encoder, cond, a, b Tensor, out Span) er
 	var w pushWriter
 	w.u32(uint32(plan.n), uint32(cond.Offset), uint32(a.Offset), uint32(b.Offset), uint32(out.Offset), uint32(out.Type), gx, 0)
 	plan.push(&w, 5)
-	return k.e.record(enc, step{entry: shaders.EwWhereEWWhere, bufs: [6]*onegpu.Buffer{cond.Buffer, a.Buffer, b.Buffer, out.Buffer}, push: w.b, gx: gx, gy: gy})
+	return k.e.record(enc, step{entry: shaders.EwWhereEWWhere, bufs: [8]*onegpu.Buffer{cond.Buffer, a.Buffer, b.Buffer, out.Buffer}, push: w.b, gx: gx, gy: gy})
 }
 
 // Cast records dst[i] = src[i] converted to dst's type, for count elements. Types: float32, float16, bfloat16, int32,
@@ -355,5 +355,5 @@ func (k *Elementwise) Cast(enc *onegpu.Encoder, src, dst Span, count int) error 
 	}
 	var w pushWriter
 	w.u32(uint32(count), uint32(src.Offset), uint32(dst.Offset), uint32(src.Type), uint32(dst.Type), gx, 0, 0)
-	return k.e.record(enc, step{entry: shaders.EwCastEWCast, bufs: [6]*onegpu.Buffer{src.Buffer, dst.Buffer}, push: w.b, gx: gx, gy: gy})
+	return k.e.record(enc, step{entry: shaders.EwCastEWCast, bufs: [8]*onegpu.Buffer{src.Buffer, dst.Buffer}, push: w.b, gx: gx, gy: gy})
 }

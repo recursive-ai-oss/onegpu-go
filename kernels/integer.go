@@ -103,7 +103,7 @@ func (k *Integer) run(enc *onegpu.Encoder, name string, entry *shader.Entry, a, 
 	} else {
 		w.zeros(18)
 	}
-	return k.e.record(enc, step{entry: entry, bufs: [6]*onegpu.Buffer{a, b, out}, push: w.b, gx: gx, gy: gy})
+	return k.e.record(enc, step{entry: entry, bufs: [8]*onegpu.Buffer{a, b, out}, push: w.b, gx: gx, gy: gy})
 }
 
 type pushArgs struct {

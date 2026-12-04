@@ -36,6 +36,8 @@ kernel void EWUnary(
     uint3 EWUnary_gid_in [[threadgroup_position_in_grid]],
     uint3 EWUnary_tid_in [[thread_position_in_threadgroup]])
 {
+    #pragma clang fp reassociate(off)
+    #pragma clang fp contract(off)
     thread uint3 EWUnary_gid = uint3(EWUnary_gid_in);
     thread uint3 EWUnary_tid = uint3(EWUnary_tid_in);
     uint3 v;
@@ -223,34 +225,34 @@ kernel void EWUnary(
     float v_152;
     float v_153;
     float v_154;
-    float v_155;
+    bool v_155;
     bool v_156;
-    bool v_157;
     float cond_6;
     float ErfF_ret_1;
-    float v_158;
+    float v_157;
     float t_1;
     float s_2;
     uint n_1;
-    bool v_159;
+    bool v_158;
     float s_3;
+    float v_159;
     float v_160;
-    float v_161;
+    uint v_161;
     uint v_162;
-    uint v_163;
+    float v_163;
     float v_164;
     float v_165;
     float v_166;
-    float v_167;
-    bool v_168;
-    uint v_169;
+    bool v_167;
+    uint v_168;
+    float v_169;
     float v_170;
     float v_171;
     float v_172;
-    float v_173;
-    bool v_174;
-    float v_175;
+    bool v_173;
+    float v_174;
     float cond_7;
+    float v_175;
     float v_176;
     float v_177;
     float v_178;
@@ -268,11 +270,13 @@ kernel void EWUnary(
     bool v_190;
     float v_191;
     float cond_8;
-    float v_192;
-    float v_193;
-    float v_194;
-    float v_195;
-    float v_196;
+    uint v_192;
+    uint v_193;
+    bool v_194;
+    uint v_195;
+    bool v_196;
+    bool sc_7;
+    float cond_9;
     float v_197;
     float v_198;
     float v_199;
@@ -286,89 +290,94 @@ kernel void EWUnary(
     float v_207;
     float v_208;
     float v_209;
-    bool v_210;
-    float cond_9;
+    float v_210;
     float v_211;
+    float v_212;
+    float v_213;
+    float v_214;
+    bool v_215;
+    float cond_10;
+    float v_216;
     float ApplyUnary_ret_3;
-    uint v_212;
-    uint v_213;
-    uint v_214;
-    uint v_215;
-    bool v_216;
     uint v_217;
-    uint FloatToHalf_ret;
-    bool v_218;
+    uint v_218;
     uint v_219;
-    bool v_220;
-    uint v_221;
-    bool v_222;
-    uint v_223;
+    uint v_220;
+    bool v_221;
+    uint v_222;
+    uint FloatToHalf_ret;
+    bool v_223;
     uint v_224;
-    uint v_225;
+    bool v_225;
     uint v_226;
-    uint v_227;
+    bool v_227;
     uint v_228;
     uint v_229;
     uint v_230;
     uint v_231;
     uint v_232;
     uint v_233;
-    bool v_234;
-    bool sc_7;
-    bool v_235;
+    uint v_234;
+    uint v_235;
     uint v_236;
-    bool v_237;
-    bool sc_8;
+    uint v_237;
     uint v_238;
-    uint q;
-    uint v_239;
-    uint v_240;
+    bool v_239;
+    bool sc_8;
+    bool v_240;
     uint v_241;
-    uint v_242;
+    bool v_242;
+    bool sc_9;
     uint v_243;
+    uint q;
     uint v_244;
     uint v_245;
-    bool v_246;
-    bool sc_9;
-    bool v_247;
+    uint v_246;
+    uint v_247;
     uint v_248;
-    bool v_249;
-    bool sc_10;
+    uint v_249;
     uint v_250;
-    uint q_1;
-    uint v_251;
-    uint FloatToBits_ret;
+    bool v_251;
+    bool sc_10;
     bool v_252;
     uint v_253;
-    uint v_254;
-    bool v_255;
-    uint v_256;
-    bool v_257;
+    bool v_254;
     bool sc_11;
+    uint v_255;
+    uint q_1;
+    uint v_256;
+    uint FloatToBits_ret;
+    bool v_257;
     uint v_258;
     uint v_259;
-    uint v_260;
-    uint FloatToBF16_ret;
+    bool v_260;
     uint v_261;
-    uint v_262;
+    bool v_262;
+    bool sc_12;
     uint v_263;
     uint v_264;
     uint v_265;
+    uint FloatToBF16_ret;
     uint v_266;
     uint v_267;
     uint v_268;
-    bool v_269;
-    uint cond_10;
+    uint v_269;
     uint v_270;
     uint v_271;
     uint v_272;
     uint v_273;
-    uint v_274;
+    bool v_274;
+    uint cond_11;
     uint v_275;
     uint v_276;
-    uint cond_11;
     uint v_277;
     uint v_278;
+    uint v_279;
+    uint v_280;
+    uint v_281;
+    uint cond_12;
+    uint v_282;
+    uint v_283;
     v = EWUnary_gid;
     v_1 = EWUnary_tid;
     while (true) {
@@ -772,14 +781,13 @@ kernel void EWUnary(
                 }
                 case 11u:
                 {
-                    v_153 = BitsToFloat_ret * 0.5f;
-                    v_154 = BitsToFloat_ret * 0.70710677f;
+                    v_153 = BitsToFloat_ret * 0.70710677f;
                     while (true) {
-                        v_155 = abs(v_154);
-                        v_156 = v_155 >= 3.9f;
-                        if (v_156) {
-                            v_157 = v_154 < 0.0f;
-                            if (v_157) {
+                        v_154 = abs(v_153);
+                        v_155 = v_154 >= 3.9f;
+                        if (v_155) {
+                            v_156 = v_153 < 0.0f;
+                            if (v_156) {
                                 cond_6 = (-1.0f);
                             } else {
                                 cond_6 = 1.0f;
@@ -787,59 +795,60 @@ kernel void EWUnary(
                             ErfF_ret_1 = cond_6;
                             break;
                         }
-                        v_158 = v_155 * v_155;
-                        t_1 = v_155;
-                        s_2 = v_155;
+                        v_157 = v_154 * v_154;
+                        t_1 = v_154;
+                        s_2 = v_154;
                         n_1 = 0u;
                         while (true) {
-                            v_159 = n_1 < 80u;
-                            if (!(v_159)) {
+                            v_158 = n_1 < 80u;
+                            if (!(v_158)) {
                                 s_3 = s_2;
                                 break;
                             }
-                            v_160 = 2.0f * v_158;
-                            v_161 = t_1 * v_160;
-                            v_162 = 2u * n_1;
-                            v_163 = v_162 + 3u;
-                            v_164 = float(v_163);
-                            v_165 = v_161 / v_164;
-                            v_166 = s_2 + v_165;
-                            v_167 = v_166 * (1e-08f);
-                            v_168 = v_165 < v_167;
-                            if (v_168) {
-                                s_3 = v_166;
+                            v_159 = 2.0f * v_157;
+                            v_160 = t_1 * v_159;
+                            v_161 = 2u * n_1;
+                            v_162 = v_161 + 3u;
+                            v_163 = float(v_162);
+                            v_164 = v_160 / v_163;
+                            v_165 = s_2 + v_164;
+                            v_166 = v_165 * (1e-08f);
+                            v_167 = v_164 < v_166;
+                            if (v_167) {
+                                s_3 = v_165;
                                 break;
                             }
-                            v_169 = n_1 + 1u;
-                            t_1 = v_165;
-                            s_2 = v_166;
-                            n_1 = v_169;
+                            v_168 = n_1 + 1u;
+                            t_1 = v_164;
+                            s_2 = v_165;
+                            n_1 = v_168;
                         }
-                        v_170 = -v_158;
-                        v_171 = exp(v_170);
-                        v_172 = 1.1283792f * v_171;
-                        v_173 = v_172 * s_3;
-                        v_174 = v_154 < 0.0f;
-                        if (v_174) {
-                            v_175 = -v_173;
-                            cond_7 = v_175;
+                        v_169 = -v_157;
+                        v_170 = exp(v_169);
+                        v_171 = 1.1283792f * v_170;
+                        v_172 = v_171 * s_3;
+                        v_173 = v_153 < 0.0f;
+                        if (v_173) {
+                            v_174 = -v_172;
+                            cond_7 = v_174;
                         } else {
-                            cond_7 = v_173;
+                            cond_7 = v_172;
                         }
                         ErfF_ret_1 = cond_7;
                         break;
                     }
-                    v_176 = 1.0f + ErfF_ret_1;
-                    v_177 = v_153 * v_176;
+                    v_175 = 1.0f + ErfF_ret_1;
+                    v_176 = BitsToFloat_ret * 0.5f;
+                    v_177 = v_176 * v_175;
                     ApplyUnary_ret_2 = v_177;
                     ApplyUnary_returned = true;
                     break;
                 }
                 case 12u:
                 {
-                    v_178 = 0.044715f * BitsToFloat_ret;
+                    v_178 = BitsToFloat_ret * BitsToFloat_ret;
                     v_179 = v_178 * BitsToFloat_ret;
-                    v_180 = v_179 * BitsToFloat_ret;
+                    v_180 = 0.044715f * v_179;
                     v_181 = BitsToFloat_ret + v_180;
                     v_182 = 0.7978846f * v_181;
                     v_183 = abs(v_182);
@@ -854,64 +863,79 @@ kernel void EWUnary(
                         v_191 = -v_189;
                         cond_8 = v_191;
                     } else {
-                        cond_8 = v_189;
+                        v_192 = as_type<uint>(v_182);
+                        v_193 = v_192 & 2139095040u;
+                        v_194 = v_193 == 2139095040u;
+                        if (v_194) {
+                            v_195 = v_192 & 8388607u;
+                            v_196 = v_195 != 0u;
+                            sc_7 = v_196;
+                        } else {
+                            sc_7 = v_194;
+                        }
+                        if (sc_7) {
+                            cond_9 = v_182;
+                        } else {
+                            cond_9 = v_189;
+                        }
+                        cond_8 = cond_9;
                     }
-                    v_192 = 0.5f * BitsToFloat_ret;
-                    v_193 = 1.0f + cond_8;
-                    v_194 = v_192 * v_193;
-                    ApplyUnary_ret_2 = v_194;
+                    v_197 = 1.0f + cond_8;
+                    v_198 = 0.5f * BitsToFloat_ret;
+                    v_199 = v_198 * v_197;
+                    ApplyUnary_ret_2 = v_199;
                     ApplyUnary_returned = true;
                     break;
                 }
                 case 13u:
                 {
-                    v_195 = -BitsToFloat_ret;
-                    v_196 = exp(v_195);
-                    v_197 = 1.0f + v_196;
-                    v_198 = BitsToFloat_ret / v_197;
-                    ApplyUnary_ret_2 = v_198;
+                    v_200 = -BitsToFloat_ret;
+                    v_201 = exp(v_200);
+                    v_202 = 1.0f + v_201;
+                    v_203 = BitsToFloat_ret / v_202;
+                    ApplyUnary_ret_2 = v_203;
                     ApplyUnary_returned = true;
                     break;
                 }
                 case 14u:
                 {
-                    v_199 = v_96 * BitsToFloat_ret;
-                    v_200 = v_199 + v_97;
-                    v_201 = min(1.0f, v_200);
-                    v_202 = max(0.0f, v_201);
-                    ApplyUnary_ret_2 = v_202;
+                    v_204 = v_96 * BitsToFloat_ret;
+                    v_205 = v_204 + v_97;
+                    v_206 = min(1.0f, v_205);
+                    v_207 = max(0.0f, v_206);
+                    ApplyUnary_ret_2 = v_207;
                     ApplyUnary_returned = true;
                     break;
                 }
                 case 15u:
                 {
-                    v_203 = BitsToFloat_ret / 6.0f;
-                    v_204 = v_203 + 0.5f;
-                    v_205 = min(1.0f, v_204);
-                    v_206 = max(0.0f, v_205);
-                    v_207 = BitsToFloat_ret * v_206;
-                    ApplyUnary_ret_2 = v_207;
+                    v_208 = precise::divide(BitsToFloat_ret, 6.0f);
+                    v_209 = v_208 + 0.5f;
+                    v_210 = min(1.0f, v_209);
+                    v_211 = max(0.0f, v_210);
+                    v_212 = BitsToFloat_ret * v_211;
+                    ApplyUnary_ret_2 = v_212;
                     ApplyUnary_returned = true;
                     break;
                 }
                 case 16u:
                 {
-                    v_208 = max(BitsToFloat_ret, v_96);
-                    v_209 = min(v_208, v_97);
-                    ApplyUnary_ret_2 = v_209;
+                    v_213 = max(BitsToFloat_ret, v_96);
+                    v_214 = min(v_213, v_97);
+                    ApplyUnary_ret_2 = v_214;
                     ApplyUnary_returned = true;
                     break;
                 }
                 case 17u:
                 {
-                    v_210 = BitsToFloat_ret >= 0.0f;
-                    if (v_210) {
-                        cond_9 = BitsToFloat_ret;
+                    v_215 = BitsToFloat_ret >= 0.0f;
+                    if (v_215) {
+                        cond_10 = BitsToFloat_ret;
                     } else {
-                        v_211 = v_96 * BitsToFloat_ret;
-                        cond_9 = v_211;
+                        v_216 = v_96 * BitsToFloat_ret;
+                        cond_10 = v_216;
                     }
-                    ApplyUnary_ret_2 = cond_9;
+                    ApplyUnary_ret_2 = cond_10;
                     ApplyUnary_returned = true;
                     break;
                 }
@@ -926,163 +950,163 @@ kernel void EWUnary(
             while (true) {
                 if (v_3) {
                     while (true) {
-                        v_212 = as_type<uint>(ApplyUnary_ret_3);
-                        v_213 = v_212 >> 16u;
-                        v_214 = v_213 & 32768u;
-                        v_215 = v_212 & 2147483647u;
-                        v_216 = v_215 > 2139095040u;
-                        if (v_216) {
-                            v_217 = v_214 | 32256u;
-                            FloatToHalf_ret = v_217;
+                        v_217 = as_type<uint>(ApplyUnary_ret_3);
+                        v_218 = v_217 >> 16u;
+                        v_219 = v_218 & 32768u;
+                        v_220 = v_217 & 2147483647u;
+                        v_221 = v_220 > 2139095040u;
+                        if (v_221) {
+                            v_222 = v_219 | 32256u;
+                            FloatToHalf_ret = v_222;
                             break;
                         }
-                        v_218 = v_215 >= 1199566848u;
-                        if (v_218) {
-                            v_219 = v_214 | 31744u;
+                        v_223 = v_220 >= 1199566848u;
+                        if (v_223) {
+                            v_224 = v_219 | 31744u;
+                            FloatToHalf_ret = v_224;
+                            break;
+                        }
+                        v_225 = v_220 < 855638017u;
+                        if (v_225) {
                             FloatToHalf_ret = v_219;
                             break;
                         }
-                        v_220 = v_215 < 855638017u;
-                        if (v_220) {
-                            FloatToHalf_ret = v_214;
-                            break;
-                        }
-                        v_221 = v_215 >> 23u;
-                        v_222 = v_221 < 113u;
-                        if (v_222) {
-                            v_223 = v_215 & 8388607u;
-                            v_224 = v_223 | 8388608u;
-                            v_225 = 126u - v_221;
-                            v_226 = v_225 & 31u;
-                            v_227 = v_224 >> ((v_226 & 31u));
-                            v_228 = 1u << ((v_226 & 31u));
-                            v_229 = v_228 - 1u;
-                            v_230 = v_224 & v_229;
-                            v_231 = v_225 - 1u;
-                            v_232 = v_231 & 31u;
-                            v_233 = 1u << ((v_232 & 31u));
-                            v_234 = v_230 > v_233;
-                            if (v_234) {
-                                sc_7 = v_234;
+                        v_226 = v_220 >> 23u;
+                        v_227 = v_226 < 113u;
+                        if (v_227) {
+                            v_228 = v_220 & 8388607u;
+                            v_229 = v_228 | 8388608u;
+                            v_230 = 126u - v_226;
+                            v_231 = v_230 & 31u;
+                            v_232 = v_229 >> ((v_231 & 31u));
+                            v_233 = 1u << ((v_231 & 31u));
+                            v_234 = v_233 - 1u;
+                            v_235 = v_229 & v_234;
+                            v_236 = v_230 - 1u;
+                            v_237 = v_236 & 31u;
+                            v_238 = 1u << ((v_237 & 31u));
+                            v_239 = v_235 > v_238;
+                            if (v_239) {
+                                sc_8 = v_239;
                             } else {
-                                v_235 = v_230 == v_233;
-                                if (v_235) {
-                                    v_236 = v_227 & 1u;
-                                    v_237 = v_236 != 0u;
-                                    sc_8 = v_237;
+                                v_240 = v_235 == v_238;
+                                if (v_240) {
+                                    v_241 = v_232 & 1u;
+                                    v_242 = v_241 != 0u;
+                                    sc_9 = v_242;
                                 } else {
-                                    sc_8 = v_235;
+                                    sc_9 = v_240;
                                 }
-                                sc_7 = sc_8;
+                                sc_8 = sc_9;
                             }
-                            if (sc_7) {
-                                v_238 = v_227 + 1u;
-                                q = v_238;
+                            if (sc_8) {
+                                v_243 = v_232 + 1u;
+                                q = v_243;
                             } else {
-                                q = v_227;
+                                q = v_232;
                             }
-                            v_239 = v_214 | q;
-                            FloatToHalf_ret = v_239;
+                            v_244 = v_219 | q;
+                            FloatToHalf_ret = v_244;
                             break;
                         }
-                        v_240 = v_215 & 8388607u;
-                        v_241 = v_221 - 112u;
-                        v_242 = v_241 << 10u;
-                        v_243 = v_240 >> 13u;
-                        v_244 = v_242 | v_243;
-                        v_245 = v_240 & 8191u;
-                        v_246 = v_245 > 4096u;
-                        if (v_246) {
-                            sc_9 = v_246;
+                        v_245 = v_220 & 8388607u;
+                        v_246 = v_226 - 112u;
+                        v_247 = v_246 << 10u;
+                        v_248 = v_245 >> 13u;
+                        v_249 = v_247 | v_248;
+                        v_250 = v_245 & 8191u;
+                        v_251 = v_250 > 4096u;
+                        if (v_251) {
+                            sc_10 = v_251;
                         } else {
-                            v_247 = v_245 == 4096u;
-                            if (v_247) {
-                                v_248 = v_244 & 1u;
-                                v_249 = v_248 != 0u;
-                                sc_10 = v_249;
+                            v_252 = v_250 == 4096u;
+                            if (v_252) {
+                                v_253 = v_249 & 1u;
+                                v_254 = v_253 != 0u;
+                                sc_11 = v_254;
                             } else {
-                                sc_10 = v_247;
+                                sc_11 = v_252;
                             }
-                            sc_9 = sc_10;
+                            sc_10 = sc_11;
                         }
-                        if (sc_9) {
-                            v_250 = v_244 + 1u;
-                            q_1 = v_250;
+                        if (sc_10) {
+                            v_255 = v_249 + 1u;
+                            q_1 = v_255;
                         } else {
-                            q_1 = v_244;
+                            q_1 = v_249;
                         }
-                        v_251 = v_214 | q_1;
-                        FloatToHalf_ret = v_251;
+                        v_256 = v_219 | q_1;
+                        FloatToHalf_ret = v_256;
                         break;
                     }
                     FloatToBits_ret = FloatToHalf_ret;
                     break;
                 }
-                v_252 = v_2 == 2u;
-                if (v_252) {
+                v_257 = v_2 == 2u;
+                if (v_257) {
                     while (true) {
-                        v_253 = as_type<uint>(ApplyUnary_ret_3);
-                        v_254 = v_253 & 2139095040u;
-                        v_255 = v_254 == 2139095040u;
-                        if (v_255) {
-                            v_256 = v_253 & 8388607u;
-                            v_257 = v_256 != 0u;
-                            sc_11 = v_257;
+                        v_258 = as_type<uint>(ApplyUnary_ret_3);
+                        v_259 = v_258 & 2139095040u;
+                        v_260 = v_259 == 2139095040u;
+                        if (v_260) {
+                            v_261 = v_258 & 8388607u;
+                            v_262 = v_261 != 0u;
+                            sc_12 = v_262;
                         } else {
-                            sc_11 = v_255;
+                            sc_12 = v_260;
                         }
-                        if (sc_11) {
-                            v_258 = v_253 >> 16u;
-                            v_259 = v_258 | 64u;
-                            v_260 = v_259 & 65535u;
-                            FloatToBF16_ret = v_260;
+                        if (sc_12) {
+                            v_263 = v_258 >> 16u;
+                            v_264 = v_263 | 64u;
+                            v_265 = v_264 & 65535u;
+                            FloatToBF16_ret = v_265;
                             break;
                         }
-                        v_261 = v_253 + 32767u;
-                        v_262 = v_253 >> 16u;
-                        v_263 = v_262 & 1u;
-                        v_264 = v_261 + v_263;
-                        v_265 = v_264 >> 16u;
-                        FloatToBF16_ret = v_265;
+                        v_266 = v_258 + 32767u;
+                        v_267 = v_258 >> 16u;
+                        v_268 = v_267 & 1u;
+                        v_269 = v_266 + v_268;
+                        v_270 = v_269 >> 16u;
+                        FloatToBF16_ret = v_270;
                         break;
                     }
                     FloatToBits_ret = FloatToBF16_ret;
                     break;
                 }
-                v_266 = as_type<uint>(ApplyUnary_ret_3);
-                FloatToBits_ret = v_266;
+                v_271 = as_type<uint>(ApplyUnary_ret_3);
+                FloatToBits_ret = v_271;
                 break;
             }
             if (v_24) {
-                v_267 = TSize_ret * 8u;
-                v_268 = l * v_267;
-                v_269 = TSize_ret == 2u;
-                if (v_269) {
-                    cond_10 = 65535u;
+                v_272 = TSize_ret * 8u;
+                v_273 = l * v_272;
+                v_274 = TSize_ret == 2u;
+                if (v_274) {
+                    cond_11 = 65535u;
                 } else {
-                    cond_10 = 255u;
+                    cond_11 = 255u;
                 }
-                v_270 = v_268 & 31u;
-                v_271 = cond_10 << ((v_270 & 31u));
-                v_272 = ~v_271;
-                v_273 = word & v_272;
-                v_274 = FloatToBits_ret << ((v_270 & 31u));
-                v_275 = v_274 & v_271;
-                v_276 = v_273 | v_275;
-                cond_11 = v_276;
+                v_275 = v_273 & 31u;
+                v_276 = cond_11 << ((v_275 & 31u));
+                v_277 = ~v_276;
+                v_278 = word & v_277;
+                v_279 = FloatToBits_ret << ((v_275 & 31u));
+                v_280 = v_279 & v_276;
+                v_281 = v_278 | v_280;
+                cond_12 = v_281;
             } else {
-                cond_11 = FloatToBits_ret;
+                cond_12 = FloatToBits_ret;
             }
             ApplyUnary_ret_1 = ApplyUnary_ret_3;
-            word_1 = cond_11;
+            word_1 = cond_12;
             v_36 = l + 1u;
             ApplyUnary_ret = ApplyUnary_ret_1;
             word = word_1;
             l = v_36;
         }
-        v_277 = v_19 * 4u;
-        v_278 = v_277 >> 2u;
-        UY.data[v_278] = word;
+        v_282 = v_19 * 4u;
+        v_283 = v_282 >> 2u;
+        UY.data[v_283] = word;
         break;
     }
     return;
