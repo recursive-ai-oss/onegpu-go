@@ -24,6 +24,23 @@ type ImageInfo struct {
 	Arrayed, MS, Storage, Depth bool
 }
 
+// ViewKind is the kind of view an image of this type reads: the one that matches its dimensionality and array flag.
+func (i ImageInfo) ViewKind() driver.ViewKind {
+	switch {
+	case i.Dim == ir.Dim1D:
+		return driver.View1D
+	case i.Dim == ir.Dim3D:
+		return driver.View3D
+	case i.Dim == ir.DimCube && i.Arrayed:
+		return driver.ViewCubeArray
+	case i.Dim == ir.DimCube:
+		return driver.ViewCube
+	case i.Arrayed:
+		return driver.View2DArray
+	}
+	return driver.View2D
+}
+
 // texInfo is what a texture instruction needs at run time.
 type texInfo struct {
 	op     ir.Op

@@ -258,6 +258,7 @@ func FuzzCompileRun(f *testing.F) {
 	for _, src := range []string{
 		`[[vk::binding(0, 0)]] RWStructuredBuffer<uint> O; [numthreads(8, 1, 1)] void main(uint3 id : SV_DispatchThreadID) { O[id.x] = id.x * 3 + 1; }`,
 		`[[vk::binding(0, 0)]] RWStructuredBuffer<float> O; groupshared float t[16]; [numthreads(16, 1, 1)] void main(uint3 id : SV_DispatchThreadID, uint3 g : SV_GroupThreadID) { t[g.x] = sqrt((float)id.x); GroupMemoryBarrierWithGroupSync(); O[id.x] = t[15 - g.x] + WaveActiveSum(1.0); }`,
+		`[[vk::binding(0, 0)]] Texture2DArray<float4> T; [[vk::binding(1, 0)]] SamplerState S; [[vk::binding(2, 0)]] RWTexture2D<uint> A; [[vk::binding(3, 0)]] TextureCube<float4> C; [[vk::binding(4, 0)]] RWStructuredBuffer<float4> O; [numthreads(4, 1, 1)] void main(uint3 id : SV_DispatchThreadID) { uint n, h, l; T.GetDimensions(0, n, h, l, l); InterlockedAdd(A[id.xy], 1); O[id.x] = T.SampleLevel(S, float3(id.x * 0.3, 0.5, 1), id.x) + T.GatherRed(S, float3(0.5, 0.5, 2)) + C.SampleLevel(S, float3(id.x, 1, -1), 1) + T.SampleGrad(S, float3(0.2, 0.2, 0), float2(0.3, 0), float2(0, 0.1)); }`,
 		`[[vk::binding(0, 0)]] RWStructuredBuffer<uint> O; [numthreads(4, 1, 1)] void main(uint3 id : SV_DispatchThreadID) { uint s = 0; for (uint i = 0; i < 10; i++) { InterlockedAdd(O[i % 3], i, s); } }`,
 	} {
 		res, err := oneshader.Compile([]byte(src), oneshader.WithTargets(oneshader.TargetIR), oneshader.WithEntryPoints(oneshader.EntryRequest{Name: "main", Stage: oneshader.StageCompute}))
@@ -281,7 +282,8 @@ func FuzzCompileRun(f *testing.F) {
 				continue
 			}
 			buf := newBuf(64)
-			err = p.Run(&irexec.Job{Groups: [3]uint32{2, 1, 1}, Workers: 1, MaxBranches: 2000, Push: make([]byte, 16),
+			img, smp := fuzzJob(p)
+			err = p.Run(&irexec.Job{Groups: [3]uint32{2, 1, 1}, Workers: 1, MaxBranches: 2000, Push: make([]byte, 16), Image: img, Sampler: smp,
 				Resource: func(set, binding, i uint32) (irexec.Resource, bool) { return buf.res(), true }})
 			if err != nil && strings.Contains(err.Error(), "internal error") {
 				t.Fatal(err)

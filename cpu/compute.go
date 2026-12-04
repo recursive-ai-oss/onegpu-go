@@ -103,19 +103,7 @@ func bindingMatches(k driver.BindingKind, r irexec.ResourceInfo) bool {
 
 // imageFits reports whether a view has the shape the shader's image type was compiled for, else says what differs.
 func imageFits(info irexec.ImageInfo, v *texel.View) string {
-	want := driver.View2D
-	switch {
-	case info.Dim == ir.Dim1D:
-		want = driver.View1D
-	case info.Dim == ir.Dim3D:
-		want = driver.View3D
-	case info.Dim == ir.DimCube && info.Arrayed:
-		want = driver.ViewCubeArray
-	case info.Dim == ir.DimCube:
-		want = driver.ViewCube
-	case info.Arrayed:
-		want = driver.View2DArray
-	}
+	want := info.ViewKind()
 	if v.Kind != want {
 		return fmt.Sprintf("is a %s view but the shader declares a %s image", v.Kind, want)
 	}
