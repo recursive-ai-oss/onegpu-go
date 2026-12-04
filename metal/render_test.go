@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"math"
 	"testing"
 	"time"
@@ -312,6 +313,32 @@ func TestSwapchainOnHeadlessLayer(t *testing.T) {
 	}
 	if w, h := sc.Size(); w != 8 || h != 8 {
 		t.Fatalf("size after resize %dx%d", w, h)
+	}
+	// AcquireContext: a done context is refused; a context that ends while the acquire runs either loses the race (a
+	// texture) or returns its error, and either way the next Acquire works and no drawable is left held.
+	cs, ok := sc.(driver.ContextSwapchain)
+	if !ok {
+		t.Fatal("the Metal swapchain must implement driver.ContextSwapchain")
+	}
+	done, cancelDone := context.WithCancel(context.Background())
+	cancelDone()
+	if _, _, err := cs.AcquireContext(done, time.Second); !errors.Is(err, context.Canceled) {
+		t.Fatalf("AcquireContext with a done context: %v", err)
+	}
+	for range 20 {
+		ctx, cancel := context.WithCancel(context.Background())
+		go cancel()
+		if tex, st, err := cs.AcquireContext(ctx, time.Second); err != nil && !errors.Is(err, context.Canceled) {
+			t.Fatalf("AcquireContext racing a cancel: %v", err)
+		} else if err == nil && (tex == nil || st != driver.AcquireReady) {
+			t.Fatalf("AcquireContext returned %v %v", tex, st)
+		}
+		if tex, st, err := sc.Acquire(time.Second); err != nil || st != driver.AcquireReady || tex == nil {
+			t.Fatalf("Acquire after a cancelled one: %v %v", st, err)
+		}
+		if err := sc.Present(); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := d.WaitIdle(context.Background()); err != nil {
 		t.Fatal(err)
