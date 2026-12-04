@@ -34,7 +34,7 @@ func TestOpenSelection(t *testing.T) {
 		t.Fatalf("env backend: %v", err)
 	}
 	t.Setenv("ONEGPU_BACKEND", "nonsense")
-	if d3, err := onegpu.Open(context.Background(), onegpu.WithAdapter("go cpu")); err != nil {
+	if d3, err := onegpu.Open(context.Background()); err != nil {
 		t.Fatalf("unknown env backend falls back to the platform choice: %v", err)
 	} else {
 		_ = d3.Close()
@@ -381,5 +381,24 @@ func TestConcurrentUse(t *testing.T) {
 	}
 	for g := 0; g < 8; g++ {
 		<-done
+	}
+}
+
+func TestSelected(t *testing.T) {
+	t.Setenv("ONEGPU_BACKEND", "CPU")
+	if name, err := onegpu.Selected(); name != "cpu" || err != nil {
+		t.Fatalf("ONEGPU_BACKEND=CPU: %q %v", name, err)
+	}
+	// A recognised name is reported even when the backend is not built in (Direct3D 12 here), with the reason.
+	t.Setenv("ONEGPU_BACKEND", "d3d12")
+	if name, err := onegpu.Selected(); name != "d3d12" || err == nil {
+		t.Fatalf("ONEGPU_BACKEND=d3d12: %q %v", name, err)
+	}
+	// An unrecognised value leaves the platform's choice.
+	t.Setenv("ONEGPU_BACKEND", "opengl")
+	name, _ := onegpu.Selected()
+	t.Setenv("ONEGPU_BACKEND", "")
+	if again, _ := onegpu.Selected(); again != name || name == "opengl" || name == "" {
+		t.Fatalf("unrecognised value: %q, unset: %q", name, again)
 	}
 }
