@@ -261,3 +261,7 @@ type LostError struct{ Info LostInfo }
 func (e *LostError) Error() string {
 	return fmt.Sprintf("onegpu/driver: device lost (%s) in %s: %s", e.Info.Reason, e.Info.Operation, e.Info.Message)
 }
+
+// ErrValidationUnavailable is returned by [Backend.Open] when [OpenOptions.RequireValidation] is set and the platform's
+// validation layer is not installed. The root turns it into an UnsupportedError.
+var ErrValidationUnavailable = errors.New("onegpu/driver: validation layer unavailable")

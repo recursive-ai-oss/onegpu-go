@@ -1,0 +1,316 @@
+package onegpu
+
+import (
+	"context"
+	"sync"
+
+	"recursiveai.org/go/onegpu/driver"
+)
+
+// BufferUsage is a set of the ways a buffer may be used.
+type BufferUsage = driver.BufferUsage
+
+// Buffer usage bits.
+const (
+	UsageVertex   = driver.UsageVertex
+	UsageIndex    = driver.UsageIndex
+	UsageUniform  = driver.UsageUniform
+	UsageStorage  = driver.UsageStorage
+	UsageCopySrc  = driver.UsageCopySrc
+	UsageCopyDst  = driver.UsageCopyDst
+	UsageIndirect = driver.UsageIndirect
+
+	// DefaultComputeUsage is what helpers that take no usage use: storage, copy source and copy destination.
+	DefaultComputeUsage = UsageStorage | UsageCopySrc | UsageCopyDst
+
+	allUsage = UsageVertex | UsageIndex | UsageUniform | UsageStorage | UsageCopySrc | UsageCopyDst | UsageIndirect
+)
+
+// BufferDesc describes a buffer for [Device.CreateBuffer].
+type BufferDesc struct {
+	// Size in bytes; must be positive and at most Capabilities().Compute.MaxBufferBytes.
+	Size uint64
+	// Usage must name at least one usage; there is no default here (see [DefaultComputeUsage]).
+	Usage BufferUsage
+	// Label is kept and readable through [Buffer.Label]; it is for people and tools.
+	Label string
+}
+
+// Buffer is a block of device memory. Its methods are safe for concurrent use.
+type Buffer struct {
+	dev   *Device
+	be    driver.Buffer
+	size  uint64
+	usage BufferUsage
+	label string
+
+	mu     sync.Mutex
+	closed bool
+}
+
+// Size returns the size in bytes.
+func (b *Buffer) Size() uint64 { return b.size }
+
+// Usage returns the usage the buffer was created with.
+func (b *Buffer) Usage() BufferUsage { return b.usage }
+
+// Label returns the label the buffer was created with.
+func (b *Buffer) Label() string { return b.label }
+
+// Device returns the device that made the buffer.
+func (b *Buffer) Device() *Device { return b.dev }
+
+// Close releases the buffer; work already submitted that uses it still completes. Closing twice, or after the
+// device was lost or closed, does nothing and returns nil.
+func (b *Buffer) Close() error {
+	b.mu.Lock()
+	if b.closed {
+		b.mu.Unlock()
+		return nil
+	}
+	b.closed = true
+	b.mu.Unlock()
+	b.dev.mu.Lock()
+	skip := b.dev.closed
+	b.dev.mu.Unlock()
+	if skip {
+		return nil
+	}
+	_ = b.be.Close()
+	return nil
+}
+
+func (b *Buffer) isClosed() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.closed
+}
+
+// CreateBuffer allocates a buffer. Its contents are zero on the CPU backend and unspecified on others until written.
+//
+// Errors: [*ShapeError] for a zero Size, an empty or unknown Usage; [*UnsupportedError] (a limit, matching ErrLimit)
+// when Size exceeds MaxBufferBytes; [*OutOfMemoryError] when the platform has no memory, with nothing left allocated.
+func (d *Device) CreateBuffer(desc BufferDesc) (*Buffer, error) {
+	const op = "Device.CreateBuffer"
+	if err := d.enter(op); err != nil {
+		return nil, err
+	}
+	if desc.Size == 0 {
+		return nil, &ShapeError{Op: op, Arg: "size", Msg: "must be positive"}
+	}
+	if desc.Usage == 0 || desc.Usage&^allUsage != 0 {
+		return nil, &ShapeError{Op: op, Arg: "usage", Msg: "must be a non-empty set of the Usage constants"}
+	}
+	if max := d.caps.Compute.MaxBufferBytes; max != 0 && desc.Size > max {
+		return nil, &UnsupportedError{Capability: "MaxBufferBytes", Expected: u64s(desc.Size), Actual: u64s(max), Limit: true}
+	}
+	be, err := d.be.CreateBuffer(driver.BufferDesc{Size: desc.Size, Usage: desc.Usage, Label: desc.Label})
+	if err != nil {
+		return nil, d.wrap(op, err, desc.Size)
+	}
+	return &Buffer{dev: d, be: be, size: desc.Size, usage: desc.Usage, label: desc.Label}, nil
+}
+
+func u64s(v uint64) string {
+	var b [20]byte
+	i := len(b)
+	for {
+		i--
+		b[i] = byte('0' + v%10)
+		v /= 10
+		if v == 0 {
+			break
+		}
+	}
+	return string(b[i:])
+}
+
+// check validates a buffer argument of a call: not nil, this device's, open, with the usage, and the range inside it.
+func (d *Device) checkRange(op string, b *Buffer, offset, n uint64, need BufferUsage, name string) error {
+	if b == nil {
+		return &ShapeError{Op: op, Arg: name, Msg: "is nil"}
+	}
+	if b.dev != d {
+		return &ShapeError{Op: op, Arg: name, Msg: "belongs to another device"}
+	}
+	if b.isClosed() {
+		return &MisuseError{Op: op, Msg: name + " is closed"}
+	}
+	if need != 0 && b.usage&need == 0 {
+		return &MisuseError{Op: op, Msg: name + " was not created with the needed usage"}
+	}
+	if offset > b.size || n > b.size-offset {
+		return &ShapeError{Op: op, Arg: name, Msg: "range " + u64s(offset) + "+" + u64s(n) + " is outside the buffer of " + u64s(b.size) + " bytes"}
+	}
+	return nil
+}
+
+// WriteBuffer copies data into b at offset. The write is ordered after every earlier write and submission and before
+// every later one; it may return before the device has executed it. data may be reused when the call returns.
+// b needs [UsageCopyDst]. An empty data does nothing.
+func (d *Device) WriteBuffer(b *Buffer, offset uint64, data []byte) error {
+	const op = "Device.WriteBuffer"
+	if err := d.enter(op); err != nil {
+		return err
+	}
+	if err := d.checkRange(op, b, offset, uint64(len(data)), UsageCopyDst, "buffer"); err != nil {
+		return err
+	}
+	if len(data) == 0 {
+		return nil
+	}
+	return d.wrap(op, d.be.Write(b.be, offset, data), 0)
+}
+
+// Pending is a read that has been started with [Device.ReadBufferAsync].
+type Pending struct {
+	dev    *Device
+	be     driver.Pending // nil: already complete
+	finish func()         // decodes into a typed destination
+	once   sync.Once
+	err    error
+}
+
+func (p *Pending) complete() error {
+	p.once.Do(func() {
+		if p.be != nil {
+			p.err = p.dev.wrap("Pending", p.be.Err(), 0)
+		}
+		if p.err == nil && p.finish != nil {
+			p.finish()
+		}
+	})
+	return p.err
+}
+
+// Poll reports whether the read has finished and, when it has, its error.
+func (p *Pending) Poll() (done bool, err error) {
+	if p.be != nil {
+		select {
+		case <-p.be.Done():
+		default:
+			return false, nil
+		}
+	}
+	return true, p.complete()
+}
+
+// Wait blocks until the read has finished or ctx ends (returning ctx.Err(); the read continues and the destination
+// must stay untouched until a later Wait or Poll reports it done). After a loss it returns the [*DeviceLostError].
+func (p *Pending) Wait(ctx context.Context) error {
+	if p.be != nil {
+		select {
+		case <-p.be.Done():
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	return p.complete()
+}
+
+// ReadBufferAsync starts copying len(dst) bytes of b at offset into dst, behind all work submitted so far, and returns
+// at once. dst must stay untouched until the returned [*Pending] is done. Reads finish in submission order. Closing
+// the device finishes pending reads first. b needs [UsageCopySrc]. An empty dst completes at once.
+func (d *Device) ReadBufferAsync(b *Buffer, offset uint64, dst []byte) (*Pending, error) {
+	return d.readAsync("Device.ReadBufferAsync", b, offset, dst, nil)
+}
+
+func (d *Device) readAsync(op string, b *Buffer, offset uint64, dst []byte, finish func()) (*Pending, error) {
+	if err := d.enter(op); err != nil {
+		return nil, err
+	}
+	if err := d.checkRange(op, b, offset, uint64(len(dst)), UsageCopySrc, "buffer"); err != nil {
+		return nil, err
+	}
+	if len(dst) == 0 {
+		return &Pending{dev: d, finish: finish}, nil
+	}
+	be, err := d.be.Read(b.be, offset, dst)
+	if err != nil {
+		return nil, d.wrap(op, err, 0)
+	}
+	return &Pending{dev: d, be: be, finish: finish}, nil
+}
+
+// ReadBuffer copies len(dst) bytes of b at offset into dst after all submitted work has finished. It blocks until
+// they are there or ctx ends.
+func (d *Device) ReadBuffer(ctx context.Context, b *Buffer, offset uint64, dst []byte) error {
+	p, err := d.ReadBufferAsync(b, offset, dst)
+	if err != nil {
+		return err
+	}
+	return p.Wait(ctx)
+}
+
+// Encoder records commands for [Device.Submit]. Recording is not safe for concurrent use; use one encoder per goroutine.
+type Encoder struct {
+	dev       *Device
+	copies    []encCopy
+	submitted bool
+}
+
+type encCopy struct {
+	src, dst             *Buffer
+	srcOffset, dstOffset uint64
+	size                 uint64
+}
+
+// NewEncoder starts a recording. An encoder that is never submitted costs nothing.
+func (d *Device) NewEncoder() (*Encoder, error) {
+	if err := d.enter("Device.NewEncoder"); err != nil {
+		return nil, err
+	}
+	return &Encoder{dev: d}, nil
+}
+
+// CopyBuffer records a copy of size bytes from src at srcOffset to dst at dstOffset. Both ranges are checked now.
+// src needs [UsageCopySrc] and dst [UsageCopyDst]; they may be the same buffer when the ranges do not overlap.
+// A zero size records nothing.
+func (e *Encoder) CopyBuffer(src *Buffer, srcOffset uint64, dst *Buffer, dstOffset, size uint64) error {
+	const op = "Encoder.CopyBuffer"
+	d := e.dev
+	if e.submitted {
+		return &MisuseError{Op: op, Msg: "the encoder was already submitted"}
+	}
+	if err := d.checkRange(op, src, srcOffset, size, UsageCopySrc, "source"); err != nil {
+		return err
+	}
+	if err := d.checkRange(op, dst, dstOffset, size, UsageCopyDst, "destination"); err != nil {
+		return err
+	}
+	if size == 0 {
+		return nil
+	}
+	if src == dst && srcOffset < dstOffset+size && dstOffset < srcOffset+size {
+		return &ShapeError{Op: op, Arg: "destination", Msg: "overlaps the source range in the same buffer"}
+	}
+	e.copies = append(e.copies, encCopy{src, dst, srcOffset, dstOffset, size})
+	return nil
+}
+
+// Submit hands the recorded commands to the device. An encoder can be submitted once; an empty one is a valid
+// submission that does nothing. Buffers closed since recording make the submission fail with [ErrMisuse].
+func (d *Device) Submit(e *Encoder) error {
+	const op = "Device.Submit"
+	if e == nil {
+		return &ShapeError{Op: op, Arg: "encoder", Msg: "is nil"}
+	}
+	if e.dev != d {
+		return &ShapeError{Op: op, Arg: "encoder", Msg: "belongs to another device"}
+	}
+	if err := d.enter(op); err != nil {
+		return err
+	}
+	if e.submitted {
+		return &MisuseError{Op: op, Msg: "the encoder was already submitted"}
+	}
+	cmds := make([]driver.Command, 0, len(e.copies))
+	for _, c := range e.copies {
+		if c.src.isClosed() || c.dst.isClosed() {
+			return &MisuseError{Op: op, Msg: "a buffer the encoder copies was closed before the submission"}
+		}
+		cmds = append(cmds, driver.CopyBuffer{Src: c.src.be, Dst: c.dst.be, SrcOffset: c.srcOffset, DstOffset: c.dstOffset, Size: c.size})
+	}
+	e.submitted = true
+	return d.wrap(op, d.be.Submit(cmds), 0)
+}
