@@ -289,6 +289,16 @@ func (c *passCmd) lower(op string) (driver.Command, error) {
 				return nil, &MisuseError{Op: op, Msg: "a bind group the encoder uses was closed before the submission"}
 			}
 			for _, e := range g.group.entries {
+				for _, t := range e.textures {
+					if t.isClosed() {
+						return nil, &MisuseError{Op: op, Msg: "a texture bound by a bind group was closed before the submission"}
+					}
+				}
+				for _, s := range e.samplers {
+					if s.isClosed() {
+						return nil, &MisuseError{Op: op, Msg: "a sampler bound by a bind group was closed before the submission"}
+					}
+				}
 				for _, rg := range e.ranges {
 					if rg.Buffer.isClosed() {
 						return nil, &MisuseError{Op: op, Msg: "a buffer bound by a bind group was closed before the submission"}

@@ -106,7 +106,9 @@ type Capabilities struct {
 	MaxTextureSize3D        uint32
 	MaxArrayLayers          uint32
 	MaxResourceArrayCount   uint32
-	Compute                 ComputeCapabilities
+	// MaxAnisotropy is the largest sampler anisotropy; 0 or 1 means anisotropic filtering is not available.
+	MaxAnisotropy uint32
+	Compute       ComputeCapabilities
 }
 
 // Describe returns a few lines of plain text naming what the compute capabilities report. The zero value (a device

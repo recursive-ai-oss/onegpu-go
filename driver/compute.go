@@ -96,10 +96,15 @@ type BufferRange struct {
 	Size   uint64
 }
 
-// BindGroupEntry binds the ranges of one binding: one range per descriptor of its array.
+// BindGroupEntry binds the resources of one binding: one per descriptor of its array.
+//
+// A sampled- or storage-texture binding fills Textures (one view per descriptor), a sampler binding fills Samplers; a
+// buffer binding fills Buffers. Exactly one of the three is used, by the binding's kind.
 type BindGroupEntry struct {
-	Binding uint32
-	Buffers []BufferRange
+	Binding  uint32
+	Buffers  []BufferRange
+	Textures []TextureView
+	Samplers []Sampler
 }
 
 // BindGroupDesc describes the resources of one set of a layout. Entries are sorted by Binding and cover every

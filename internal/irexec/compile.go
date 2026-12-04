@@ -99,6 +99,7 @@ const (
 	xPack
 	xUnpack
 	xDot4
+	xTex
 )
 
 type move struct{ dst, src, n int32 }
@@ -157,6 +158,7 @@ type inst struct {
 	args         []move
 	pos          ir.Pos
 	dims         [3]int32
+	tex          *texInfo
 }
 
 type fn struct {
@@ -178,6 +180,10 @@ type ResourceInfo struct {
 	Count        uint32
 	Writable     bool
 	Uniform      bool
+	// Kind says whether the descriptors are buffers, images or samplers; Image describes an image, Compare a sampler.
+	Kind    ResKind
+	Image   ImageInfo
+	Compare bool
 }
 
 type builtinInit struct {
@@ -271,6 +277,46 @@ func Compile(mod *ir.Module, entry string, lim Limits) (*Program, error) {
 	}
 	p.entry = f
 	return p, nil
+}
+
+// layoutImage assigns descriptors to an image or sampler global, or an array of them.
+func (c *compiler) layoutImage(g *ir.Global) error {
+	p := c.p
+	pt := g.Pointee
+	count := 1
+	if pt.Kind == ir.KArray {
+		count = pt.N
+		if count == 0 {
+			return unsup("unbounded descriptor array %s", g.Name)
+		}
+		pt = pt.Elem
+	}
+	if g.Set < 0 || g.Binding < 0 {
+		return unsup("texture or sampler %s without a binding", g.Name)
+	}
+	base := 0
+	for _, r := range p.resources {
+		base += int(r.Count)
+	}
+	if base+count > c.lim.MaxResources {
+		return unsup("more than %d descriptors", c.lim.MaxResources)
+	}
+	ri := ResourceInfo{Name: g.Name, Set: uint32(g.Set), Binding: uint32(g.Binding), Count: uint32(count)}
+	switch pt.Kind {
+	case ir.KImage:
+		ri.Kind = ResImage
+		ri.Image = ImageInfo{Dim: pt.Dim, Arrayed: pt.Arrayed, MS: pt.MS, Storage: pt.Storage, Depth: pt.Depth}
+		ri.Writable = pt.Storage && !g.NonWritable
+	case ir.KSampler:
+		ri.Kind = ResSampler
+		ri.Compare = pt.Compare
+	default:
+		return unsup("resource of type %s", pt)
+	}
+	p.resBase[g] = base
+	p.resources = append(p.resources, ri)
+	c.gptr[g] = mkPtr(rRes, int64(base), 0)
+	return nil
 }
 
 // slots returns the number of 64-bit slots a value of type t takes.
@@ -396,7 +442,9 @@ func (c *compiler) layoutGlobals() error {
 			}
 			in += n
 		case ir.SpaceUniformConstant:
-			return unsup("textures and samplers")
+			if err := c.layoutImage(g); err != nil {
+				return err
+			}
 		case ir.SpaceOutput:
 			return unsup("stage outputs in a compute shader")
 		default:
@@ -854,6 +902,10 @@ func (fc *fcomp) emit(in *ir.Inst) error {
 		fc.add(inst{op: xBarrier, imm: in.Imm[0], pos: in.Pos})
 	case ir.OpWave:
 		return fc.wave(in, dst)
+	case ir.OpTexSample, ir.OpTexSampleBias, ir.OpTexSampleLevel, ir.OpTexSampleGrad, ir.OpTexSampleCmp, ir.OpTexSampleCmpLvl0,
+		ir.OpTexGather, ir.OpTexGatherCmp, ir.OpTexLoad, ir.OpTexStore, ir.OpTexQuerySize, ir.OpTexQueryLevels, ir.OpTexQuerySamples,
+		ir.OpTexQueryLod, ir.OpTexAtomic, ir.OpTexAtomicCompEx:
+		return fc.tex(in, dst)
 	case ir.OpBufferLength:
 		st := in.Args[0].Type().Elem
 		last := st.Fields[len(st.Fields)-1]

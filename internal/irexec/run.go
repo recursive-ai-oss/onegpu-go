@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 
 	"recursiveai.org/go/oneshader/ir"
+
+	"recursiveai.org/go/onegpu/internal/texel"
 )
 
 // Resource is a bound range of a buffer: Len bytes starting Off bytes into Words (little-endian 32-bit words).
@@ -24,6 +26,10 @@ type Job struct {
 	Groups [3]uint32
 	// Resource returns the range bound at (set, binding) for descriptor index (ok false when nothing is bound).
 	Resource func(set, binding, index uint32) (Resource, bool)
+	// Image returns the view bound at (set, binding) for descriptor index, and Sampler the sampler; nil when nothing is
+	// bound (a read of it gives zeros).
+	Image   func(set, binding, index uint32) *texel.View
+	Sampler func(set, binding, index uint32) *texel.Sampler
 	// Push is the push-constant block.
 	Push []byte
 	// SubgroupSize is the subgroup width the shader sees; consecutive invocations of a workgroup form a subgroup. Default 32.
@@ -74,6 +80,8 @@ type thread struct {
 type group struct {
 	p        *Program
 	res      []Resource
+	views    []*texel.View
+	smps     []*texel.Sampler
 	push     []byte
 	smem     []uint64
 	threads  []thread
@@ -149,13 +157,30 @@ func (p *Program) Run(job *Job) error {
 		return nil
 	}
 	var res []Resource
+	var views []*texel.View
+	var smps []*texel.Sampler
 	for _, ri := range p.resources {
 		for i := uint32(0); i < ri.Count; i++ {
 			var r Resource
-			if job.Resource != nil {
-				r, _ = job.Resource(ri.Set, ri.Binding, i)
+			var v *texel.View
+			var s *texel.Sampler
+			switch ri.Kind {
+			case ResBuffer:
+				if job.Resource != nil {
+					r, _ = job.Resource(ri.Set, ri.Binding, i)
+				}
+			case ResImage:
+				if job.Image != nil {
+					v = job.Image(ri.Set, ri.Binding, i)
+				}
+			case ResSampler:
+				if job.Sampler != nil {
+					s = job.Sampler(ri.Set, ri.Binding, i)
+				}
 			}
 			res = append(res, r)
+			views = append(views, v)
+			smps = append(smps, s)
 		}
 	}
 	workers := job.Workers
@@ -174,7 +199,7 @@ func (p *Program) Run(job *Job) error {
 				firstErr.CompareAndSwap(nil, &err)
 			}
 		}()
-		g := p.newGroup(res, job, S)
+		g := p.newGroup(res, views, smps, job, S)
 		for firstErr.Load() == nil {
 			i := next.Add(1) - 1
 			if i >= total {
@@ -203,8 +228,8 @@ func (p *Program) Run(job *Job) error {
 	return nil
 }
 
-func (p *Program) newGroup(res []Resource, job *Job, S int) *group {
-	g := &group{p: p, res: res, push: job.Push, S: S, counts: job.Groups, maxSteps: job.MaxBranches}
+func (p *Program) newGroup(res []Resource, views []*texel.View, smps []*texel.Sampler, job *Job, S int) *group {
+	g := &group{p: p, res: res, views: views, smps: smps, push: job.Push, S: S, counts: job.Groups, maxSteps: job.MaxBranches}
 	for i := 0; i < 3; i++ {
 		g.wg[i] = int(p.wg[i])
 	}
@@ -591,6 +616,8 @@ func (t *thread) run(g *group) uint8 {
 			t.store(g, in, regs)
 		case xAtomic, xAtomicCmp, xAtomicLoad, xAtomicStore:
 			t.atomic(g, in, regs)
+		case xTex:
+			t.tex(g, in, regs)
 		case xBufLen:
 			p := regs[in.a]
 			var n uint64
