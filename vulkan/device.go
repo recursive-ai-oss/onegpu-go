@@ -52,6 +52,7 @@ type vkDevice struct {
 	inflight []vkInflight
 	rec      vk.CommandBuffer // open recording, 0 when none
 	recDst   map[*vkBuffer]bool
+	recImg   map[*vkTexture]bool // images written by a transfer since the last full barrier
 	recChunk []*vkStageChunk
 	chunks   []*vkStageChunk
 	buffers  map[*vkBuffer]struct{}
@@ -279,6 +280,8 @@ func (d *vkDevice) memBarrier(cb vk.CommandBuffer, srcStage, dstStage vk.Pipelin
 
 // fullBarrier orders everything recorded or submitted before it ahead of everything after it.
 func (d *vkDevice) fullBarrier(cb vk.CommandBuffer) {
+	clear(d.recDst)
+	clear(d.recImg)
 	d.memBarrier(cb, vk.PipelineStageAllCommandsBit, vk.PipelineStageAllCommandsBit,
 		vk.AccessMemoryWriteBit, vk.AccessMemoryReadBit|vk.AccessMemoryWriteBit)
 }
@@ -316,6 +319,7 @@ func (d *vkDevice) ensureRec() error {
 	d.fullBarrier(cb)
 	d.rec = cb
 	d.recDst = map[*vkBuffer]bool{}
+	d.recImg = map[*vkTexture]bool{}
 	return nil
 }
 
@@ -331,6 +335,7 @@ func (d *vkDevice) flush() (uint64, error) {
 	}
 	d.rec = 0
 	d.recDst = nil
+	d.recImg = nil
 	value := d.last + 1
 	si := vk.NewSubmitInfo()
 	si.CommandBufferCount = 1
@@ -550,6 +555,20 @@ func (d *vkDevice) Submit(cmds []driver.Command) error {
 			d.fns.CmdCopyBuffer(d.rec, s.buf, t.buf, 1, &region)
 		case driver.ComputePass:
 			d.recordPass(c)
+		case driver.CopyBufferToTexture:
+			if err := d.recordCopyBufferToTexture(c); err != nil {
+				return err
+			}
+		case driver.CopyTextureToBuffer:
+			if err := d.recordCopyTextureToBuffer(c); err != nil {
+				return err
+			}
+		case driver.CopyTexture:
+			d.recordCopyTexture(c)
+		case driver.GenerateMips:
+			if err := d.recordGenerateMips(c); err != nil {
+				return err
+			}
 		default:
 			return fmt.Errorf("vulkan: unsupported command %T: %w", c, driver.ErrCommandFailed)
 		}
@@ -589,8 +608,10 @@ type vkRead struct {
 	al    *vkAllocation
 	size  uint64
 	into  []byte
-	done  chan struct{}
-	err   error
+	// unpack, when set, converts the bytes read back (the buffer's layout) into into.
+	unpack func(dst, src []byte)
+	done   chan struct{}
+	err    error
 }
 
 // Done implements driver.Pending.
@@ -604,10 +625,19 @@ func (d *vkDevice) Read(src driver.Buffer, offset uint64, into []byte) (driver.P
 	s := src.(*vkBuffer)
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if err := d.lostError("Read"); err != nil {
+	return d.startRead("Read", uint64(len(into)), into, nil, func(buf vk.Buffer) {
+		region := vk.BufferCopy{SrcOffset: vk.DeviceSize(offset), DstOffset: 0, Size: vk.DeviceSize(len(into))}
+		d.fns.CmdCopyBuffer(d.rec, s.buf, buf, 1, &region)
+	})
+}
+
+// startRead makes a host-visible buffer of size bytes, records record(buf) behind a full barrier into the open
+// recording (the callback fills the buffer by a transfer), submits, and returns the read that copies the result into
+// the slice when the submission has finished; d.mu is held.
+func (d *vkDevice) startRead(op string, size uint64, into []byte, unpack func(dst, src []byte), record func(buf vk.Buffer)) (driver.Pending, error) {
+	if err := d.lostError(op); err != nil {
 		return nil, err
 	}
-	size := uint64(len(into))
 	bi := vk.NewBufferCreateInfo()
 	bi.Size = vk.DeviceSize(size)
 	bi.Usage = vk.BufferUsageTransferDstBit
@@ -640,8 +670,7 @@ func (d *vkDevice) Read(src driver.Buffer, offset uint64, into []byte) (driver.P
 	}
 	d.fullBarrier(d.rec)
 	clear(d.recDst)
-	region := vk.BufferCopy{SrcOffset: vk.DeviceSize(offset), DstOffset: 0, Size: vk.DeviceSize(size)}
-	d.fns.CmdCopyBuffer(d.rec, s.buf, buf, 1, &region)
+	record(buf)
 	d.memBarrier(d.rec, vk.PipelineStageTransferBit, vk.PipelineStageHostBit, vk.AccessTransferWriteBit, vk.AccessHostReadBit)
 	v, err := d.flush()
 	if err != nil {
@@ -650,7 +679,7 @@ func (d *vkDevice) Read(src driver.Buffer, offset uint64, into []byte) (driver.P
 		cleanup()
 		return nil, err
 	}
-	r := &vkRead{value: v, buf: buf, al: al, size: size, into: into, done: make(chan struct{})}
+	r := &vkRead{value: v, buf: buf, al: al, size: size, into: into, unpack: unpack, done: make(chan struct{})}
 	d.readers = append(d.readers, r)
 	if !d.readerOn {
 		d.readerOn = true
@@ -677,7 +706,11 @@ func (d *vkDevice) readLoop() {
 		err := d.waitValue(context.Background(), r.value, "ReadBuffer", d.opts.LostTimeout)
 		if err == nil {
 			d.alloc.invalidateRange(r.al, 0, r.size)
-			copy(r.into, ffi.Bytes(r.al.ptr(), int(r.size)))
+			if r.unpack != nil {
+				r.unpack(r.into, ffi.Bytes(r.al.ptr(), int(r.size)))
+			} else {
+				copy(r.into, ffi.Bytes(r.al.ptr(), int(r.size)))
+			}
 		}
 		d.mu.Lock()
 		d.readers = d.readers[1:]

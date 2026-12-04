@@ -211,6 +211,10 @@ func (p *vkProbe) capabilities() driver.Capabilities {
 			c.MaxSampleCount = s.n
 		}
 	}
+	c.MaxAnisotropy = 1
+	if vkBool(f.SamplerAnisotropy) {
+		c.MaxAnisotropy = uint32(lim.MaxSamplerAnisotropy)
+	}
 	c.MaxTextureSize = lim.MaxImageDimension2D
 	c.MaxTextureSize3D = lim.MaxImageDimension3D
 	c.MaxArrayLayers = lim.MaxImageArrayLayers

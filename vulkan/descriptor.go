@@ -80,6 +80,12 @@ func vkDescriptorType(b driver.Binding) (vk.DescriptorType, bool) {
 			return vk.DescriptorTypeStorageBufferDynamic, true
 		}
 		return vk.DescriptorTypeStorageBuffer, true
+	case driver.BindSampledTexture:
+		return vk.DescriptorTypeSampledImage, true
+	case driver.BindSampler:
+		return vk.DescriptorTypeSampler, true
+	case driver.BindStorageTexture:
+		return vk.DescriptorTypeStorageImage, true
 	}
 	return 0, false
 }
@@ -95,7 +101,7 @@ func (d *vkDevice) CreatePipelineLayout(desc driver.PipelineLayoutDesc) (driver.
 			return nil, &driver.InvalidError{Arg: "layout", Msg: fmt.Sprintf("binding (%d,%d) is in set %d, outside the %d sets", b.Set, b.Binding, b.Set, desc.SetCount)}
 		}
 		if _, ok := vkDescriptorType(b); !ok {
-			return nil, &driver.UnsupportedError{Capability: "BindingKind", Expected: "a buffer binding", Actual: b.Kind.String()}
+			return nil, &driver.UnsupportedError{Capability: "BindingKind", Expected: "a known binding kind", Actual: b.Kind.String()}
 		}
 		sl := &l.sets[b.Set]
 		sl.bindings = append(sl.bindings, b)
@@ -214,8 +220,10 @@ type vkBindGroup struct {
 	set  uint32
 	pool *vkDescPool
 	ds   vk.DescriptorSet
-	key  uint64
-	done bool
+	// views are the image views of the group's texture entries.
+	views []vk.ImageView
+	key   uint64
+	done  bool
 }
 
 // allocSet takes a descriptor set of set layout i; d.mu is held.
@@ -282,11 +290,6 @@ func (d *vkDevice) CreateBindGroup(desc driver.BindGroupDesc) (driver.BindGroup,
 	if err := d.lostError("CreateBindGroup"); err != nil {
 		return nil, err
 	}
-	for _, e := range desc.Entries {
-		if len(e.Textures) > 0 || len(e.Samplers) > 0 {
-			return nil, &driver.UnsupportedError{Capability: "Textures", Expected: "buffer bindings", Actual: "the Vulkan backend does not bind textures or samplers yet"}
-		}
-	}
 	l := desc.Layout.(*vkPipelineLayout)
 	if int(desc.Set) >= len(l.sets) {
 		return nil, &driver.InvalidError{Arg: "set", Msg: fmt.Sprintf("set %d is outside the layout's %d sets", desc.Set, len(l.sets))}
@@ -304,15 +307,33 @@ func (d *vkDevice) CreateBindGroup(desc driver.BindGroupDesc) (driver.BindGroup,
 	}
 	g := &vkBindGroup{l: l, set: desc.Set, pool: pool, ds: ds}
 	d.registerHandle(uint64(ds))
-	// One write per entry; the buffer infos of all entries live in one slice so every pointer stays valid.
+	// One write per entry; the infos of all entries live in two slices so every pointer stays valid.
 	var infos []vk.DescriptorBufferInfo
+	var imgs []vk.DescriptorImageInfo
 	for _, e := range desc.Entries {
 		for _, r := range e.Buffers {
 			infos = append(infos, vk.DescriptorBufferInfo{Buffer: r.Buffer.(*vkBuffer).buf, Offset: vk.DeviceSize(r.Offset), Range: vk.DeviceSize(r.Size)})
 		}
+		for _, s := range e.Samplers {
+			imgs = append(imgs, vk.DescriptorImageInfo{Sampler: s.(*vkSampler).handle})
+		}
+	}
+	// Views are made first; they belong to the group and go with it.
+	viewAt := len(imgs)
+	for _, e := range desc.Entries {
+		for _, v := range e.Textures {
+			iv, err := d.createView(v)
+			if err != nil {
+				g.release()
+				g.destroyViews()
+				return nil, err
+			}
+			g.views = append(g.views, iv)
+			imgs = append(imgs, vk.DescriptorImageInfo{ImageView: iv, ImageLayout: vk.ImageLayoutGeneral})
+		}
 	}
 	writes := make([]vk.WriteDescriptorSet, 0, len(desc.Entries))
-	at := 0
+	at, sampAt, texAt := 0, 0, viewAt
 	for _, e := range desc.Entries {
 		var b *driver.Binding
 		for j := range sl.bindings {
@@ -323,24 +344,37 @@ func (d *vkDevice) CreateBindGroup(desc driver.BindGroupDesc) (driver.BindGroup,
 		}
 		if b == nil {
 			g.release()
+			g.destroyViews()
 			return nil, &driver.InvalidError{Arg: "entries", Msg: fmt.Sprintf("binding %d is not in set %d of the layout", e.Binding, desc.Set)}
 		}
 		t, _ := vkDescriptorType(*b)
 		w := vk.NewWriteDescriptorSet()
 		w.DstSet = ds
 		w.DstBinding = e.Binding
-		w.DescriptorCount = uint32(len(e.Buffers))
 		w.DescriptorType = t
-		if len(e.Buffers) > 0 {
-			w.PBufferInfo = &infos[at]
+		switch {
+		case len(e.Textures) > 0:
+			w.DescriptorCount = uint32(len(e.Textures))
+			w.PImageInfo = &imgs[texAt]
+			texAt += len(e.Textures)
+		case len(e.Samplers) > 0:
+			w.DescriptorCount = uint32(len(e.Samplers))
+			w.PImageInfo = &imgs[sampAt]
+			sampAt += len(e.Samplers)
+		default:
+			w.DescriptorCount = uint32(len(e.Buffers))
+			if len(e.Buffers) > 0 {
+				w.PBufferInfo = &infos[at]
+			}
+			at += len(e.Buffers)
 		}
-		at += len(e.Buffers)
 		writes = append(writes, w)
 	}
 	if len(writes) > 0 {
 		d.fns.UpdateDescriptorSets(d.handle, uint32(len(writes)), &writes[0], 0, nil)
 	}
 	runtime.KeepAlive(infos)
+	runtime.KeepAlive(imgs)
 	runtime.KeepAlive(writes)
 	l.refs++
 	g.key = d.track(g.destroy)
@@ -359,6 +393,7 @@ func (g *vkBindGroup) release() {
 
 // destroy frees the set once the GPU is done with it and drops its hold on the layout; d.mu is held.
 func (g *vkBindGroup) destroy() {
+	g.destroyViews()
 	g.release()
 	g.l.unref()
 }
@@ -373,4 +408,14 @@ func (g *vkBindGroup) Close() error {
 		d.retire(g.key)
 	}
 	return nil
+}
+
+// destroyViews destroys the group's image views; d.mu is held and the GPU is done with them.
+func (g *vkBindGroup) destroyViews() {
+	d := g.l.d
+	for _, v := range g.views {
+		d.fns.DestroyImageView(d.handle, v, nil)
+		d.unregisterHandle(uint64(v))
+	}
+	g.views = nil
 }
