@@ -261,7 +261,7 @@ func (d *vkDevice) waitValue(ctx context.Context, value uint64, op string, timeo
 				lastSeen, progress = cur, time.Now()
 				continue
 			}
-			if timeout != driver.Infinite && time.Since(progress) >= timeout {
+			if timeout != driver.InfiniteTimeout && time.Since(progress) >= timeout {
 				return d.setLost(driver.LostInfo{
 					Reason: driver.LostNoProgress,
 					Op:     op,

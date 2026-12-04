@@ -197,7 +197,7 @@ func NewAttention(dev *onegpu.Device, opts ...Option) (*Attention, error) {
 // coopShape reports whether a listed matrix shape is one the cooperative kernels run for element type t with a float32
 // accumulator. The kernels are written for 16 x 16 x 16 matrices; Metal lists 8 x 8 x 8 simdgroup matrices and the shader
 // compiler lowers each 16 x 16 matrix to a 2 x 2 block of them.
-func coopShape(backend string, s driver.CooperativeMatrixShape, t driver.ScalarType) bool {
+func coopShape(backend onegpu.Backend, s driver.CooperativeMatrixShape, t driver.ScalarType) bool {
 	n := uint32(16)
 	if backend == "metal" {
 		n = 8
@@ -207,7 +207,7 @@ func coopShape(backend string, s driver.CooperativeMatrixShape, t driver.ScalarT
 
 // attnCoopDevice reports whether the device runs the cooperative kernels for 16-bit elements of scalar type t: 16 x 16 x 16
 // matrices with float32 accumulation, full 32-wide subgroups (pinned where the device offers several widths).
-func attnCoopDevice(backend string, c driver.ComputeCapabilities, t driver.ScalarType) bool {
+func attnCoopDevice(backend onegpu.Backend, c driver.ComputeCapabilities, t driver.ScalarType) bool {
 	if !c.CooperativeMatrix || !c.FullSubgroups || c.SubgroupMinSize > 32 || c.SubgroupMaxSize < 32 ||
 		(c.SubgroupMinSize != c.SubgroupMaxSize && !c.SubgroupSizeControl) {
 		return false
@@ -478,7 +478,7 @@ func (a *Attention) Encode(enc *onegpu.Encoder, p AttentionProblem, ops Attentio
 		}
 	}
 	if a.dummy == nil {
-		d, err := a.e.dev.CreateBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.DefaultComputeUsage, Label: "attention.unused"})
+		d, err := a.e.dev.NewBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.DefaultComputeUsage, Label: "attention.unused"})
 		if err != nil {
 			return err
 		}
@@ -592,7 +592,7 @@ func (a *Attention) ownScratch(n int) (*onegpu.Buffer, error) {
 		return a.own, nil
 	}
 	n = max(n, a.ownLn*2)
-	b, err := a.e.dev.CreateBuffer(onegpu.BufferDesc{Size: uint64(n) * 4, Usage: onegpu.DefaultComputeUsage, Label: "attention.scratch"})
+	b, err := a.e.dev.NewBuffer(onegpu.BufferDesc{Size: uint64(n) * 4, Usage: onegpu.DefaultComputeUsage, Label: "attention.scratch"})
 	if err != nil {
 		return nil, err
 	}

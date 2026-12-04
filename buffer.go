@@ -26,7 +26,7 @@ const (
 	allUsage = BufferVertex | BufferIndex | BufferUniform | BufferStorage | BufferCopySrc | BufferCopyDst | BufferIndirect
 )
 
-// BufferDesc describes a buffer for [Device.CreateBuffer].
+// BufferDesc describes a buffer for [Device.NewBuffer].
 type BufferDesc struct {
 	// Size in bytes; must be positive and at most Capabilities().Compute.MaxBufferBytes.
 	Size uint64
@@ -86,12 +86,12 @@ func (b *Buffer) isClosed() bool {
 	return b.closed
 }
 
-// CreateBuffer allocates a buffer. Its contents are zero on the CPU backend and unspecified on others until written.
+// NewBuffer allocates a buffer. Its contents are zero on the CPU backend and unspecified on others until written.
 //
 // Errors: [*ShapeError] for a zero Size, an empty or unknown Usage; [*UnsupportedError] (a limit, matching ErrLimit)
 // when Size exceeds MaxBufferBytes; [*OutOfMemoryError] when the platform has no memory, with nothing left allocated.
-func (d *Device) CreateBuffer(desc BufferDesc) (*Buffer, error) {
-	const op = "Device.CreateBuffer"
+func (d *Device) NewBuffer(desc BufferDesc) (*Buffer, error) {
+	const op = "Device.NewBuffer"
 	if err := d.enter(op); err != nil {
 		return nil, err
 	}
@@ -148,8 +148,15 @@ func (d *Device) checkRange(op string, b *Buffer, offset, n uint64, need BufferU
 // WriteBuffer copies data into b at offset. The write is ordered after every earlier write and submission and before
 // every later one; it may return before the device has executed it. data may be reused when the call returns.
 // b needs [BufferCopyDst]. An empty data does nothing.
-func (d *Device) WriteBuffer(b *Buffer, offset uint64, data []byte) error {
-	return d.writeBuffer(context.Background(), "Device.WriteBuffer", b, offset, data)
+//
+// A write can wait for staging memory (the Vulkan backend does when its budget is full): ctx ends that wait, the call
+// returns ctx.Err(), part of the range may have been written, the device stays usable and nothing the GPU may still use
+// is released. A ctx that is already done is returned before anything happens, on every backend.
+func (d *Device) WriteBuffer(ctx context.Context, b *Buffer, offset uint64, data []byte) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return d.writeBuffer(ctx, "Device.WriteBuffer", b, offset, data)
 }
 
 func (d *Device) writeBuffer(ctx context.Context, op string, b *Buffer, offset uint64, data []byte) error {
@@ -347,9 +354,14 @@ func (e *Encoder) CopyBuffer(src *Buffer, srcOffset uint64, dst *Buffer, dstOffs
 }
 
 // Submit hands the recorded commands to the device. An encoder can be submitted once; an empty one is a valid
-// submission that does nothing. Buffers closed since recording make the submission fail with [ErrMisuse].
-func (d *Device) Submit(e *Encoder) error {
+// submission that does nothing. Buffers closed since recording make the submission fail with [ErrMisuse]. A ctx that
+// is already done is returned without submitting, and the encoder stays unsubmitted. Submit itself does not wait on
+// the GPU; ctx is not looked at again once the commands are handed over.
+func (d *Device) Submit(ctx context.Context, e *Encoder) error {
 	const op = "Device.Submit"
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if e == nil {
 		return &ShapeError{Op: op, Arg: "encoder", Msg: "is nil"}
 	}

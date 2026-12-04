@@ -18,14 +18,26 @@ var (
 	ErrUnsupported = errors.New("onegpu: unsupported")
 	// ErrLimit: a device limit was exceeded (matched together with ErrUnsupported by an [*UnsupportedError] whose Limit is true).
 	ErrLimit = errors.New("onegpu: limit exceeded")
-	// ErrMisuse: the call is wrong for the object's state or usage: a closed device or buffer, an object of another device, a buffer without the needed usage.
+	// ErrMisuse: the call is wrong for the object's state or usage: a closed device or buffer, an object of another
+	// device, a buffer without the needed usage. The same arguments could succeed at another time or on another object.
+	// An argument that is wrong whatever the state (a range past the end of a buffer, a zero size) is [ErrInvalid].
 	ErrMisuse = errors.New("onegpu: misuse")
+	// ErrInvalid: an argument has the wrong shape or value whatever the state of the objects: a range outside its
+	// buffer, a wrong length, a bad option value. Typed form: [*ShapeError]; the standard library's [io/fs.ErrInvalid]
+	// is the same idea.
+	ErrInvalid = errors.New("onegpu: invalid argument")
 	// ErrDeviceLost: the device is lost. Typed form: [*DeviceLostError].
 	ErrDeviceLost = errors.New("onegpu: device lost")
 	// ErrOutOfMemory: the platform or host has no memory left. Typed form: [*OutOfMemoryError].
 	ErrOutOfMemory = errors.New("onegpu: out of memory")
 	// ErrCommandFailed: the platform ended a submission with an error that does not lose the device. Typed form: [*CommandFailedError].
 	ErrCommandFailed = errors.New("onegpu: command failed")
+	// ErrSurfaceLost: the window's drawing surface is gone. Typed form: [*SurfaceLostError].
+	ErrSurfaceLost = errors.New("onegpu: surface lost")
+	// ErrFrameSkipped is what [Swapchain.Acquire] returns when there is no frame to draw: the surface has no drawable
+	// area right now (a minimized window) or no backbuffer became free within the acquire timeout. Skip the frame and
+	// try again. It is a normal outcome, not a failure, and does not match [ErrGPU].
+	ErrFrameSkipped = errors.New("onegpu: frame skipped")
 )
 
 // UnsupportedError says a capability is missing or a limit is exceeded.
@@ -69,8 +81,8 @@ func (e *ShapeError) Error() string {
 	return "onegpu: " + e.Op + ": " + e.Arg + ": " + e.Msg
 }
 
-// Is matches [ErrGPU].
-func (e *ShapeError) Is(target error) bool { return target == ErrGPU }
+// Is matches [ErrGPU] and [ErrInvalid].
+func (e *ShapeError) Is(target error) bool { return target == ErrGPU || target == ErrInvalid }
 
 // Error is the library's plain error: a message and an optional cause. It is the type for a failure that has no more
 // specific typed error. It matches [ErrGPU]; Unwrap returns the cause, which Error does not repeat.
@@ -117,6 +129,8 @@ type DeviceLostError struct {
 	Reason LostReason
 	Op     string // the call that saw the loss; may be empty
 	Msg    string
+	// Err is the platform's own error when a failing call reported the loss, else nil.
+	Err error
 }
 
 // Error implements error.
@@ -133,6 +147,9 @@ func (e *DeviceLostError) Error() string {
 	}
 	return b.String()
 }
+
+// Unwrap returns the platform error behind the loss, nil when there is none.
+func (e *DeviceLostError) Unwrap() error { return e.Err }
 
 // Is matches [ErrDeviceLost].
 func (e *DeviceLostError) Is(target error) bool { return target == ErrGPU || target == ErrDeviceLost }
@@ -183,12 +200,17 @@ type CommandFailedError struct {
 	Reason       CommandFailure
 	PlatformCode int64 // the platform's own error code, 0 when it has none
 	Msg          string
+	// Err is the backend's error, nil when there is none.
+	Err error
 }
 
 // Error implements error.
 func (e *CommandFailedError) Error() string {
 	return fmt.Sprintf("onegpu: command failed (%s, platform code %d): %s", e.Reason, e.PlatformCode, e.Msg)
 }
+
+// Unwrap returns the backend's error, nil when there is none.
+func (e *CommandFailedError) Unwrap() error { return e.Err }
 
 // Is matches [ErrCommandFailed].
 func (e *CommandFailedError) Is(target error) bool {

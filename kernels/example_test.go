@@ -20,11 +20,11 @@ func floatBytes(v ...float32) []byte {
 }
 
 func storage(d *onegpu.Device, data []byte) *onegpu.Buffer {
-	b, err := d.CreateBuffer(onegpu.BufferDesc{Size: uint64(len(data)), Usage: onegpu.DefaultComputeUsage})
+	b, err := d.NewBuffer(onegpu.BufferDesc{Size: uint64(len(data)), Usage: onegpu.DefaultComputeUsage})
 	if err != nil {
 		panic(err)
 	}
-	if err := d.WriteBuffer(b, 0, data); err != nil {
+	if err := d.WriteBuffer(context.Background(), b, 0, data); err != nil {
 		panic(err)
 	}
 	return b
@@ -58,7 +58,7 @@ func ExampleGemm() {
 	if err != nil {
 		panic(err)
 	}
-	if err := dev.Submit(enc); err != nil {
+	if err := dev.Submit(context.Background(), enc); err != nil {
 		panic(err)
 	}
 	out := make([]byte, 16)
@@ -112,7 +112,7 @@ func ExampleGather_Axis() {
 	if err != nil {
 		panic(err)
 	}
-	_ = dev.Submit(enc)
+	_ = dev.Submit(context.Background(), enc)
 
 	raw := make([]byte, 3*2*4)
 	_ = dev.ReadBuffer(ctx, out, 0, raw)
@@ -153,7 +153,7 @@ func ExampleConv_Encode() {
 		Y: kernels.Span{Buffer: y, Type: kernels.Float32}, Bias: &b}); err != nil {
 		panic(err)
 	}
-	_ = dev.Submit(enc)
+	_ = dev.Submit(context.Background(), enc)
 	raw := make([]byte, 16)
 	_ = dev.ReadBuffer(ctx, y, 0, raw)
 	for i := 0; i < 4; i++ {
@@ -199,7 +199,7 @@ func ExampleAttention() {
 	if err := att.Encode(enc, p, kernels.AttentionOperands{Type: kernels.Float32, Q: q, K: k, V: v, O: o}, kernels.Fast); err != nil {
 		panic(err)
 	}
-	if err := dev.Submit(enc); err != nil {
+	if err := dev.Submit(context.Background(), enc); err != nil {
 		panic(err)
 	}
 	out := make([]byte, 16)
@@ -235,7 +235,7 @@ func ExampleRecurrent() {
 	if err := rnn.Encode(enc, p, ops); err != nil {
 		panic(err)
 	}
-	if err := dev.Submit(enc); err != nil {
+	if err := dev.Submit(context.Background(), enc); err != nil {
 		panic(err)
 	}
 	out := make([]byte, 4)

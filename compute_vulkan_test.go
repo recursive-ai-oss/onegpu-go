@@ -22,7 +22,7 @@ func cvOpen(t testing.TB) *onegpu.Device {
 	t.Helper()
 	opts := []onegpu.Option{onegpu.WithBackend("vulkan"), onegpu.WithValidation(os.Getenv("ONEGPU_VALIDATION") == "1")}
 	if a := os.Getenv("ONEGPU_TEST_ADAPTER"); a != "" {
-		opts = append(opts, onegpu.WithAdapter(a))
+		opts = append(opts, tAdapter(a))
 	}
 	d, err := onegpu.Open(context.Background(), opts...)
 	if err != nil {
@@ -88,7 +88,7 @@ func TestVulkanDispatchPushIndirect(t *testing.T) {
 			must(t, p.Dispatch(16, 1, 1))
 		}
 		must(t, p.End())
-		must(t, d.Submit(enc))
+		must(t, d.Submit(context.Background(), enc))
 		for i, v := range cmpRead(t, d, outB) {
 			if want := in[i] + add; v != want {
 				t.Fatalf("indirect=%v: out[%d] = %d, want %d", indirect, i, v, want)
@@ -126,7 +126,7 @@ void main(uint3 id : SV_DispatchThreadID) { Out[id.x] = In[id.x] * 2; }`, "main"
 	must(t, p.SetBindGroup(0, g, uint32(align)))
 	must(t, p.Dispatch(1, 1, 1))
 	must(t, p.End())
-	must(t, d.Submit(enc))
+	must(t, d.Submit(context.Background(), enc))
 	for i, v := range cmpRead(t, d, out) {
 		if want := uint32((align/4 + i) * 2); v != want {
 			t.Fatalf("out[%d] = %d, want %d", i, v, want)
@@ -160,7 +160,7 @@ func TestVulkanPassOrder(t *testing.T) {
 		must(t, p.Dispatch(1, 1, 1))
 	}
 	must(t, p.End())
-	must(t, d.Submit(enc))
+	must(t, d.Submit(context.Background(), enc))
 	for i, v := range cmpRead(t, d, a) {
 		if v != rounds { // each round adds one, ping-ponging between a and b; an even count ends in a
 			t.Fatalf("a[%d] = %d, want %d", i, v, rounds)
@@ -199,7 +199,7 @@ func TestVulkanTimestamps(t *testing.T) {
 	if n, err := enc.EndPassTiming(); err != nil || n != 2 {
 		t.Fatalf("timed %d passes: %v", n, err)
 	}
-	must(t, d.Submit(enc))
+	must(t, d.Submit(context.Background(), enc))
 	must(t, d.WaitIdle(context.Background()))
 	got := make([]uint64, 4)
 	deadline := time.Now().Add(10 * time.Second)
@@ -267,7 +267,7 @@ func TestVulkanLifetimes(t *testing.T) {
 		must(t, p.SetPushConstants(0, cvPush(64, 1)))
 		must(t, p.Dispatch(1, 1, 1))
 		must(t, p.End())
-		must(t, d.Submit(enc))
+		must(t, d.Submit(context.Background(), enc))
 		must(t, k.Layout().Close())
 		must(t, g.Close())
 		must(t, k.Close())

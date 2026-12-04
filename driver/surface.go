@@ -59,8 +59,8 @@ type SwapchainDesc struct {
 	Source SurfaceSource
 	// Width and Height are the initial size, used when the window system reports none.
 	Width, Height uint32
-	// Srgb asks for an 8-bit BGRA (or RGBA) sRGB format instead of the linear one.
-	Srgb bool
+	// SRGB asks for an 8-bit BGRA (or RGBA) sRGB format instead of the linear one.
+	SRGB bool
 	// Extra is usage of the backbuffers besides [TextureRenderTarget].
 	Extra       TextureUsage
 	PresentMode PresentMode

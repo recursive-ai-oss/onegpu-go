@@ -66,29 +66,21 @@ const (
 	PresentImmediate = driver.PresentImmediate
 )
 
-// AcquireStatus is the result of [Swapchain.Acquire].
-type AcquireStatus = driver.AcquireStatus
-
-// The acquire results.
-const (
-	// AcquireReady: a backbuffer was acquired.
-	AcquireReady = driver.AcquireReady
-	// AcquireSkipped: the surface has no drawable area right now (a minimized window) or no image became free within
-	// the acquire timeout. Skip the frame; no texture is returned.
-	AcquireSkipped = driver.AcquireSkipped
-)
-
-// SwapchainDesc describes a swapchain for [Device.CreateSwapchain].
+// SwapchainDesc describes a swapchain for [Device.NewSwapchain].
 type SwapchainDesc struct {
 	// Width and Height are the initial size in pixels, used when the window system reports none. Both must be at least 1.
 	Width, Height uint32
-	// Srgb asks for an sRGB-encoded 8-bit format (BGRA, else RGBA) instead of the linear one. The format is in [Swapchain.Format].
-	Srgb bool
+	// SRGB asks for an sRGB-encoded 8-bit format (BGRA, else RGBA) instead of the linear one. The format is in [Swapchain.Format].
+	SRGB bool
 	// Extra is usage of the backbuffers besides [TextureRenderTarget], which they always have: [TextureCopySrc] to read
 	// them back, [TextureCopyDst], [TextureSampled], [TextureStorage]. A surface that cannot give a usage is [*UnsupportedError].
 	Extra TextureUsage
 	// PresentMode paces presentation; the zero value is [PresentVsync].
 	PresentMode PresentMode
+	// AcquireTimeout is how long [Swapchain.Acquire] waits for a free backbuffer before it returns [ErrFrameSkipped]; a
+	// window the system never shows would otherwise block the frame loop. Zero means [DefaultAcquireTimeout]; the
+	// value must not be negative or longer than [MaxAcquireTimeout] ([*ShapeError] otherwise).
+	AcquireTimeout time.Duration
 }
 
 // Acquire timeouts: the default and the longest a caller may set.
@@ -96,9 +88,6 @@ const (
 	DefaultAcquireTimeout = 2 * time.Second
 	MaxAcquireTimeout     = 60 * time.Second
 )
-
-// ErrSurfaceLost is matched by [SurfaceLostError]: the window's drawing surface is gone.
-var ErrSurfaceLost = errors.New("onegpu: surface lost")
 
 // SurfaceLostError says the window's drawing surface is gone, as when its window was destroyed or an app was sent to
 // the background. Close the swapchain and make a new one once the window has a surface again. It matches
@@ -120,8 +109,8 @@ func (e *SurfaceLostError) Error() string {
 	return s
 }
 
-// Is reports whether target is [ErrSurfaceLost].
-func (e *SurfaceLostError) Is(target error) bool { return target == ErrSurfaceLost }
+// Is matches [ErrSurfaceLost] and [ErrGPU].
+func (e *SurfaceLostError) Is(target error) bool { return target == ErrGPU || target == ErrSurfaceLost }
 
 func (d *Device) surfaceBackend(op string) (driver.SurfaceDevice, error) {
 	if err := d.enter(op); err != nil {
@@ -156,15 +145,15 @@ type Swapchain struct {
 	usage    TextureUsage
 }
 
-// CreateSwapchain makes a swapchain that presents to the window src names.
+// NewSwapchain makes a swapchain that presents to the window src names.
 //
 // Errors: [*ShapeError] for a size of zero, a handle of zero, an unknown present mode or a usage that is not one of
 // copy-source, copy-destination, sampled and storage; [*UnsupportedError] for a window system the backend cannot present
 // to (the Capability is "Surface"), a window the adapter cannot present to ("Present"), a usage the surface lacks
 // ("SwapchainUsage") and a surface without an 8-bit format ("SwapchainFormat"); [*SurfaceLostError] when the window is
 // already gone.
-func (d *Device) CreateSwapchain(src SurfaceSource, desc SwapchainDesc) (*Swapchain, error) {
-	const op = "Device.CreateSwapchain"
+func (d *Device) NewSwapchain(src SurfaceSource, desc SwapchainDesc) (*Swapchain, error) {
+	const op = "Device.NewSwapchain"
 	sd, err := d.surfaceBackend(op)
 	if err != nil {
 		return nil, err
@@ -178,6 +167,13 @@ func (d *Device) CreateSwapchain(src SurfaceSource, desc SwapchainDesc) (*Swapch
 	}
 	if desc.PresentMode > PresentImmediate {
 		return nil, shape("desc.PresentMode", "is not a present mode")
+	}
+	timeout := desc.AcquireTimeout
+	if timeout == 0 {
+		timeout = DefaultAcquireTimeout
+	}
+	if timeout < 0 || timeout > MaxAcquireTimeout {
+		return nil, shape("desc.AcquireTimeout", fmt.Sprintf("%v is outside [0, %v]", desc.AcquireTimeout, MaxAcquireTimeout))
 	}
 	switch src.kind {
 	case SurfaceX11, SurfaceWayland, SurfaceWin32:
@@ -197,12 +193,12 @@ func (d *Device) CreateSwapchain(src SurfaceSource, desc SwapchainDesc) (*Swapch
 	}
 	be, err := sd.CreateSwapchain(driver.SwapchainDesc{
 		Source: driver.SurfaceSource{Kind: src.kind, Display: src.display, Window: src.window, CanvasID: src.canvas},
-		Width:  desc.Width, Height: desc.Height, Srgb: desc.Srgb, Extra: desc.Extra, PresentMode: desc.PresentMode,
+		Width:  desc.Width, Height: desc.Height, SRGB: desc.SRGB, Extra: desc.Extra, PresentMode: desc.PresentMode,
 	})
 	if err != nil {
 		return nil, d.wrapSurface(op, err)
 	}
-	return &Swapchain{dev: d, be: be, src: src, timeout: DefaultAcquireTimeout, usage: TextureRenderTarget | desc.Extra}, nil
+	return &Swapchain{dev: d, be: be, src: src, timeout: timeout, usage: TextureRenderTarget | desc.Extra}, nil
 }
 
 // Source returns the window the swapchain presents to.
@@ -217,24 +213,12 @@ func (s *Swapchain) Size() (width, height uint32) { return s.be.Size() }
 // ImageCount returns the number of backbuffers.
 func (s *Swapchain) ImageCount() int { return s.be.ImageCount() }
 
-// AcquireTimeout returns how long [Swapchain.Acquire] waits for a free backbuffer; the default is [DefaultAcquireTimeout].
+// AcquireTimeout returns how long [Swapchain.Acquire] waits for a free backbuffer: the description's value, or
+// [DefaultAcquireTimeout] when it was zero.
 func (s *Swapchain) AcquireTimeout() time.Duration {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.timeout
-}
-
-// SetAcquireTimeout sets how long Acquire waits for a free backbuffer before it reports [AcquireSkipped]. A window the
-// system never shows would otherwise block the frame loop. The value must be positive and at most [MaxAcquireTimeout]
-// ([*ShapeError] otherwise).
-func (s *Swapchain) SetAcquireTimeout(t time.Duration) error {
-	if t <= 0 || t > MaxAcquireTimeout {
-		return &ShapeError{Op: "Swapchain.SetAcquireTimeout", Arg: "t", Msg: fmt.Sprintf("%v is outside (0, %v]", t, MaxAcquireTimeout)}
-	}
-	s.mu.Lock()
-	s.timeout = t
-	s.mu.Unlock()
-	return nil
 }
 
 // Resize tells the swapchain the window's new size in pixels; it is rebuilt at the next Acquire. Both must be at least 1.
@@ -259,33 +243,35 @@ func (s *Swapchain) enter(op string) error {
 
 // Acquire returns the next backbuffer to render into, rebuilding the swapchain first when the window changed. The
 // texture is valid until [Swapchain.Present]; closing it does nothing; commands submitted before Present that render
-// into it show up in the window. The status is [AcquireSkipped] (and the texture nil) when there is no drawable area or
-// no image became free in time; skip the frame and try again.
+// into it show up in the window. When there is no drawable area (a minimized window) or no image became free within
+// the acquire timeout, Acquire returns a nil texture and [ErrFrameSkipped]: skip the frame and try again.
+//
+// A ctx that is already done returns its error before anything happens. A deadline shorter than
+// [Swapchain.AcquireTimeout] shortens the wait for a free backbuffer; if ctx ends before one is free the call returns
+// ctx.Err() instead of [ErrFrameSkipped]. Cancellation ends the wait promptly where the backend can stop it (Vulkan);
+// elsewhere it is seen before the wait begins and after it. The swapchain is as it was before the call when it returns
+// ctx's error.
 //
 // Errors: [*SurfaceLostError] when the window is gone; [*MisuseError] when a backbuffer is already acquired.
-func (s *Swapchain) Acquire() (*Texture, AcquireStatus, error) {
-	return s.acquire("Swapchain.Acquire", context.Background())
-}
-
-// AcquireContext is [Swapchain.Acquire] bounded by ctx. A ctx that is already done returns its error before anything
-// happens. A deadline shorter than [Swapchain.AcquireTimeout] shortens the wait for a free backbuffer; if ctx ends
-// before one is free the call returns ctx.Err() instead of [AcquireSkipped]. Cancellation ends the wait promptly where
-// the backend can stop it (Vulkan); elsewhere it is seen before the wait begins and after it. The swapchain is as it was
-// before the call when it returns ctx's error.
-func (s *Swapchain) AcquireContext(ctx context.Context) (*Texture, AcquireStatus, error) {
+func (s *Swapchain) Acquire(ctx context.Context) (*Texture, error) {
+	const op = "Swapchain.Acquire"
 	if err := ctx.Err(); err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	t, st, err := s.acquire("Swapchain.AcquireContext", ctx)
-	if err == nil && st != AcquireReady {
+	t, st, err := s.acquire(op, ctx)
+	if err != nil {
+		return nil, err
+	}
+	if st != driver.AcquireReady {
 		if cerr := ctx.Err(); cerr != nil {
-			return nil, 0, cerr
+			return nil, cerr
 		}
+		return nil, ErrFrameSkipped
 	}
-	return t, st, err
+	return t, nil
 }
 
-func (s *Swapchain) acquire(op string, ctx context.Context) (*Texture, AcquireStatus, error) {
+func (s *Swapchain) acquire(op string, ctx context.Context) (*Texture, driver.AcquireStatus, error) {
 	if err := s.enter(op); err != nil {
 		return nil, 0, err
 	}
@@ -300,7 +286,7 @@ func (s *Swapchain) acquire(op string, ctx context.Context) (*Texture, AcquireSt
 		timeout = max(min(timeout, time.Until(dl)), time.Millisecond)
 	}
 	var bt driver.Texture
-	var st AcquireStatus
+	var st driver.AcquireStatus
 	var err error
 	if cs, ok := s.be.(driver.ContextSwapchain); ok && ctx.Done() != nil {
 		bt, st, err = cs.AcquireContext(ctx, timeout)
@@ -313,14 +299,14 @@ func (s *Swapchain) acquire(op string, ctx context.Context) (*Texture, AcquireSt
 	if err != nil {
 		return nil, 0, s.dev.wrapSurface(op, err)
 	}
-	if st != AcquireReady {
+	if st != driver.AcquireReady {
 		return nil, st, nil
 	}
 	w, h := s.be.Size()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.acquired = true
-	return &Texture{dev: s.dev, be: bt, desc: Texture2D(w, h, s.be.Format(), s.usage)}, AcquireReady, nil
+	return &Texture{dev: s.dev, be: bt, desc: Texture2D(w, h, s.be.Format(), s.usage)}, driver.AcquireReady, nil
 }
 
 // Present queues the acquired backbuffer for display, behind every submission made so far; the commands that rendered

@@ -61,8 +61,8 @@ type AdapterInfo struct {
 	Index int
 }
 
-// Infinite as [OpenOptions.LostTimeout] means a wait for the GPU is never given up on.
-const Infinite = time.Duration(1<<63 - 1)
+// InfiniteTimeout as [OpenOptions.LostTimeout] means a wait for the GPU is never given up on.
+const InfiniteTimeout = time.Duration(1<<63 - 1)
 
 // OpenOptions are the validated options a backend opens a device with.
 type OpenOptions struct {
@@ -74,7 +74,7 @@ type OpenOptions struct {
 	// backend that cannot provide the layer carries on and says so in the messages it returns.
 	Validation, RequireValidation bool
 	// LostTimeout is how long a wait may see no submission finish before the device counts as lost with
-	// [LostNoProgress]; always positive ([Infinite] for no limit). Backends without a progress timer ignore it.
+	// [LostNoProgress]; always positive ([InfiniteTimeout] for no limit). Backends without a progress timer ignore it.
 	LostTimeout time.Duration
 	// OnLost is called at most once, on any goroutine, when the backend finds out asynchronously that the device is
 	// lost (a readback that was pending, a platform device-removed callback). Errors a call returns are reported

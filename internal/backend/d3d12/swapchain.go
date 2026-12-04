@@ -59,7 +59,7 @@ func (d *device) CreateSwapchain(desc driver.SwapchainDesc) (driver.Swapchain, e
 		return nil, &driver.InvalidError{Arg: "src", Msg: fmt.Sprintf("%#x is not a window", hwnd)}
 	}
 	s := &swapchain{d: d, hwnd: hwnd, extra: desc.Extra, mode: desc.PresentMode, acquired: -1, format: driver.FormatBgra8Unorm}
-	if desc.Srgb {
+	if desc.SRGB {
 		s.format = driver.FormatBgra8UnormSrgb
 	}
 	w, h := desc.Width, desc.Height

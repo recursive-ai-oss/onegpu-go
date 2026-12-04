@@ -121,11 +121,11 @@ type bufferOpts struct {
 	label string
 }
 
-// WithUsage sets the usage of a typed buffer; the default is [DefaultComputeUsage].
-func WithUsage(u BufferUsage) BufferOption { return func(o *bufferOpts) { o.usage = u } }
+// WithBufferUsage sets the usage of a typed buffer; the default is [DefaultComputeUsage].
+func WithBufferUsage(u BufferUsage) BufferOption { return func(o *bufferOpts) { o.usage = u } }
 
-// WithLabel sets the label of a typed buffer; the default is empty.
-func WithLabel(s string) BufferOption { return func(o *bufferOpts) { o.label = s } }
+// WithBufferLabel sets the label of a typed buffer; the default is empty.
+func WithBufferLabel(s string) BufferOption { return func(o *bufferOpts) { o.label = s } }
 
 // TypedBuffer is a [Buffer] holding Length elements of T. The byte size is rounded up to a whole number of 32-bit
 // words (an odd count of 8- or 16-bit elements leaves padding bytes at the end).
@@ -137,7 +137,7 @@ type TypedBuffer[T Element] struct {
 // Length returns the number of elements the buffer was created for.
 func (t *TypedBuffer[T]) Length() int { return t.length }
 
-// NewTypedBuffer creates a typed buffer of length elements. Errors as [Device.CreateBuffer]; a length that is
+// NewTypedBuffer creates a typed buffer of length elements. Errors as [Device.NewBuffer]; a length that is
 // not positive, or whose byte size overflows, is a [*ShapeError].
 func NewTypedBuffer[T Element](d *Device, length int, opts ...BufferOption) (*TypedBuffer[T], error) {
 	const op = "NewTypedBuffer"
@@ -152,7 +152,7 @@ func NewTypedBuffer[T Element](d *Device, length int, opts ...BufferOption) (*Ty
 	if uint64(length) > (math.MaxUint64-3)/es {
 		return nil, &ShapeError{Op: op, Arg: "length", Msg: "the byte size overflows"}
 	}
-	b, err := d.CreateBuffer(BufferDesc{Size: (uint64(length)*es + 3) &^ 3, Usage: o.usage, Label: o.label})
+	b, err := d.NewBuffer(BufferDesc{Size: (uint64(length)*es + 3) &^ 3, Usage: o.usage, Label: o.label})
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +160,7 @@ func NewTypedBuffer[T Element](d *Device, length int, opts ...BufferOption) (*Ty
 }
 
 // NewTypedBufferFrom creates a typed buffer holding data and writes it, so the buffer needs copy-destination usage
-// (the default has it; with [WithUsage] add [BufferCopyDst], else a [*ShapeError]). data must not be empty.
+// (the default has it; with [WithBufferUsage] add [BufferCopyDst], else a [*ShapeError]). data must not be empty.
 func NewTypedBufferFrom[T Element](d *Device, data []T, opts ...BufferOption) (*TypedBuffer[T], error) {
 	o := bufferOpts{usage: DefaultComputeUsage}
 	for _, f := range opts {
@@ -173,7 +173,7 @@ func NewTypedBufferFrom[T Element](d *Device, data []T, opts ...BufferOption) (*
 	if err != nil {
 		return nil, err
 	}
-	if err := t.Write(0, data); err != nil {
+	if err := t.Write(context.Background(), 0, data); err != nil {
 		_ = t.Close()
 		return nil, err
 	}
@@ -188,15 +188,16 @@ func (t *TypedBuffer[T]) byteRange(op string, elemOffset, n int) (uint64, uint64
 	return uint64(elemOffset) * es, uint64(n) * es, nil
 }
 
-// Write copies src into the buffer starting at element elemOffset. A range outside the buffer is a [*ShapeError].
-func (t *TypedBuffer[T]) Write(elemOffset int, src []T) error {
+// Write copies src into the buffer starting at element elemOffset. A range outside the buffer is a [*ShapeError]. ctx
+// behaves as for [Device.WriteBuffer].
+func (t *TypedBuffer[T]) Write(ctx context.Context, elemOffset int, src []T) error {
 	off, n, err := t.byteRange("TypedBuffer.Write", elemOffset, len(src))
 	if err != nil {
 		return err
 	}
 	raw := make([]byte, n)
 	encodeElems(raw, src)
-	return t.dev.WriteBuffer(t.Buffer, off, raw)
+	return t.dev.WriteBuffer(ctx, t.Buffer, off, raw)
 }
 
 // Read fills dst from the buffer starting at element elemOffset, after all submitted work has finished.

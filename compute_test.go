@@ -13,7 +13,7 @@ import (
 
 func cmpWords(t testing.TB, d *onegpu.Device, words ...uint32) *onegpu.Buffer {
 	t.Helper()
-	b, err := d.CreateBuffer(onegpu.BufferDesc{Size: uint64(4 * len(words)), Usage: onegpu.DefaultComputeUsage | onegpu.BufferIndirect | onegpu.BufferUniform})
+	b, err := d.NewBuffer(onegpu.BufferDesc{Size: uint64(4 * len(words)), Usage: onegpu.DefaultComputeUsage | onegpu.BufferIndirect | onegpu.BufferUniform})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,7 +21,7 @@ func cmpWords(t testing.TB, d *onegpu.Device, words ...uint32) *onegpu.Buffer {
 	for _, w := range words {
 		raw = binary.LittleEndian.AppendUint32(raw, w)
 	}
-	if err := d.WriteBuffer(b, 0, raw); err != nil {
+	if err := d.WriteBuffer(context.Background(), b, 0, raw); err != nil {
 		t.Fatal(err)
 	}
 	return b
@@ -89,7 +89,7 @@ func TestKernelDispatchPushIndirect(t *testing.T) {
 	if enc.ComputePassCount() != 2 || enc.DispatchCount() != 2 {
 		t.Fatalf("counts %d %d", enc.ComputePassCount(), enc.DispatchCount())
 	}
-	must(t, d.Submit(enc))
+	must(t, d.Submit(context.Background(), enc))
 	got := cmpRead(t, d, outB)
 	for i := range got {
 		if want := in[i] + 9; got[i] != want {
@@ -111,7 +111,7 @@ func TestComputeRefusals(t *testing.T) {
 	k, err := d.NewKernel(sh)
 	must(t, err)
 	a, b := cmpWords(t, d, 1, 2, 3, 4), cmpWords(t, d, 0, 0, 0, 0)
-	noStorage, _ := d.CreateBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.BufferCopyDst})
+	noStorage, _ := d.NewBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.BufferCopyDst})
 	g, err := k.NewBindGroup(0, onegpu.BufferEntry(0, a), onegpu.BufferEntry(1, b))
 	must(t, err)
 
@@ -165,7 +165,7 @@ func TestComputeRefusals(t *testing.T) {
 	if err := enc.CopyBuffer(a, 0, b, 0, 4); !errors.Is(err, onegpu.ErrMisuse) {
 		t.Errorf("copy inside an open pass: %v", err)
 	}
-	if err := d.Submit(enc); !errors.Is(err, onegpu.ErrMisuse) {
+	if err := d.Submit(context.Background(), enc); !errors.Is(err, onegpu.ErrMisuse) {
 		t.Errorf("submit with an open pass: %v", err)
 	}
 	must(t, p.End())
@@ -179,7 +179,7 @@ func TestComputeRefusals(t *testing.T) {
 	must(t, p2.Dispatch(1, 1, 1))
 	must(t, p2.End())
 	must(t, a.Close())
-	if err := d.Submit(enc); !errors.Is(err, onegpu.ErrMisuse) {
+	if err := d.Submit(context.Background(), enc); !errors.Is(err, onegpu.ErrMisuse) {
 		t.Errorf("submit with a closed buffer: %v", err)
 	}
 	must(t, g.Close())
@@ -228,7 +228,7 @@ void main(uint3 id : SV_DispatchThreadID) { Out[id.x] = In[id.x] * 2; }`, "main"
 	must(t, p.SetBindGroup(0, g, 256))
 	must(t, p.Dispatch(1, 1, 1))
 	must(t, p.End())
-	must(t, d.Submit(enc))
+	must(t, d.Submit(context.Background(), enc))
 	for i, v := range cmpRead(t, d, out) {
 		if want := uint32((64 + i) * 2); v != want {
 			t.Fatalf("out[%d] = %d, want %d", i, v, want)

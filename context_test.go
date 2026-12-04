@@ -13,7 +13,7 @@ import (
 
 func TestContextTwinsRefuseDoneContext(t *testing.T) {
 	d := openCPU(t)
-	b, err := d.CreateBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.BufferStorage | onegpu.BufferCopyDst | onegpu.BufferCopySrc})
+	b, err := d.NewBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.BufferStorage | onegpu.BufferCopyDst | onegpu.BufferCopySrc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,14 +25,14 @@ func TestContextTwinsRefuseDoneContext(t *testing.T) {
 	done, cancel := context.WithCancel(live)
 	cancel()
 
-	if err := d.WriteBufferContext(done, b, 0, []byte{1, 2, 3, 4}); !errors.Is(err, context.Canceled) {
+	if err := d.WriteBuffer(done, b, 0, []byte{1, 2, 3, 4}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("WriteBufferContext with a done context: %v", err)
 	}
-	if err := d.WriteTextureContext(done, tex, onegpu.Rect(0, 0, 0, 0, 2, 2), make([]byte, 16)); !errors.Is(err, context.Canceled) {
+	if err := d.WriteTexture(done, tex, rect(0, 0, 0, 0, 2, 2), make([]byte, 16)); !errors.Is(err, context.Canceled) {
 		t.Fatalf("WriteTextureContext with a done context: %v", err)
 	}
 	enc, _ := d.NewEncoder()
-	if err := d.SubmitContext(done, enc); !errors.Is(err, context.Canceled) {
+	if err := d.Submit(done, enc); !errors.Is(err, context.Canceled) {
 		t.Fatalf("SubmitContext with a done context: %v", err)
 	}
 	// The refused write left the buffer untouched and the refused submission left the encoder reusable.
@@ -44,13 +44,13 @@ func TestContextTwinsRefuseDoneContext(t *testing.T) {
 		t.Fatal("a refused SubmitContext marked the encoder submitted")
 	}
 
-	if err := d.WriteBufferContext(live, b, 0, []byte{1, 2, 3, 4}); err != nil {
+	if err := d.WriteBuffer(live, b, 0, []byte{1, 2, 3, 4}); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.WriteTextureContext(live, tex, onegpu.Rect(0, 0, 0, 0, 2, 2), make([]byte, 16)); err != nil {
+	if err := d.WriteTexture(live, tex, rect(0, 0, 0, 0, 2, 2), make([]byte, 16)); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.SubmitContext(live, enc); err != nil {
+	if err := d.Submit(live, enc); err != nil {
 		t.Fatal(err)
 	}
 	if err := d.ReadBuffer(live, b, 0, got); err != nil || got[3] != 4 {
@@ -108,33 +108,33 @@ func TestAcquireContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer d.Close()
-	sc, err := d.CreateSwapchain(onegpu.SurfaceFromX11(onegpu.X11Window{Display: 1, Window: 1}), onegpu.SwapchainDesc{Width: 4, Height: 4})
+	sc, err := d.NewSwapchain(onegpu.SurfaceFromX11(onegpu.X11Window{Display: 1, Window: 1}), onegpu.SwapchainDesc{Width: 4, Height: 4})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer sc.Close()
 
 	// No deadline: the swapchain's own timeout applies and a skipped frame stays a skipped frame.
-	tex, st, err := sc.AcquireContext(context.Background())
-	if tex != nil || st != onegpu.AcquireSkipped || err != nil {
-		t.Fatalf("AcquireContext without deadline: %v %v %v", tex, st, err)
+	tex, err := sc.Acquire(context.Background())
+	if tex != nil || !errors.Is(err, onegpu.ErrFrameSkipped) {
+		t.Fatalf("Acquire without deadline: %v %v", tex, err)
 	}
 	// A done context is refused before the platform is asked.
 	done, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, _, err := sc.AcquireContext(done); !errors.Is(err, context.Canceled) {
+	if _, err := sc.Acquire(done); !errors.Is(err, context.Canceled) {
 		t.Fatalf("AcquireContext with a done context: %v", err)
 	}
 	// A deadline shortens the wait, and a frame skipped after the deadline is the context's error.
 	short, stop := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer stop()
 	time.Sleep(30 * time.Millisecond)
-	if _, _, err := sc.AcquireContext(short); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := sc.Acquire(short); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("AcquireContext past the deadline: %v", err)
 	}
 	long, stop2 := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer stop2()
-	if _, _, err := sc.AcquireContext(long); err != nil {
+	if _, err := sc.Acquire(long); err != nil && !errors.Is(err, onegpu.ErrFrameSkipped) {
 		t.Fatal(err)
 	}
 	if got := lastAcquireTimeout.Load(); got <= 0 || time.Duration(got) > 500*time.Millisecond {
@@ -239,13 +239,13 @@ func openSlow(t *testing.T) (*onegpu.Device, *slowDevice) {
 
 func TestWriteContextEndsBackendWait(t *testing.T) {
 	d, sd := openSlow(t)
-	b, err := d.CreateBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.DefaultComputeUsage})
+	b, err := d.NewBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.DefaultComputeUsage})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	res := make(chan error, 1)
-	go func() { res <- d.WriteBufferContext(ctx, b, 0, []byte{1, 2, 3, 4}) }()
+	go func() { res <- d.WriteBuffer(ctx, b, 0, []byte{1, 2, 3, 4}) }()
 	for !sd.waitedCtx.Load() {
 		time.Sleep(time.Millisecond)
 	}
@@ -266,7 +266,7 @@ func TestWriteContextEndsBackendWait(t *testing.T) {
 	}
 	// Still usable: a write whose context stays alive goes through once the backend lets it.
 	close(sd.release)
-	if err := d.WriteBufferContext(context.Background(), b, 0, []byte{9}); err != nil {
+	if err := d.WriteBuffer(context.Background(), b, 0, []byte{9}); err != nil {
 		t.Fatal(err)
 	}
 	tex, err := d.NewTexture(onegpu.Texture2D(1, 1, onegpu.FormatRgba8Unorm, onegpu.TextureCopyDst))
@@ -275,7 +275,7 @@ func TestWriteContextEndsBackendWait(t *testing.T) {
 	}
 	ctx2, cancel2 := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel2()
-	if err := d.WriteTextureContext(ctx2, tex, onegpu.Rect(0, 0, 0, 0, 1, 1), make([]byte, 4)); !errors.Is(err, context.DeadlineExceeded) {
+	if err := d.WriteTexture(ctx2, tex, rect(0, 0, 0, 0, 1, 1), make([]byte, 4)); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("WriteTextureContext: %v", err)
 	}
 }
@@ -283,7 +283,7 @@ func TestWriteContextEndsBackendWait(t *testing.T) {
 // A blocking read that ctx ended must not write into the caller's slice later: the caller may have reused it.
 func TestReadBufferCancelledNeverTouchesDestination(t *testing.T) {
 	d, sd := openSlow(t)
-	b, err := d.CreateBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.DefaultComputeUsage})
+	b, err := d.NewBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.DefaultComputeUsage})
 	if err != nil {
 		t.Fatal(err)
 	}

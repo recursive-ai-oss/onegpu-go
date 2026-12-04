@@ -63,7 +63,7 @@ func (d *mtlDevice) CreateSwapchain(desc driver.SwapchainDesc) (driver.Swapchain
 		return nil, &driver.UnsupportedError{Capability: driver.CapabilitySurface, Detail: "expected QuartzCore; actual the framework could not be loaded"}
 	}
 	s := &mtlSwapchain{d: d, format: driver.FormatBgra8Unorm, usage: driver.TextureRenderTarget | desc.Extra, w: desc.Width, h: desc.Height}
-	if desc.Srgb {
+	if desc.SRGB {
 		s.format = driver.FormatBgra8UnormSrgb
 	}
 	var err error

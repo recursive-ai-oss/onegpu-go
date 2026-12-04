@@ -273,7 +273,7 @@ func (d *device) waitValue(ctx context.Context, op string, value uint64) error {
 		if l := d.lostError(op); l != nil {
 			return l
 		}
-		if d.opts.LostTimeout != driver.Infinite && time.Since(lastAt) > d.opts.LostTimeout {
+		if d.opts.LostTimeout != driver.InfiniteTimeout && time.Since(lastAt) > d.opts.LostTimeout {
 			info := driver.LostInfo{Reason: driver.LostNoProgress, Op: op, Msg: fmt.Sprintf("no submission finished within %s", d.opts.LostTimeout)}
 			d.declareLost(info)
 			return &driver.LostError{Info: info}

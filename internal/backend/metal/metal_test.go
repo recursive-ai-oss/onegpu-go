@@ -21,7 +21,7 @@ func mtlTestDevice(t *testing.T) driver.Device {
 	if err != nil || len(list) == 0 {
 		t.Skipf("no Metal adapter: %v", err)
 	}
-	d, err := b.Open(context.Background(), driver.OpenOptions{Adapter: 0, LostTimeout: driver.Infinite})
+	d, err := b.Open(context.Background(), driver.OpenOptions{Adapter: 0, LostTimeout: driver.InfiniteTimeout})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -37,13 +37,13 @@ func NewIndexStatus(dev *onegpu.Device, opts ...Option) (*IndexStatus, error) {
 	if err != nil {
 		return nil, err
 	}
-	buf, err := dev.CreateBuffer(onegpu.BufferDesc{Size: 8, Usage: onegpu.DefaultComputeUsage, Label: "kernels.IndexStatus"})
+	buf, err := dev.NewBuffer(onegpu.BufferDesc{Size: 8, Usage: onegpu.DefaultComputeUsage, Label: "kernels.IndexStatus"})
 	if err != nil {
 		return nil, err
 	}
 	init := binary.LittleEndian.AppendUint32(nil, 0xFFFFFFFF)
 	init = binary.LittleEndian.AppendUint32(init, 0)
-	if err := dev.WriteBuffer(buf, 0, init); err != nil {
+	if err := dev.WriteBuffer(context.Background(), buf, 0, init); err != nil {
 		_ = buf.Close()
 		return nil, err
 	}
@@ -76,8 +76,10 @@ func (e *IndexError) Error() string {
 	return "kernels: " + e.Op + ": index at position " + strconv.Itoa(e.Position) + " is outside its axis"
 }
 
-// Is matches [onegpu.ErrGPU].
-func (e *IndexError) Is(target error) bool { return target == onegpu.ErrGPU }
+// Is matches [onegpu.ErrGPU] and [onegpu.ErrInvalid].
+func (e *IndexError) Is(target error) bool {
+	return target == onegpu.ErrGPU || target == onegpu.ErrInvalid
+}
 
 // Err reads the status after the work recorded so far has run and returns nil when every index was valid, otherwise an
 // [*IndexError]. It blocks until the read finishes or ctx ends.

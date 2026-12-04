@@ -43,7 +43,7 @@ func ExampleEncoder_CopyBuffer() {
 
 	enc, _ := dev.NewEncoder()
 	_ = enc.CopyBuffer(src.Buffer, 4, dst.Buffer, 0, 8)
-	_ = dev.Submit(enc)
+	_ = dev.Submit(context.Background(), enc)
 
 	got := make([]uint32, 4)
 	_ = dst.Read(ctx, 0, got)
@@ -59,7 +59,7 @@ func ExampleDevice_SimulateLoss() {
 	buf, _ := onegpu.NewTypedBuffer[byte](dev, 16)
 
 	var shape *onegpu.ShapeError
-	err := dev.WriteBuffer(buf.Buffer, 12, make([]byte, 8))
+	err := dev.WriteBuffer(context.Background(), buf.Buffer, 12, make([]byte, 8))
 	fmt.Println(errors.As(err, &shape))
 
 	dev.SimulateLoss()
@@ -111,7 +111,7 @@ func ExampleRenderPass() {
 
 	// Three vertices (x, y, z, r, g, b, a): the lower-left half of the target, red.
 	vertices := []float32{-1, -1, 0, 1, 0, 0, 1, -1, 1, 0, 1, 0, 0, 1, 1, -1, 0, 1, 0, 0, 1}
-	vb, _ := onegpu.NewTypedBufferFrom(dev, vertices, onegpu.WithUsage(onegpu.BufferVertex|onegpu.BufferCopyDst))
+	vb, _ := onegpu.NewTypedBufferFrom(dev, vertices, onegpu.WithBufferUsage(onegpu.BufferVertex|onegpu.BufferCopyDst))
 	target, _ := dev.NewTexture(onegpu.Texture2D(4, 4, onegpu.FormatRgba8Unorm, onegpu.TextureRenderTarget|onegpu.TextureCopySrc))
 
 	enc, _ := dev.NewEncoder()
@@ -129,7 +129,7 @@ func ExampleRenderPass() {
 		fmt.Println(err)
 		return
 	}
-	if err := dev.Submit(enc); err != nil {
+	if err := dev.Submit(context.Background(), enc); err != nil {
 		fmt.Println(err)
 		return
 	}
@@ -144,25 +144,25 @@ func ExampleRenderPass() {
 	// Output: bottom-left: [255 0 0 255] top-right: [0 0 0 255]
 }
 
-// The Context twins of the write and submit calls refuse to start once the caller's context is done, so a cancelled
+// Writes and submissions refuse to start once the caller's context is done, so a cancelled
 // request stops before it queues more work.
-func ExampleDevice_SubmitContext() {
+func ExampleDevice_Submit() {
 	dev, err := onegpu.Open(context.Background(), onegpu.WithBackend("cpu"))
 	if err != nil {
 		fmt.Println(err)
 		return
 	}
 	defer dev.Close()
-	buf, err := dev.CreateBuffer(onegpu.BufferDesc{Size: 8, Usage: onegpu.DefaultComputeUsage})
+	buf, err := dev.NewBuffer(onegpu.BufferDesc{Size: 8, Usage: onegpu.DefaultComputeUsage})
 	if err != nil {
 		fmt.Println(err)
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	fmt.Println(dev.WriteBufferContext(ctx, buf, 0, []byte{1, 2, 3, 4}))
+	fmt.Println(dev.WriteBuffer(ctx, buf, 0, []byte{1, 2, 3, 4}))
 	enc, _ := dev.NewEncoder()
 	cancel()
-	err = dev.SubmitContext(ctx, enc)
+	err = dev.Submit(ctx, enc)
 	fmt.Println(errors.Is(err, context.Canceled), enc.Submitted())
 	// Output:
 	// <nil>

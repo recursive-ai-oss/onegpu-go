@@ -63,12 +63,12 @@ func TestVulkanDrawBlendFullscreen(t *testing.T) {
 	for _, p := range [][2]float32{{-1, 1}, {-1, -3}, {3, 1}} {
 		v = append(v, rdFloats(p[0], p[1], 0, 1, 0, 0, 0.5)...)
 	}
-	vb, err := d.CreateBuffer(onegpu.BufferDesc{Size: uint64(len(v)), Usage: onegpu.BufferVertex | onegpu.BufferCopyDst})
+	vb, err := d.NewBuffer(onegpu.BufferDesc{Size: uint64(len(v)), Usage: onegpu.BufferVertex | onegpu.BufferCopyDst})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer vb.Close()
-	if err := d.WriteBuffer(vb, 0, v); err != nil {
+	if err := d.WriteBuffer(context.Background(), vb, 0, v); err != nil {
 		t.Fatal(err)
 	}
 	tex, err := d.NewTexture(onegpu.Texture2D(40, 30, onegpu.FormatRgba8Unorm, onegpu.TextureRenderTarget|onegpu.TextureCopySrc))
@@ -90,7 +90,7 @@ func TestVulkanDrawBlendFullscreen(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := d.Submit(enc); err != nil {
+	if err := d.Submit(context.Background(), enc); err != nil {
 		t.Fatal(err)
 	}
 	got := make([]byte, tex.LevelBytes(0))
@@ -122,7 +122,7 @@ func TestVulkanSwapchainX11(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sc, err := d.CreateSwapchain(onegpu.SurfaceFromX11(onegpu.X11Window{Display: dpy.Handle(), Window: win}), onegpu.SwapchainDesc{Width: 64, Height: 48, Extra: onegpu.TextureCopySrc})
+	sc, err := d.NewSwapchain(onegpu.SurfaceFromX11(onegpu.X11Window{Display: dpy.Handle(), Window: win}), onegpu.SwapchainDesc{Width: 64, Height: 48, Extra: onegpu.TextureCopySrc})
 	if err != nil {
 		if errors.Is(err, onegpu.ErrUnsupported) {
 			t.Skipf("cannot present here: %v", err)
@@ -132,9 +132,9 @@ func TestVulkanSwapchainX11(t *testing.T) {
 	defer sc.Close()
 	frame := func(color [4]float64, w, h uint32) {
 		t.Helper()
-		tex, st, err := sc.Acquire()
-		if err != nil || st != onegpu.AcquireReady {
-			t.Fatalf("acquire: %v %v", st, err)
+		tex, err := sc.Acquire(context.Background())
+		if err != nil {
+			t.Fatalf("acquire: %v", err)
 		}
 		if tex.Width() != w || tex.Height() != h {
 			t.Fatalf("backbuffer is %dx%d, want %dx%d", tex.Width(), tex.Height(), w, h)
@@ -146,7 +146,7 @@ func TestVulkanSwapchainX11(t *testing.T) {
 		if err := enc.ClearTexture(tex, 0, 0, color); err != nil {
 			t.Fatal(err)
 		}
-		if err := d.Submit(enc); err != nil {
+		if err := d.Submit(context.Background(), enc); err != nil {
 			t.Fatal(err)
 		}
 		got := make([]byte, tex.LevelBytes(0))
@@ -173,16 +173,16 @@ func TestVulkanSwapchainX11(t *testing.T) {
 		t.Fatal(err)
 	}
 	frame([4]float64{0, 0, 1, 1}, 100, 80)
-	// AcquireContext: a done context is refused and leaves the swapchain as it was; a live one acquires like Acquire.
+	// Acquire with a context: a done context is refused and leaves the swapchain as it was; a live one acquires like Acquire.
 	done, cancelDone := context.WithCancel(context.Background())
 	cancelDone()
-	if _, _, err := sc.AcquireContext(done); !errors.Is(err, context.Canceled) {
+	if _, err := sc.Acquire(done); !errors.Is(err, context.Canceled) {
 		t.Fatalf("AcquireContext with a done context: %v", err)
 	}
 	live, cancelLive := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancelLive()
-	if _, st, err := sc.AcquireContext(live); err != nil || st != onegpu.AcquireReady {
-		t.Fatalf("AcquireContext after a refused one: %v %v", st, err)
+	if _, err := sc.Acquire(live); err != nil {
+		t.Fatalf("Acquire after a refused one: %v", err)
 	}
 	if err := sc.Present(); err != nil {
 		t.Fatal(err)
@@ -192,7 +192,7 @@ func TestVulkanSwapchainX11(t *testing.T) {
 	}
 	var lost error
 	for range 3 {
-		if _, _, lost = sc.Acquire(); lost != nil {
+		if _, lost = sc.Acquire(context.Background()); lost != nil {
 			break
 		}
 		_ = sc.Present()

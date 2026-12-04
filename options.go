@@ -7,7 +7,7 @@ import (
 )
 
 // InfiniteTimeout as the argument of [WithLostTimeout] means a wait for the GPU is never given up on.
-const InfiniteTimeout = driver.Infinite
+const InfiniteTimeout = driver.InfiniteTimeout
 
 // The library's own constants; they are the same on every backend.
 const (
@@ -25,8 +25,8 @@ const (
 type Option func(*config)
 
 type config struct {
-	backend              string
-	adapter              string
+	backend              Backend
+	adapters             []adapterFilter
 	appName              string
 	validation           bool
 	requireValidation    bool
@@ -35,14 +35,37 @@ type config struct {
 	haveValidationOption bool
 }
 
-// WithBackend selects a backend by name ("cpu", "vulkan", "metal", "d3d12", "webgpu"; any case), over ONEGPU_BACKEND.
-// An unknown or unavailable name makes Open fail with an [*UnsupportedError] whose Capability is "Backend".
-func WithBackend(name string) Option { return func(c *config) { c.backend = name } }
+// WithBackend selects a backend, over ONEGPU_BACKEND. A backend that is not built into the program or not available
+// makes Open fail with an [*UnsupportedError] whose Capability is [CapabilityBackend]. The words of the Backend
+// constants are matched in any case.
+func WithBackend(b Backend) Option { return func(c *config) { c.backend = b } }
 
-// WithAdapter picks the adapter whose name contains text (any case) or whose kind is "software", "discrete" or
-// "integrated". The first match in [Adapters] order wins; no match is an [*UnsupportedError] with Capability "Adapter".
-// ONEGPU_ADAPTER wins over this option. The empty text picks the first adapter.
-func WithAdapter(text string) Option { return func(c *config) { c.adapter = text } }
+// WithAdapterName picks the first adapter, in [Adapters] order, whose name contains substr (any case, ASCII).
+// Several adapter options must all hold. ONEGPU_ADAPTER, when set, wins over every adapter option. No match is an
+// [*UnsupportedError] with Capability [CapabilityAdapter].
+func WithAdapterName(substr string) Option {
+	return func(c *config) {
+		c.adapters = append(c.adapters, adapterFilter{func(a AdapterInfo) bool { return asciiContainsFold(a.Name, substr) }, "an adapter named " + substr})
+	}
+}
+
+// WithAdapterKind picks the first adapter of the kind. See [WithAdapterName] for how adapter options combine.
+func WithAdapterKind(k AdapterKind) Option {
+	return func(c *config) {
+		c.adapters = append(c.adapters, adapterFilter{func(a AdapterInfo) bool { return a.Kind == k }, "a " + k.String() + " adapter"})
+	}
+}
+
+// WithAdapterFunc picks the first adapter fn accepts; fn sees the adapters in [Adapters] order, one at a time, and
+// must not call into the library. A nil fn accepts every adapter. See [WithAdapterName] for how adapter options combine.
+func WithAdapterFunc(fn func(AdapterInfo) bool) Option {
+	return func(c *config) {
+		if fn == nil {
+			return
+		}
+		c.adapters = append(c.adapters, adapterFilter{fn, "an adapter the selection function accepts"})
+	}
+}
 
 // WithApplicationName names the application to the platform where it takes a name. The default is empty.
 func WithApplicationName(name string) Option { return func(c *config) { c.appName = name } }
@@ -60,8 +83,9 @@ func WithRequireValidation() Option {
 }
 
 // WithLostTimeout sets how long a wait may see no submission finish before the device is lost with [LostNoProgress].
-// It must be positive ([InfiniteTimeout] for no limit); otherwise Open fails with a [*ShapeError]. Without it
-// ONEGPU_DEVICE_LOST_TIMEOUT is used, else 10 s on hardware adapters and no limit on software adapters.
+// Zero (like ONEGPU_DEVICE_LOST_TIMEOUT=0) and [InfiniteTimeout] mean never; a negative value makes Open fail with a
+// [*ShapeError]. Without the option ONEGPU_DEVICE_LOST_TIMEOUT is used, else 10 s on hardware adapters and no limit on
+// software adapters.
 func WithLostTimeout(d time.Duration) Option {
 	return func(c *config) { c.lostTimeout, c.lostTimeoutSet = d, true }
 }

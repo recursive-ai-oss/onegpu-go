@@ -39,7 +39,7 @@ func vkTestOpen(t testing.TB) driver.Device {
 		}
 	}
 	d, err := b.Open(context.Background(), driver.OpenOptions{
-		Adapter: idx, Validation: os.Getenv("ONEGPU_VALIDATION") == "1", LostTimeout: driver.Infinite,
+		Adapter: idx, Validation: os.Getenv("ONEGPU_VALIDATION") == "1", LostTimeout: driver.InfiniteTimeout,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -47,7 +47,7 @@ func (d *device) CreateSwapchain(desc driver.SwapchainDesc) (sc driver.Swapchain
 		f, linear = driver.FormatRgba8Unorm, "rgba8unorm"
 	}
 	var views []any
-	if desc.Srgb {
+	if desc.SRGB {
 		f = map[driver.Format]driver.Format{driver.FormatBgra8Unorm: driver.FormatBgra8UnormSrgb, driver.FormatRgba8Unorm: driver.FormatRgba8UnormSrgb}[f]
 		views = append(views, formatNames[f])
 	}

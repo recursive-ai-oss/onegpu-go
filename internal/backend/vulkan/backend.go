@@ -284,7 +284,7 @@ func (d *vkDevice) Close(lost bool) error {
 			werr = nil
 		} else {
 			limit := wait
-			if limit == driver.Infinite {
+			if limit == driver.InfiniteTimeout {
 				limit = vkLostCloseLimit
 			}
 			werr = d.waitPlain(last, limit)

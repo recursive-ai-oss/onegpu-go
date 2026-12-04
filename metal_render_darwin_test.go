@@ -139,7 +139,7 @@ func mtQuadsFrame(t testing.TB, d *onegpu.Device, vs, ps *shader.Entry, w, h uin
 	for i := range pix {
 		pix[i] = byte(i*7) | 0x40
 	}
-	if err := d.WriteTexture(src, src.Level(0, 0), pix); err != nil {
+	if err := d.WriteTexture(context.Background(), src, src.Level(0, 0), pix); err != nil {
 		t.Fatal(err)
 	}
 	smp, err := d.NewSampler(onegpu.LinearSampler())
@@ -162,10 +162,10 @@ func mtQuadsFrame(t testing.TB, d *onegpu.Device, vs, ps *shader.Entry, w, h uin
 			v = append(v, rdFloats(c[0], c[1], 1, 1, 1, 0.75, c[2], c[3])...)
 		}
 	}
-	if f.vb, err = d.CreateBuffer(onegpu.BufferDesc{Size: uint64(len(v)), Usage: onegpu.BufferVertex | onegpu.BufferCopyDst}); err != nil {
+	if f.vb, err = d.NewBuffer(onegpu.BufferDesc{Size: uint64(len(v)), Usage: onegpu.BufferVertex | onegpu.BufferCopyDst}); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.WriteBuffer(f.vb, 0, v); err != nil {
+	if err := d.WriteBuffer(context.Background(), f.vb, 0, v); err != nil {
 		t.Fatal(err)
 	}
 	f.open = append(f.open, f.group, f.vb)
@@ -187,7 +187,7 @@ func (f *mtQuads) draw(t testing.TB) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, err := range []error{p.SetPipeline(f.pl), p.SetBindGroup(0, f.group), p.SetVertexBuffer(0, f.vb, 0, 0), p.Draw(f.vcount, 1, 0, 0), p.End(), f.d.Submit(e)} {
+	for _, err := range []error{p.SetPipeline(f.pl), p.SetBindGroup(0, f.group), p.SetVertexBuffer(0, f.vb, 0, 0), p.Draw(f.vcount, 1, 0, 0), p.End(), f.d.Submit(context.Background(), e)} {
 		if err != nil {
 			t.Fatal(err)
 		}

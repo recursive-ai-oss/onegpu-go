@@ -232,7 +232,7 @@ func (r *Recurrent) scratch(cur **onegpu.Buffer, curLen *int, n int, label strin
 		return *cur, nil
 	}
 	n = max(n, *curLen*2, 4)
-	b, err := r.e.dev.CreateBuffer(onegpu.BufferDesc{Size: uint64(n) * 4, Usage: onegpu.DefaultComputeUsage, Label: label})
+	b, err := r.e.dev.NewBuffer(onegpu.BufferDesc{Size: uint64(n) * 4, Usage: onegpu.DefaultComputeUsage, Label: label})
 	if err != nil {
 		return nil, err
 	}
@@ -434,7 +434,7 @@ func (r *Recurrent) Encode(enc *onegpu.Encoder, p RecurrentProblem, ops Recurren
 		st = Span{b, Float32, 0}
 	}
 	if r.dummy == nil {
-		if r.dummy, err = r.e.dev.CreateBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.DefaultComputeUsage, Label: "recurrent.unused"}); err != nil {
+		if r.dummy, err = r.e.dev.NewBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.DefaultComputeUsage, Label: "recurrent.unused"}); err != nil {
 			return err
 		}
 	}

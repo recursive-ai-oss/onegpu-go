@@ -21,17 +21,17 @@ func devices(t *testing.T) map[string]*onegpu.Device {
 	t.Helper()
 	out := map[string]*onegpu.Device{}
 	for _, name := range []string{"cpu", "vulkan", "metal", "d3d12"} {
-		opts := []onegpu.Option{onegpu.WithBackend(name), onegpu.WithValidation(os.Getenv("ONEGPU_VALIDATION") == "1")}
+		opts := []onegpu.Option{onegpu.WithBackend(onegpu.Backend(name)), onegpu.WithValidation(os.Getenv("ONEGPU_VALIDATION") == "1")}
 		if a := os.Getenv("ONEGPU_TEST_ADAPTER"); a != "" && name != "cpu" {
-			opts = append(opts, onegpu.WithAdapter(a))
+			opts = append(opts, kAdapter(a))
 		} else if name == "d3d12" {
 			hw := false
-			list, _ := onegpu.Adapters(onegpu.WithBackend(name))
+			list, _ := onegpu.Adapters(context.Background(), onegpu.Backend(name))
 			for _, a := range list {
 				hw = hw || a.Kind != onegpu.AdapterSoftware
 			}
 			if len(list) > 0 && !hw {
-				opts = append(opts, onegpu.WithAdapter("software"))
+				opts = append(opts, onegpu.WithAdapterKind(onegpu.AdapterSoftware))
 			}
 		}
 		d, err := onegpu.Open(context.Background(), opts...)
@@ -141,11 +141,11 @@ func newBuf(t testing.TB, d *onegpu.Device, data []byte) *onegpu.Buffer {
 	if len(data) == 0 {
 		data = make([]byte, 4)
 	}
-	b, err := d.CreateBuffer(onegpu.BufferDesc{Size: uint64(len(data)), Usage: onegpu.DefaultComputeUsage})
+	b, err := d.NewBuffer(onegpu.BufferDesc{Size: uint64(len(data)), Usage: onegpu.DefaultComputeUsage})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := d.WriteBuffer(b, 0, data); err != nil {
+	if err := d.WriteBuffer(context.Background(), b, 0, data); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = b.Close() })
@@ -165,7 +165,7 @@ func run(t testing.TB, d *onegpu.Device, record func(enc *onegpu.Encoder) error)
 	if err := record(enc); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.Submit(enc); err != nil {
+	if err := d.Submit(context.Background(), enc); err != nil {
 		t.Fatal(err)
 	}
 	if err := d.WaitIdle(context.Background()); err != nil {
@@ -832,4 +832,13 @@ func TestPaddedLengthAndRangeLength(t *testing.T) {
 	if _, err := kernels.RangeLengthInt(0, 10, 0); err == nil {
 		t.Error("a zero delta was accepted")
 	}
+}
+
+// kAdapter selects the adapter a test environment names: a name fragment or one of the words software, discrete and integrated.
+func kAdapter(text string) onegpu.Option {
+	kinds := map[string]onegpu.AdapterKind{"software": onegpu.AdapterSoftware, "discrete": onegpu.AdapterDiscrete, "integrated": onegpu.AdapterIntegrated}
+	return onegpu.WithAdapterFunc(func(a onegpu.AdapterInfo) bool {
+		k, isKind := kinds[strings.ToLower(text)]
+		return strings.Contains(strings.ToLower(a.Name), strings.ToLower(text)) || isKind && a.Kind == k
+	})
 }

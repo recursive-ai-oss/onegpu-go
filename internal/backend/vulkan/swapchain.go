@@ -140,7 +140,7 @@ func (s *vkSwapchain) chooseFormat() error {
 		fs = fs[:n]
 	}
 	want := []driver.Format{driver.FormatBgra8Unorm, driver.FormatRgba8Unorm}
-	if s.desc.Srgb {
+	if s.desc.SRGB {
 		want = []driver.Format{driver.FormatBgra8UnormSrgb, driver.FormatRgba8UnormSrgb}
 	}
 	for _, w := range want {

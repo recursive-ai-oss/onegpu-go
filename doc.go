@@ -1,6 +1,6 @@
 // Package onegpu runs compute and rendering work on the GPU from pure Go, with a CPU backend when no GPU exists.
 //
-// [Open] picks a backend and an adapter and returns a [*Device]. Buffers are created with [Device.CreateBuffer] (bytes) or
+// [Open] picks a backend and an adapter and returns a [*Device]. Buffers are created with [Device.NewBuffer] (bytes) or
 // [NewTypedBuffer] and [NewTypedBufferFrom] (fixed-size element types), filled with [Device.WriteBuffer], moved with an
 // [Encoder] handed to [Device.Submit], and read back with [Device.ReadBuffer] or, without blocking, [Device.ReadBufferAsync].
 //
@@ -11,7 +11,7 @@
 // is the top left on every backend. [Encoder.ClearTexture] clears one level of a render target without a pass.
 //
 // To show frames in a window, build a [SurfaceSource] from the window's native handles ([SurfaceFromX11], [SurfaceFromWayland]
-// and the other SurfaceFrom functions; no windowing library is imported), make a [*Swapchain] with [Device.CreateSwapchain], and
+// and the other SurfaceFrom functions; no windowing library is imported), make a [*Swapchain] with [Device.NewSwapchain], and
 // per frame call [Swapchain.Acquire], render into the returned backbuffer and call [Swapchain.Present]. A window that is gone is
 // a [*SurfaceLostError]. The Vulkan backend presents to X11 and Wayland windows on Linux.
 //

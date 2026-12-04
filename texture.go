@@ -72,13 +72,8 @@ const (
 
 // TextureRegion is a box of one subresource: the level Mip of array layer Layer (always 0 for a 3-D texture), from
 // texel (X, Y, Z), Width x Height x Depth texels. Width, Height and Depth must be at least 1 (a 2-D region has Depth 1).
-// [Texture.Level] and [Rect] build the common ones.
+// [Texture.Level] returns the whole of a subresource.
 type TextureRegion = driver.TextureRegion
-
-// Rect returns the region of a 2-D subresource from (x, y), width by height texels, with Depth 1.
-func Rect(mip, layer, x, y, width, height uint32) TextureRegion {
-	return TextureRegion{Mip: mip, Layer: layer, X: x, Y: y, Width: width, Height: height, Depth: 1}
-}
 
 // TextureDesc describes a texture for [Device.NewTexture]. Every count must be given: use [Texture2D] and friends to
 // get a description with the counts at 1.
@@ -153,12 +148,20 @@ type Texture struct {
 // Desc returns the description the texture was made with.
 func (t *Texture) Desc() TextureDesc { return t.desc }
 
-// Width, Height, Depth, Layers, Mips and SampleCount return the texture's size and counts.
-func (t *Texture) Width() uint32  { return t.desc.Width }
+// Width returns the width of the base level in texels.
+func (t *Texture) Width() uint32 { return t.desc.Width }
+
+// Height returns the height of the base level in texels.
 func (t *Texture) Height() uint32 { return t.desc.Height }
-func (t *Texture) Depth() uint32  { return t.desc.Depth }
+
+// Depth returns the depth of the base level in texels; 1 for a texture that is not 3-D.
+func (t *Texture) Depth() uint32 { return t.desc.Depth }
+
+// Layers returns the number of array layers; 1 for a texture that is not an array.
 func (t *Texture) Layers() uint32 { return t.desc.Layers }
-func (t *Texture) Mips() uint32   { return t.desc.Mips }
+
+// Mips returns the number of mip levels.
+func (t *Texture) Mips() uint32 { return t.desc.Mips }
 
 // SampleCount returns the number of samples per texel.
 func (t *Texture) SampleCount() uint32 { return t.desc.SampleCount }
@@ -389,9 +392,13 @@ func notMultisampled(op string, t *Texture, name string) error {
 
 // WriteTexture copies data, tightly packed, into the region of t. data must hold exactly the region's texels
 // (width*height*depth*BytesPerTexel bytes). The write is ordered after every earlier write and submission and before
-// every later one; data may be reused when the call returns. t needs [TextureCopyDst] and one sample.
-func (d *Device) WriteTexture(t *Texture, r TextureRegion, data []byte) error {
-	return d.writeTexture(context.Background(), "Device.WriteTexture", t, r, data)
+// every later one; data may be reused when the call returns. t needs [TextureCopyDst] and one sample. ctx behaves as
+// for [Device.WriteBuffer].
+func (d *Device) WriteTexture(ctx context.Context, t *Texture, r TextureRegion, data []byte) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return d.writeTexture(ctx, "Device.WriteTexture", t, r, data)
 }
 
 func (d *Device) writeTexture(ctx context.Context, op string, t *Texture, r TextureRegion, data []byte) error {

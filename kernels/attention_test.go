@@ -1,6 +1,7 @@
 package kernels_test
 
 import (
+	"context"
 	"math"
 	"testing"
 
@@ -369,7 +370,7 @@ func TestAttentionScratchAndErrors(t *testing.T) {
 		if err := fam.Encode(enc, kernels.AttentionProblem{Batch: 1, Heads: 1, QLen: 1, KLen: 1, HeadDim: 64, Q: kernels.AttentionLayout{Offset: 1 << 20, RowStride: 64}}, ops, kernels.Fast); !asShape(err, &se) {
 			t.Fatalf("offset past the buffer: %v", err)
 		}
-		_ = d.Submit(enc)
+		_ = d.Submit(context.Background(), enc)
 	})
 }
 
