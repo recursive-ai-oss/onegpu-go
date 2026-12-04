@@ -268,7 +268,30 @@ func blendFactorOf(f driver.BlendFactor) uint32 {
 
 // blendOpOf maps the operation; the minimum and maximum ignore their factors in Vulkan 1.3 28.1.1, so those are set to
 // one, the only value Direct3D defines for them.
-func blendOpOf(c driver.BlendComponent) (op, src, dst uint32) {
+func blendOpOf(c driver.BlendComponent) (op, src, dst uint32) { return blendOpFor(c, false) }
+
+// blendAlphaFactor maps a colour factor used in the alpha equation to the alpha factor with the same value: Vulkan 1.3 28.1.1
+// evaluates a colour factor's alpha component there, while Direct3D 12 refuses colour factors for the alpha blend state.
+func blendAlphaOf(f uint32) uint32 {
+	switch f {
+	case blendSrcColor:
+		return blendSrcAlpha
+	case blendInvSrcColor:
+		return blendInvSrcAlpha
+	case blendDestColor:
+		return blendDestAlpha
+	case blendInvDestColor:
+		return blendInvDestAlpha
+	}
+	return f
+}
+
+func blendOpFor(c driver.BlendComponent, alpha bool) (op, src, dst uint32) {
+	defer func() {
+		if alpha {
+			src, dst = blendAlphaOf(src), blendAlphaOf(dst)
+		}
+	}()
 	switch c.Op {
 	case driver.BlendSubtract:
 		return 2, blendFactorOf(c.Src), blendFactorOf(c.Dst)
@@ -411,7 +434,7 @@ func (d *device) graphicsState(desc *driver.GraphicsPipelineDesc, rootSig com, v
 		m.u32(o+8, s)
 		m.u32(o+12, dd)
 		m.u32(o+16, op)
-		op, s, dd = blendOpOf(c.Blend.Alpha)
+		op, s, dd = blendOpFor(c.Blend.Alpha, true)
 		m.u32(o+20, s)
 		m.u32(o+24, dd)
 		m.u32(o+28, op)
