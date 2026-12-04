@@ -25,13 +25,14 @@ type device struct {
 	opts driver.OpenOptions
 	caps driver.Capabilities
 
-	dev   com // ID3D12Device
-	queue com
-	fence com
-	infoQ com // ID3D12InfoQueue, 0 without the debug layer
-	incSV uint32
-	incSm uint32
-	tsHz  uint64
+	dev            com // ID3D12Device
+	queue          com
+	fence          com
+	infoQ          com // ID3D12InfoQueue, 0 without the debug layer
+	incSV          uint32
+	incSm          uint32
+	incRTV, incDSV uint32
+	tsHz           uint64
 
 	lostInfo atomic.Pointer[driver.LostInfo]
 	lostOnce sync.Once
@@ -44,8 +45,10 @@ type device struct {
 	frames   []*frame // submissions the queue may still be running, oldest first
 	idle     []*frame // finished frames ready for reuse
 	deferred []deferredRelease
-	heapPool [2][]*visibleHeap // idle shader-visible heaps by type
+	heapPool [4][]*visibleHeap // idle descriptor heaps by type
 	sig      com               // the dispatch command signature
+	sigs     map[uint32]com    // the draw command signatures by argument type
+	swaps    map[*swapchain]struct{}
 	live     map[*buffer]struct{}
 	used     uint64
 	allocs   uint64
@@ -74,6 +77,7 @@ func openDevice(s *system, a dxgiAdapter, opts driver.OpenOptions, notes []strin
 		d.infoQ = d.dev.queryInterface(&iidID3D12InfoQueue)
 		if d.infoQ != 0 {
 			d.infoQ.call(3, math.MaxUint64) // SetMessageCountLimit: keep everything
+			d.denyClearHints()
 		}
 	}
 	// The queue: direct type, normal priority, no flags, node 0.
@@ -95,6 +99,8 @@ func openDevice(s *system, a dxgiAdapter, opts driver.OpenOptions, notes []strin
 	d.fence = com(f)
 	d.incSV = uint32(d.dev.call(15, heapCbvSrvUav))
 	d.incSm = uint32(d.dev.call(15, heapSampler))
+	d.incRTV = uint32(d.dev.call(15, heapRTV))
+	d.incDSV = uint32(d.dev.call(15, heapDSV))
 	var hz uint64
 	if !hres(int32(d.queue.call(16, uintptr(unsafe.Pointer(&hz))))).failed() { // GetTimestampFrequency
 		d.tsHz = hz
@@ -130,6 +136,11 @@ func (d *device) addMessage(m string) {
 func (d *device) drainInfoQueue() {
 	if d.infoQ == 0 {
 		return
+	}
+	if m := takeDXGIMessages(); len(m) > 0 {
+		d.msgMu.Lock()
+		d.msgs = append(d.msgs, m...)
+		d.msgMu.Unlock()
 	}
 	n := d.infoQ.call(8) // GetNumStoredMessages
 	if n == 0 {
@@ -595,7 +606,15 @@ func (d *device) Close(lost bool) error {
 	}
 	d.closed = true
 	v := d.next
+	swaps := make([]*swapchain, 0, len(d.swaps))
+	for s := range d.swaps {
+		swaps = append(swaps, s)
+	}
+	d.swaps = nil
 	d.mu.Unlock()
+	for _, s := range swaps {
+		_ = s.destroy()
+	}
 
 	finished := make(chan struct{})
 	go func() { d.readers.Wait(); close(finished) }()
@@ -656,10 +675,30 @@ func (d *device) Close(lost bool) error {
 	}
 	d.live = nil
 	d.sig.release()
+	for _, s := range d.sigs {
+		s.release()
+	}
 	d.drainInfoQueue()
 	d.fence.release()
 	d.queue.release()
 	d.infoQ.release()
+	d.infoQ = 0 // a later TakeValidationMessages must not touch the released queue
 	d.dev.release()
 	return nil
+}
+
+// denyClearHints keeps two performance hints out of the message list: the debug layer warns when a clear value differs from
+// the optimized clear value given at resource creation (CLEARRENDERTARGETVIEW_MISMATCHINGCLEARVALUE and the depth-stencil
+// twin). A pass clears with any colour its caller picks, so no single optimized value exists, and the clear is correct either
+// way (D3D12 documents the optimized value as a hint for faster clears).
+func (d *device) denyClearHints() {
+	ids := newMem(8)
+	ids.u32(0, 820)
+	ids.u32(4, 821)
+	f := newMem(96)
+	f.u32(80, 2)
+	f.ptr(88, ids.addr(0))
+	d.infoQ.call(12, f.addr(0)) // AddStorageFilterEntries
+	f.free()
+	ids.free()
 }

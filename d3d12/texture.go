@@ -23,6 +23,7 @@ type texture struct {
 	state  uint32
 	bytes  uint64
 	closed bool
+	swap   bool // a swap chain backbuffer: the chain owns the resource and Close does nothing
 }
 
 func texDimension(t driver.TextureDimension) uint32 {
@@ -109,6 +110,9 @@ func (d *device) CreateTexture(desc driver.TextureDesc) (driver.Texture, error) 
 
 // Close implements driver.Texture.
 func (t *texture) Close() error {
+	if t.swap {
+		return nil
+	}
 	d := t.d
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -194,16 +198,6 @@ func roundLodTiesDown(x float32) float32 {
 func (s *sampler) Close() error { return nil }
 
 // ---- views ----
-
-// transitionView queues the state change a view bound as kind needs.
-func (d *device) transitionView(f *frame, tv driver.TextureView, kind driver.BindingKind) {
-	t := tv.Texture.(*texture)
-	st := uint32(stateNonPixelSRV)
-	if kind == driver.BindStorageTexture {
-		st = stateUAV
-	}
-	f.transition(t.res, &t.state, st)
-}
 
 // writeTextureView writes the shader-resource or unordered-access view of tv into the descriptor at dst.
 func (d *device) writeTextureView(tv driver.TextureView, kind driver.BindingKind, dst uint64) {

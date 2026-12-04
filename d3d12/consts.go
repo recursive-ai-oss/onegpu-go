@@ -47,20 +47,22 @@ const (
 	resFlagDenySRV      = 0x8
 
 	// D3D12_RESOURCE_STATES
-	stateCommon       = 0
-	stateConstant     = 0x1
-	stateVertex       = 0x1
-	stateIndex        = 0x2
-	stateRenderTarget = 0x4
-	stateUAV          = 0x8
-	stateDepthWrite   = 0x10
-	stateDepthRead    = 0x20
-	stateNonPixelSRV  = 0x40
-	statePixelSRV     = 0x80
-	stateIndirect     = 0x200
-	stateCopyDest     = 0x400
-	stateCopySource   = 0x800
-	stateGenericRead  = 0xAC3
+	stateCommon        = 0
+	stateConstant      = 0x1
+	stateVertex        = 0x1
+	stateIndex         = 0x2
+	stateRenderTarget  = 0x4
+	stateUAV           = 0x8
+	stateDepthWrite    = 0x10
+	stateDepthRead     = 0x20
+	stateNonPixelSRV   = 0x40
+	statePixelSRV      = 0x80
+	stateIndirect      = 0x200
+	stateCopyDest      = 0x400
+	stateCopySource    = 0x800
+	stateResolveDest   = 0x1000
+	stateResolveSource = 0x2000
+	stateGenericRead   = 0xAC3
 
 	// D3D12_RESOURCE_BARRIER_TYPE
 	barrierTransition = 0
@@ -71,6 +73,8 @@ const (
 	// D3D12_DESCRIPTOR_HEAP_TYPE and flags
 	heapCbvSrvUav     = 0
 	heapSampler       = 1
+	heapRTV           = 2
+	heapDSV           = 3
 	heapFlagVisible   = 1
 	maxVisibleCbvSrvU = 1000000
 	maxVisibleSampler = 2048

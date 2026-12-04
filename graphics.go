@@ -564,6 +564,14 @@ func (d *Device) NewGraphicsPipeline(desc GraphicsPipelineDesc) (*GraphicsPipeli
 	fill := func(sc *driver.ShaderCode, m *ShaderModule) {
 		sc.Entry = m.sh.EntryName()
 		sc.MSL = mslInterface(m.sh)
+		sc.DXIL = dxilInterface(m.sh)
+		if m.sh.ShaderStage() == shader.Vertex {
+			_, attrs := m.sh.VertexLayout()
+			for _, a := range attrs {
+				sc.VertexLocations = append(sc.VertexLocations, a.Location)
+			}
+			sort.Slice(sc.VertexLocations, func(i, j int) bool { return sc.VertexLocations[i] < sc.VertexLocations[j] })
+		}
 		for t := shader.Target(0); t < shader.NumTargets && int(t) < driver.NumCodeTargets; t++ {
 			sc.Code[t] = m.sh.Code(t)
 			sc.Function[t] = m.sh.FunctionName(t)
