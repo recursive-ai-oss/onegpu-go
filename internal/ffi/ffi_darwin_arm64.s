@@ -1,7 +1,7 @@
 #include "textflag.h"
 
 // C ABI: void tramp(ffiFrame *f), entered on the system stack through syscall.syscall (RUNTIME.md D3).
-// Frame offsets: fn 0, nstack 8, ret 16, fret 24, ints 32, flts 96, x8 160, stack 168.
+// Frame offsets: fn 0, nstack 8, ret 16, fret 24, ints 32, flts 96, x8 160, stack 168 (22 words), fret2 344.
 // Apple's arm64 ABI packs stack arguments by their size; every stack argument here is 8 bytes wide, so each takes one slot.
 TEXT ffiTramp<>(SB),NOSPLIT|NOFRAME,$0
 	STP.W (R29, R30), -32(RSP)
@@ -46,6 +46,7 @@ copied:
 	BL (R16)
 	MOVD R0, 16(R19)
 	FMOVD F0, 24(R19)
+	FMOVD F1, 344(R19)
 	MOVD R29, RSP
 	MOVD 16(RSP), R19
 	LDP.P 32(RSP), (R29, R30)

@@ -78,6 +78,15 @@ func TestFloatArg(t *testing.T) {
 	runtime.KeepAlive(&ip)
 }
 
+// A double argument travels in d0 and a double result comes back in d0 (AAPCS64 6.4.2, 6.9): ldexp(1.5, 3) is 12.
+func TestDoubleArgAndResult(t *testing.T) {
+	lib, _ := Open(libSystem)
+	ldexp := mustSym(t, lib, "ldexp")
+	if _, d0, _ := CallD(ldexp, []uintptr{3}, []float64{1.5}); d0 != 12 {
+		t.Fatalf("ldexp(1.5, 3) = %v", d0)
+	}
+}
+
 // A structure larger than 16 bytes comes back through the address in x8 (AAPCS64 6.9 rule B.4); the Metal backend's own
 // tests read one back from a message send. Here the trampoline passes x8 to a callee that ignores it: the call must not
 // disturb the memory or crash.
