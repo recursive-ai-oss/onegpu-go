@@ -330,6 +330,11 @@ func (s *vkSwapchain) checkWindow() error {
 	d := s.d
 	var caps vk.SurfaceCapabilitiesKHR
 	if r := d.in.fns.GetPhysicalDeviceSurfaceCapabilitiesKHR(d.ad.pd, s.surface, &caps); r != vk.Success {
+		if r == vk.ErrorInitializationFailed {
+			// The surface worked when the swapchain was made; NVIDIA's driver answers this way once the window it
+			// was talking to is gone (its request for the window's geometry fails), so the window is lost.
+			return fmt.Errorf("vkGetPhysicalDeviceSurfaceCapabilitiesKHR: %s: %w", vkResultName(r), driver.ErrSurfaceLost)
+		}
 		return d.surfaceErr("vkGetPhysicalDeviceSurfaceCapabilitiesKHR", r)
 	}
 	if w := caps.CurrentExtent; w.Width != 0xFFFFFFFF && (w.Width != s.width || w.Height != s.height) {
