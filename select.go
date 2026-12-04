@@ -2,6 +2,7 @@ package onegpu
 
 import (
 	"context"
+	"errors"
 	"os"
 	"runtime"
 	"sort"
@@ -179,6 +180,36 @@ func Adapters(opts ...Option) ([]AdapterInfo, error) {
 		return nil, err
 	}
 	return sortedAdapters(b)
+}
+
+// Selected names the backend an [Open] without [WithBackend] tries first: the one a recognised ONEGPU_BACKEND
+// names (any case), else the platform's own among the backends built into the program (Vulkan on Linux, Metal on
+// Apple systems, Direct3D 12 then Vulkan on Windows, WebGPU in a browser), else "cpu". unavailable is nil when that
+// backend can be used and otherwise says why not (no loader, no driver). Open falls back to the CPU backend when the
+// platform's choice is unavailable or has no adapter; Selected reports the choice itself, so a program can tell its
+// users why it runs on the CPU.
+func Selected() (name string, unavailable error) {
+	if env := asciiLower(os.Getenv("ONEGPU_BACKEND")); env != "" {
+		for _, k := range knownBackends {
+			if env == k {
+				return k, backendAvailability(k)
+			}
+		}
+	}
+	for _, n := range preferred() {
+		if _, ok := driver.Lookup(n); ok {
+			return n, backendAvailability(n)
+		}
+	}
+	return "cpu", nil
+}
+
+func backendAvailability(name string) error {
+	b, ok := driver.Lookup(name)
+	if !ok {
+		return errors.New("onegpu: backend " + name + " is not built into this program")
+	}
+	return b.Available()
 }
 
 // Backends returns the names of the backends built into the program that report themselves available, sorted.

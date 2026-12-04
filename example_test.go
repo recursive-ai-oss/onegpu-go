@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 
 	"recursiveai.org/go/onegpu"
 )
@@ -68,4 +69,13 @@ func ExampleDevice_SimulateLoss() {
 	// Output:
 	// true
 	// true true
+}
+
+// Selected reports the backend Open tries first and whether it can be used.
+func ExampleSelected() {
+	os.Setenv("ONEGPU_BACKEND", "cpu")
+	defer os.Unsetenv("ONEGPU_BACKEND")
+	name, unavailable := onegpu.Selected()
+	fmt.Println(name, unavailable)
+	// Output: cpu <nil>
 }

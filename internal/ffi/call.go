@@ -14,10 +14,6 @@ const MaxArgs = 22
 // that may move) to an unsafe.Pointer.
 func Ptr(p uintptr) unsafe.Pointer { return *(*unsafe.Pointer)(unsafe.Pointer(&p)) }
 
-// Addr returns the address of p as a uintptr for passing to Call. The caller
-// keeps the pointee reachable (runtime.KeepAlive) until Call returns.
-func Addr[T any](p *T) uintptr { return uintptr(unsafe.Pointer(p)) }
-
 // CString returns NUL-terminated Go memory holding s. The result is only valid
 // as an argument for the duration of the call it is passed to.
 func CString(s string) *byte {
@@ -52,6 +48,15 @@ func Bytes(p uintptr, n int) []byte {
 // MaxArgs; the first six travel in registers on System V, the first four on
 // Windows) and returns the integer result register. It panics only on
 // programmer error: a zero fn or too many arguments.
+//
+// A Go pointer is passed as uintptr(unsafe.Pointer(p)) written directly in the
+// argument list of the call. The directive below (cmd/compile documents it for
+// low-level system call code) makes the compiler keep every such pointee on
+// the heap for the duration of the call: without it a pointee on the goroutine
+// stack could be moved by stack growth in the callee's prologue, after the
+// address was taken, leaving the C function writing to a dead stack.
+//
+//go:uintptrescapes
 func Call(fn uintptr, args ...uintptr) uintptr {
 	if fn == 0 {
 		panic("ffi: call of nil function")
@@ -68,7 +73,8 @@ func Call(fn uintptr, args ...uintptr) uintptr {
 // arguments first and then float32 arguments (as vkCmdSetDepthBias does). The
 // floats go to the floating-point argument registers in order; on Windows,
 // where registers are assigned by argument position, float j takes position
-// len(args)+j.
+// len(args)+j. The arguments must hold no Go pointers (the directive covers
+// only conversions written in the argument list, which a slice hides).
 func CallF(fn uintptr, args []uintptr, floats []float32) uintptr {
 	if fn == 0 {
 		panic("ffi: call of nil function")

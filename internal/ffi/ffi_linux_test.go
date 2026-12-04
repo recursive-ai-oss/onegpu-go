@@ -3,10 +3,17 @@
 package ffi
 
 import (
+	"fmt"
+	"os"
 	"runtime"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 	"unsafe"
+
+	"recursiveai.org/go/onegpu/internal/ffi/ffiprobe"
 )
 
 func TestCallLibc(t *testing.T) {
@@ -109,4 +116,151 @@ func TestFloatArg(t *testing.T) {
 		t.Fatalf("integral part %v", ip)
 	}
 	runtime.KeepAlive(&ip)
+}
+
+// The runtime's thread-start contract (runtime/cgo gcc_linux_*.c): the new
+// thread is created detached and with every signal blocked, so that it cannot
+// take a signal before the runtime has given it a g. The hook is called with a
+// thread-start record {g, tls, fn} exactly as the runtime does; fn is a probe.
+func TestThreadStartHook(t *testing.T) {
+	if !ffiprobe.Available {
+		t.Skip("probe exists for linux/amd64 and linux/arm64 only")
+	}
+	lib, err := Open("libc.so.6")
+	if err != nil {
+		t.Fatal(err)
+	}
+	getattr := mustSym(t, lib, "pthread_getattr_np")
+	getdetach := mustSym(t, lib, "pthread_attr_getdetachstate")
+	destroy := mustSym(t, lib, "pthread_attr_destroy")
+	g := new([4]uintptr) // stands in for the runtime's g: the hook stores the stack size at +8
+	ts := [3]uintptr{uintptr(unsafe.Pointer(g)), 0, ffiprobe.EntryAddr()}
+	Call(ffiprobe.HookAddr(), uintptr(unsafe.Pointer(&ts)))
+	for i := 0; atomic.LoadUint32(&ffiprobe.Started) == 0; i++ {
+		if i > 5000 {
+			t.Fatal("thread did not start")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	defer atomic.StoreUint32(&ffiprobe.Release, 1)
+	if g[1] < 64<<10 {
+		t.Errorf("stack size left in g.stack.hi = %d, want the pthread default", g[1])
+	}
+	// SIGUSR1 (10), SIGURG (23) and SIGPROF (27) are the signals a Go program
+	// receives; kernel bit n-1 for signal n.
+	for _, sig := range []uint{10, 23, 27} {
+		if ffiprobe.Mask&(1<<(sig-1)) == 0 {
+			t.Errorf("signal %d not blocked in the new thread (mask %#x)", sig, ffiprobe.Mask)
+		}
+	}
+	// PTHREAD_CREATE_DETACHED is 1; a joinable thread would leak its stack.
+	var attr [128]byte
+	if r := Call(getattr, ffiprobe.Tid, uintptr(unsafe.Pointer(&attr[0]))); r != 0 {
+		t.Fatalf("pthread_getattr_np = %d", r)
+	}
+	var state int32 = -1
+	Call(getdetach, uintptr(unsafe.Pointer(&attr[0])), uintptr(unsafe.Pointer(&state)))
+	Call(destroy, uintptr(unsafe.Pointer(&attr[0])))
+	if state != 1 {
+		t.Errorf("detach state = %d, want detached (1)", state)
+	}
+}
+
+func mustSym(t *testing.T, lib uintptr, name string) uintptr {
+	t.Helper()
+	p, err := Sym(lib, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// runtime/env_posix.go and runtime_clearenv.go: with the cgo flag set the
+// runtime forwards os.Setenv, os.Unsetenv and (Go 1.26+) os.Clearenv to the C
+// library, so drivers read the environment the Go program set.
+func TestEnvironmentReachesC(t *testing.T) {
+	lib, err := Open("libc.so.6")
+	if err != nil {
+		t.Fatal(err)
+	}
+	getenv := mustSym(t, lib, "getenv")
+	read := func(name string) string {
+		n := CString(name)
+		defer runtime.KeepAlive(n)
+		return GoString(Call(getenv, uintptr(unsafe.Pointer(n))), 256)
+	}
+	t.Setenv("ONEGPU_FFI_TEST", "hello")
+	if got := read("ONEGPU_FFI_TEST"); got != "hello" {
+		t.Errorf("getenv after Setenv = %q", got)
+	}
+	os.Unsetenv("ONEGPU_FFI_TEST")
+	if got := read("ONEGPU_FFI_TEST"); got != "" {
+		t.Errorf("getenv after Unsetenv = %q", got)
+	}
+	if !runtimeClearsCEnv() {
+		t.Skip("this Go release does not forward os.Clearenv to C")
+	}
+	saved := os.Environ()
+	defer func() {
+		for _, kv := range saved {
+			k, v, _ := strings.Cut(kv, "=")
+			os.Setenv(k, v)
+		}
+	}()
+	os.Setenv("ONEGPU_FFI_TEST", "again")
+	os.Clearenv()
+	if got := read("ONEGPU_FFI_TEST"); got != "" {
+		t.Errorf("getenv after Clearenv = %q", got)
+	}
+}
+
+// runtimeClearsCEnv: os.Clearenv reaches C from Go 1.26.
+func runtimeClearsCEnv() bool {
+	v := runtime.Version()
+	var minor int
+	if _, err := fmt.Sscanf(v, "go1.%d", &minor); err != nil {
+		return true
+	}
+	return minor >= 26
+}
+
+// A pointer argument must stay valid even when the callee's prologue grows the
+// goroutine stack: the address is taken before the call, and Call's directive
+// keeps the target on the heap. Each fresh goroutine recurses to a different
+// depth first, so across the depths the stack limit falls inside the
+// prologues of Call and its callees.
+func TestPointerArgumentSurvivesStackGrowth(t *testing.T) {
+	lib, err := Open("libc.so.6")
+	if err != nil {
+		t.Fatal(err)
+	}
+	timeFn := mustSym(t, lib, "time") // time(time_t *p) stores through p
+	var wg sync.WaitGroup
+	bad := make(chan int, 1024)
+	for depth := 0; depth < 600; depth++ {
+		wg.Add(1)
+		go func(depth int) {
+			defer wg.Done()
+			if !callAtDepth(depth, timeFn) {
+				bad <- depth
+			}
+		}(depth)
+	}
+	wg.Wait()
+	close(bad)
+	for depth := range bad {
+		t.Errorf("result lost at recursion depth %d", depth)
+	}
+}
+
+//go:noinline
+func callAtDepth(n int, timeFn uintptr) bool {
+	var pad [48]byte
+	pad[n%48] = byte(n)
+	if n > 0 {
+		return callAtDepth(n-1, timeFn) && pad[n%48] == byte(n)
+	}
+	var stamp int64
+	Call(timeFn, uintptr(unsafe.Pointer(&stamp)))
+	return stamp != 0
 }

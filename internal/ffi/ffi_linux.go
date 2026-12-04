@@ -21,6 +21,11 @@ import (
 //go:cgo_import_dynamic libc_pthread_create pthread_create "libpthread.so.0"
 //go:cgo_import_dynamic libc_pthread_attr_init pthread_attr_init "libpthread.so.0"
 //go:cgo_import_dynamic libc_pthread_attr_getstacksize pthread_attr_getstacksize "libpthread.so.0"
+//go:cgo_import_dynamic libc_pthread_attr_setdetachstate pthread_attr_setdetachstate "libpthread.so.0"
+//go:cgo_import_dynamic libc_pthread_sigmask pthread_sigmask "libpthread.so.0"
+//go:cgo_import_dynamic libc_write write "libc.so.6"
+//go:cgo_import_dynamic libc_abort abort "libc.so.6"
+//go:cgo_import_dynamic libc_clearenv clearenv "libc.so.6"
 //go:cgo_import_dynamic libc_malloc malloc "libc.so.6"
 //go:cgo_import_dynamic libc_free free "libc.so.6"
 //go:cgo_import_dynamic libc_setenv setenv "libc.so.6"
@@ -32,17 +37,13 @@ import (
 // Available reports whether this platform can call C functions.
 const Available = true
 
-// The runtime must believe threads come from the C library: it then leaves
-// the thread pointer set up by the dynamic loader alone and starts every new
-// thread through the hooks defined in the assembly file. The runtime's
-// exported hook variables are declared in the assembly file.
+// runtime.cgocall runs fn(arg) on the thread's system stack as a C-ABI call
+// while the goroutine counts as being in a system call (runtime/cgocall.go:
+// cgocall, marked as a linkname target for external users; it throws unless the
+// runtime believes cgo is present, see hooks_linux.go). The pointer
+// arguments are uintptr: the frame is a local that cannot move meanwhile (see
+// RUNTIME.md F15 and F16).
 //
-//go:linkname ffiIsCgo runtime.iscgo
-var ffiIsCgo = true
-
-//go:linkname ffiSetCrosscall2 runtime.set_crosscall2
-var ffiSetCrosscall2 = func() {}
-
 //go:linkname ffiCgocall runtime.cgocall
 func ffiCgocall(fn, arg uintptr) int32
 
@@ -64,6 +65,9 @@ type ffiFrame struct {
 	stack  [MaxArgs]uintptr
 }
 
+// callRaw fills the frame and enters the trampoline through runtime.cgocall (F15). The frame is a local: after this
+// function's prologue nothing can move it, because cgocall and the code between are nosplit and a goroutine in a cgo
+// call is never shrunk (F16); pointers inside args were kept on the heap by Call's directive.
 func callRaw(fn uintptr, args []uintptr, floats []float32) uintptr {
 	var f ffiFrame
 	f.fn = fn
@@ -74,7 +78,8 @@ func callRaw(fn uintptr, args []uintptr, floats []float32) uintptr {
 	for i, v := range floats {
 		f.flts[i] = uint64(float32bits(v))
 	}
-	ffiCgocall(ffiTrampAddr(), uintptr(unsafe.Pointer(&f)))
+	tramp := ffiTrampAddr() // before &f is taken: no call may sit between that and the cgocall
+	ffiCgocall(tramp, uintptr(unsafe.Pointer(&f)))
 	r := f.ret
 	runtime.KeepAlive(&f)
 	return r

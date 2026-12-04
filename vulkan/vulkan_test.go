@@ -220,7 +220,12 @@ func TestCloseWithPendingRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := d.Close(false); err != nil { // leaves the buffer open on purpose
+	// Closing the buffer with the read pending defers its destruction until the read has finished (a buffer left
+	// open at Close is reported by the validation layer: TestLeakedBufferReported).
+	if err := b.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Close(false); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -254,4 +259,36 @@ func TestValidationReportsMisuse(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = d.TakeValidationMessages()
+}
+
+// A buffer the program never closed is left to the validation layer when the device closes, which names it in a
+// message routed to this device alone; without the layer the library destroys it.
+func TestLeakedBufferReported(t *testing.T) {
+	d := vkTestOpen(t).(*vkDevice)
+	other := vkTestOpen(t)
+	defer vkTestClose(t, other)
+	if _, err := d.CreateBuffer(driver.BufferDesc{Size: 64, Usage: driver.UsageStorage | driver.UsageCopySrc | driver.UsageCopyDst}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Close(false); err != nil {
+		t.Fatal(err)
+	}
+	msgs := d.TakeValidationMessages()
+	if d.in.validation {
+		found := false
+		for _, m := range msgs {
+			found = found || strings.Contains(m, "VkBuffer")
+		}
+		if !found {
+			t.Fatalf("no leaked-buffer message after Close: %q", msgs)
+		}
+		if again := d.TakeValidationMessages(); len(again) != 0 {
+			t.Fatalf("messages returned twice: %q", again)
+		}
+	} else if len(msgs) != 0 {
+		t.Fatalf("messages without the layer: %q", msgs)
+	}
+	if msgs := other.TakeValidationMessages(); len(msgs) != 0 {
+		t.Fatalf("the other device heard: %q", msgs)
+	}
 }

@@ -7,14 +7,18 @@
 // runs on the thread's system stack. On Windows it uses the standard library's
 // system-call support. Elsewhere every function reports [ErrUnsupported].
 //
+// The runtime facts the Linux mechanism relies on, with the Go source that states
+// each one and the releases checked, are in RUNTIME.md.
+//
 // The package never makes C code call Go. Driver callbacks that need a Go
 // consumer (the Vulkan debug messenger) go through a C-ABI function written in
 // assembly that appends to a fixed ring, which Go drains with [DrainDebug].
 //
-// All pointers handed to [Call] are plain uintptr values. Memory a callee keeps
-// after the call returns must be driver-allocated or pinned with
-// [runtime.Pinner] by the caller; memory used only during the call may live on
-// the Go stack or heap, which neither moves while the thread is inside C.
+// Pointers handed to [Call] are uintptr(unsafe.Pointer(p)) conversions written
+// in the call's argument list, which keeps their targets on the heap (the heap
+// does not move) for the length of the call. Memory a callee keeps after the
+// call returns must be driver-allocated or pinned with [runtime.Pinner] by the
+// caller.
 package ffi
 
 import "errors"

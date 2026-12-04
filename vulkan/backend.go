@@ -179,7 +179,16 @@ func (d *vkDevice) destroyObjects() {
 		f.free()
 	}
 	d.deferred = nil
+	// With the validation layer on, buffers the program never closed are left for vkDestroyDevice so that the
+	// layer reports each one (Vulkan 1.3 "Destroying a device": every object created from the device must be
+	// destroyed first); they stay registered until the report has been routed to this device. Without the layer
+	// they are destroyed here, so a forgotten buffer does not leak driver memory.
+	var leaked []*vkBuffer
 	for b := range d.buffers {
+		if d.in.validation {
+			leaked = append(leaked, b)
+			continue
+		}
 		d.destroyBuffer(b)
 	}
 	d.buffers = nil
@@ -200,10 +209,16 @@ func (d *vkDevice) destroyObjects() {
 	d.alloc.freeAll()
 	if d.handle != 0 {
 		d.fns.DestroyDevice(d.handle, nil)
+	}
+	// What destroying the device said names the device, so its handles stay registered until it is routed.
+	vkDrainMessages()
+	if d.handle != 0 {
 		d.unregisterHandle(uint64(d.handle))
 		d.unregisterHandle(uint64(d.queue))
 	}
-	vkDrainMessages()
+	for _, b := range leaked {
+		d.unregisterHandle(uint64(b.buf))
+	}
 	vkOwnMu.Lock()
 	delete(vkLive, d)
 	vkOwnMu.Unlock()

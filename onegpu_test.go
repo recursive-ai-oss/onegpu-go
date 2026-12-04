@@ -383,3 +383,22 @@ func TestConcurrentUse(t *testing.T) {
 		<-done
 	}
 }
+
+func TestSelected(t *testing.T) {
+	t.Setenv("ONEGPU_BACKEND", "CPU")
+	if name, err := onegpu.Selected(); name != "cpu" || err != nil {
+		t.Fatalf("ONEGPU_BACKEND=CPU: %q %v", name, err)
+	}
+	// A recognised name is reported even when the backend is not built in (Direct3D 12 here), with the reason.
+	t.Setenv("ONEGPU_BACKEND", "d3d12")
+	if name, err := onegpu.Selected(); name != "d3d12" || err == nil {
+		t.Fatalf("ONEGPU_BACKEND=d3d12: %q %v", name, err)
+	}
+	// An unrecognised value leaves the platform's choice.
+	t.Setenv("ONEGPU_BACKEND", "opengl")
+	name, _ := onegpu.Selected()
+	t.Setenv("ONEGPU_BACKEND", "")
+	if again, _ := onegpu.Selected(); again != name || name == "opengl" || name == "" {
+		t.Fatalf("unrecognised value: %q, unset: %q", name, again)
+	}
+}
