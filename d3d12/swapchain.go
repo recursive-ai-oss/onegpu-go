@@ -319,9 +319,14 @@ func (s *swapchain) destroy() error {
 	}
 	s.closed = true
 	d := s.d
-	d.mu.Lock()
-	v := d.next
-	d.mu.Unlock()
+	// Present queues the flip on the command queue after the last submission's fence, so a wait on that fence does not cover
+	// it; an empty submission behind the present gives a fence that does, and the chain is released only after it.
+	v, serr := d.submit("CloseSwapchain", func(*frame) error { return nil })
+	if serr != nil {
+		d.mu.Lock()
+		v = d.next
+		d.mu.Unlock()
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), lostCloseLimit)
 	err := d.waitValue(ctx, "CloseSwapchain", v)
 	cancel()
