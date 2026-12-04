@@ -51,17 +51,14 @@ type fragWorker struct {
 	blendConst [4]float64
 	x0, y0     int32 // draw clip rectangle (pixels)
 	x1, y1     int32
-	// scratch
-	lanes [4]laneOut
 }
 
 // laneOut is what one pixel shader invocation produced.
 type laneOut struct {
-	color  [maxTargets][4]float64
-	ints   [maxTargets][4]uint32
-	depth  float64
-	hasZ   bool
-	killed bool
+	color [maxTargets][4]float64
+	ints  [maxTargets][4]uint32
+	depth float64
+	hasZ  bool
 }
 
 // weights returns the screen-space weights of the polygon's interpolation vertices at grid position (x, y).

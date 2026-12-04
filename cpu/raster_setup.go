@@ -423,10 +423,10 @@ func (s *drawSetup) line(a, b int32, primID uint32, prov int32, front bool) {
 	p.bary[0], p.bary[1] = ca.b, cb.b
 	dx, dy := float64(p.sx[1]-p.sx[0]), float64(p.sy[1]-p.sy[0])
 	l := math.Sqrt(float64(dx*dx) + float64(dy*dy))
-	nx, ny := float64(-dy/l*0.5), float64(dx/l*0.5)
-	var xs, ys [4]int64
+	// Half the line width (one pixel) in grid units, perpendicular to the segment.
 	h := float64(subOne)
-	_ = h
+	nx, ny := float64(-dy/l*float64(h*0.5)), float64(dx/l*float64(h*0.5))
+	var xs, ys [4]int64
 	xs[0], ys[0] = snapG(float64(p.sx[0])+nx), snapG(float64(p.sy[0])+ny)
 	xs[1], ys[1] = snapG(float64(p.sx[1])+nx), snapG(float64(p.sy[1])+ny)
 	xs[2], ys[2] = snapG(float64(p.sx[1])-nx), snapG(float64(p.sy[1])-ny)

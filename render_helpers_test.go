@@ -69,10 +69,12 @@ func rdShader(t testing.TB, src, entry string, stage oneshader.Stage) *shader.En
 	return e
 }
 
+// rdColorSrc writes a point size the front end leaves unmarked, at the location of the color: the rasterizer must
+// still feed the pixel stage the color.
 const rdColorSrc = `
 struct VSIn { [[vk::location(0)]] float3 pos : POSITION; [[vk::location(1)]] float4 color : COLOR0; };
-struct VSOut { float4 pos : SV_Position; [[vk::location(0)]] float4 color : COLOR0; };
-VSOut vs(VSIn i) { VSOut o; o.pos = float4(i.pos, 1.0); o.color = i.color; return o; }
+struct VSOut { float4 pos : SV_Position; [[vk::location(0)]] float4 color : COLOR0; [[vk::builtin("PointSize")]] float size : PSIZE; };
+VSOut vs(VSIn i) { VSOut o; o.pos = float4(i.pos, 1.0); o.color = i.color; o.size = 1.0; return o; }
 float4 ps([[vk::location(0)]] float4 color : COLOR0) : SV_Target { return color; }
 `
 

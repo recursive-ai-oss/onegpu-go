@@ -61,7 +61,6 @@ type graphicsPipeline struct {
 	colorOut                                         [maxTargets]outInfo
 	depthOut                                         int
 	perSample                                        bool
-	omemN                                            int
 }
 
 func (*graphicsPipeline) Close() error { return nil }
@@ -124,7 +123,11 @@ func (d *device) CreateGraphicsPipeline(desc driver.GraphicsPipelineDesc) (drive
 		case o.BuiltIn == ir.BuiltInPointSize:
 			pl.sizeOff = o.Off
 		case o.Location >= 0:
-			vsOut[o.Location*4+o.Component] = o
+			// Two outputs at one location cannot come from a valid shader; the first in module order is the one
+			// a pixel input reads (a point size the front end left unmarked would otherwise shadow the colour).
+			if _, dup := vsOut[o.Location*4+o.Component]; !dup {
+				vsOut[o.Location*4+o.Component] = o
+			}
 		}
 	}
 	if pl.posOff < 0 {

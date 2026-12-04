@@ -134,7 +134,6 @@ type memAcc struct {
 	// Access chain.
 	steps              []chainStep
 	slot0, byte0, res0 int64
-	resultKind         kind
 	last               int64 // BufferLength: byte offset of the runtime array's first element
 	stride             int64
 	atomicWidth        int
@@ -209,11 +208,10 @@ type Program struct {
 	workgroupBytes int
 	usesWave       bool
 	// Graphics entry points: the stage, the stage variables and the slots of the output memory.
-	stage   ir.Stage
-	omemN   int
-	ioIn    []IO
-	ioOut   []IO
-	killsOK bool
+	stage ir.Stage
+	omemN int
+	ioIn  []IO
+	ioOut []IO
 }
 
 // Workgroup returns the workgroup size of the entry point.
@@ -536,20 +534,18 @@ func (c *compiler) flattenConst(k *ir.Const, out []uint64) (int, error) {
 }
 
 type fcomp struct {
-	c        *compiler
-	f        *fn
-	src      *ir.Func
-	consts   []uint64
-	constAt  map[*ir.Const]int32
-	specAt   map[*ir.SpecConst]int32
-	globAt   map[*ir.Global]int32
-	paramAt  map[*ir.Param]int32
-	instAt   map[*ir.Inst]int32
-	next     int32 // next free value slot after constants and params; assigned after constants are known
-	blockPC  map[*ir.Block]int32
-	pending  []*edge
-	fslots   int
-	valueTop int32
+	c       *compiler
+	f       *fn
+	src     *ir.Func
+	consts  []uint64
+	constAt map[*ir.Const]int32
+	specAt  map[*ir.SpecConst]int32
+	globAt  map[*ir.Global]int32
+	paramAt map[*ir.Param]int32
+	instAt  map[*ir.Inst]int32
+	blockPC map[*ir.Block]int32
+	pending []*edge
+	fslots  int
 }
 
 // compileFunc compiles f and everything it calls (memoised).

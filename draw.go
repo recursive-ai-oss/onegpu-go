@@ -347,6 +347,9 @@ func (p *RenderPass) indirect(op string, indexed bool, buf *Buffer, offset uint6
 	if offset%4 != 0 {
 		return &ShapeError{Op: op, Arg: "offset", Msg: "must be a multiple of 4"}
 	}
+	if stride == 0 {
+		stride = uint32(size)
+	}
 	if stride%4 != 0 || (drawCount > 1 && uint64(stride) < size) {
 		return &ShapeError{Op: op, Arg: "stride", Msg: fmt.Sprintf("must be a multiple of 4 and at least %d bytes for several draws", size)}
 	}
