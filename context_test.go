@@ -141,3 +141,173 @@ func TestAcquireContext(t *testing.T) {
 		t.Fatalf("the platform was given a wait of %v; want at most the 500ms deadline", time.Duration(got))
 	}
 }
+
+// slowBackend wraps the CPU backend. Its Write waits until the context ends (as the Vulkan backend's does when staging
+// memory is full) and its reads finish only when the test lets them.
+type slowBackend struct{ driver.Backend }
+
+func (slowBackend) Name() string { return "slowfake" }
+
+func (b slowBackend) Open(ctx context.Context, o driver.OpenOptions) (driver.Device, error) {
+	d, err := b.Backend.Open(ctx, o)
+	if err != nil {
+		return nil, err
+	}
+	sd := &slowDevice{Device: d, release: make(chan struct{})}
+	lastSlow.Store(sd)
+	return sd, nil
+}
+
+var lastSlow atomic.Pointer[slowDevice]
+
+type slowDevice struct {
+	driver.Device
+	release   chan struct{}
+	waitedCtx atomic.Bool
+}
+
+// The texture half of the interface, delegated to the CPU device the fake wraps.
+func (d *slowDevice) CreateTexture(desc driver.TextureDesc) (driver.Texture, error) {
+	return d.Device.(driver.TextureDevice).CreateTexture(desc)
+}
+func (d *slowDevice) CreateSampler(desc driver.SamplerDesc) (driver.Sampler, error) {
+	return d.Device.(driver.TextureDevice).CreateSampler(desc)
+}
+func (d *slowDevice) WriteTexture(dst driver.Texture, r driver.TextureRegion, data []byte) error {
+	<-d.release
+	return nil
+}
+func (d *slowDevice) ReadTexture(src driver.Texture, r driver.TextureRegion, into []byte) (driver.Pending, error) {
+	return d.Read(nil, 0, into)
+}
+
+func (d *slowDevice) Write(driver.Buffer, uint64, []byte) error {
+	<-d.release // the plain call has no context: it waits for the test
+	return nil
+}
+
+func (d *slowDevice) WriteContext(ctx context.Context, dst driver.Buffer, off uint64, data []byte) error {
+	d.waitedCtx.Store(true)
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-d.release:
+		return d.Device.Write(dst, off, data)
+	}
+}
+
+func (d *slowDevice) WriteTextureContext(ctx context.Context, dst driver.Texture, r driver.TextureRegion, data []byte) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+type slowRead struct {
+	done chan struct{}
+	err  error
+}
+
+func (r *slowRead) Done() <-chan struct{} { return r.done }
+func (r *slowRead) Err() error            { return r.err }
+
+// Read finishes when the test releases it, and then writes into the slice it was given, as a GPU readback does.
+func (d *slowDevice) Read(src driver.Buffer, off uint64, into []byte) (driver.Pending, error) {
+	r := &slowRead{done: make(chan struct{})}
+	go func() {
+		<-d.release
+		for i := range into {
+			into[i] = 0xEE
+		}
+		close(r.done)
+	}()
+	return r, nil
+}
+
+func openSlow(t *testing.T) (*onegpu.Device, *slowDevice) {
+	t.Helper()
+	cpu, ok := driver.Lookup("cpu")
+	if !ok {
+		t.Fatal("no cpu backend")
+	}
+	driver.Register(slowBackend{cpu})
+	d, err := onegpu.Open(context.Background(), onegpu.WithBackend("slowfake"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Close() })
+	return d, lastSlow.Load()
+}
+
+func TestWriteContextEndsBackendWait(t *testing.T) {
+	d, sd := openSlow(t)
+	b, err := d.CreateBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.DefaultComputeUsage})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	res := make(chan error, 1)
+	go func() { res <- d.WriteBufferContext(ctx, b, 0, []byte{1, 2, 3, 4}) }()
+	for !sd.waitedCtx.Load() {
+		time.Sleep(time.Millisecond)
+	}
+	cancel()
+	select {
+	case err := <-res:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("got %v, want context.Canceled", err)
+		}
+		if errors.Is(err, onegpu.ErrGPU) {
+			t.Fatalf("a context error was turned into a library error: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the cancelled write did not return")
+	}
+	if d.Err() != nil {
+		t.Fatalf("the device was lost by a cancelled write: %v", d.Err())
+	}
+	// Still usable: a write whose context stays alive goes through once the backend lets it.
+	close(sd.release)
+	if err := d.WriteBufferContext(context.Background(), b, 0, []byte{9}); err != nil {
+		t.Fatal(err)
+	}
+	tex, err := d.NewTexture(onegpu.Texture2D(1, 1, onegpu.FormatRgba8Unorm, onegpu.TextureCopyDst))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx2, cancel2 := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel2()
+	if err := d.WriteTextureContext(ctx2, tex, onegpu.Rect(0, 0, 0, 0, 1, 1), make([]byte, 4)); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("WriteTextureContext: %v", err)
+	}
+}
+
+// A blocking read that ctx ended must not write into the caller's slice later: the caller may have reused it.
+func TestReadBufferCancelledNeverTouchesDestination(t *testing.T) {
+	d, sd := openSlow(t)
+	b, err := d.CreateBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.DefaultComputeUsage})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	dst := make([]byte, 16)
+	if err := d.ReadBuffer(ctx, b, 0, dst); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("ReadBuffer: %v", err)
+	}
+	for i := range dst {
+		dst[i] = 0x11 // the caller goes back to using its slice
+	}
+	close(sd.release) // now the read finishes
+	time.Sleep(50 * time.Millisecond)
+	for i, v := range dst {
+		if v != 0x11 {
+			t.Fatalf("dst[%d] = %#x: the abandoned read wrote into the caller's slice", i, v)
+		}
+	}
+	// A read that completes in time still delivers its bytes.
+	got := make([]byte, 16)
+	ctx2, cancel2 := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel2()
+	if err := d.ReadBuffer(ctx2, b, 0, got); err != nil || got[0] != 0xEE {
+		t.Fatalf("ReadBuffer after release: %v %x", err, got[:1])
+	}
+}

@@ -148,6 +148,14 @@ func (d *Device) wrap(op string, err error, requested uint64) error {
 	return err
 }
 
+// wrapCtx is wrap for a call that ctx can end: ctx's own error passes through unchanged.
+func (d *Device) wrapCtx(op string, err error, requested uint64) error {
+	if err != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
+		return err
+	}
+	return d.wrap(op, err, requested)
+}
+
 func (d *Device) wrapOpen(err error) error {
 	var un *UnsupportedError
 	if errors.As(err, &un) {

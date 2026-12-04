@@ -3,6 +3,7 @@
 package vulkan
 
 import (
+	"context"
 	"fmt"
 	"runtime"
 
@@ -309,9 +310,14 @@ func (t *vkTexture) copyAspect() (vk.ImageAspectFlags, error) {
 
 // WriteTexture implements driver.TextureDevice. The data goes through staging memory in chunks of whole rows.
 func (d *vkDevice) WriteTexture(dst driver.Texture, r driver.TextureRegion, data []byte) error {
+	return d.WriteTextureContext(context.Background(), dst, r, data)
+}
+
+// WriteTextureContext implements driver.ContextDevice; ctx ends a wait for staging memory (see WriteContext).
+func (d *vkDevice) WriteTextureContext(ctx context.Context, dst driver.Texture, r driver.TextureRegion, data []byte) error {
 	t := dst.(*vkTexture)
 	if t.desc.Format.HasStencil() {
-		return d.writeDepthStencil(t, r, data)
+		return d.writeDepthStencil(ctx, t, r, data)
 	}
 	aspect, err := t.copyAspect()
 	if err != nil {
@@ -333,7 +339,7 @@ func (d *vkDevice) WriteTexture(dst driver.Texture, r driver.TextureRegion, data
 			if err := d.ensureRec(); err != nil {
 				return err
 			}
-			c, off, err := d.stageAlloc(n)
+			c, off, err := d.stageAlloc(ctx, n)
 			if err != nil {
 				return err
 			}
@@ -427,7 +433,7 @@ func (d *vkDevice) createView(v driver.TextureView) (vk.ImageView, error) {
 // through staging and interleave them on the host.
 
 // writeDepthStencil writes data, in rows chunks like WriteTexture.
-func (d *vkDevice) writeDepthStencil(t *vkTexture, r driver.TextureRegion, data []byte) error {
+func (d *vkDevice) writeDepthStencil(ctx context.Context, t *vkTexture, r driver.TextureRegion, data []byte) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if err := d.lostError("WriteTexture"); err != nil {
@@ -443,7 +449,7 @@ func (d *vkDevice) writeDepthStencil(t *vkTexture, r driver.TextureRegion, data 
 			if err := d.ensureRec(); err != nil {
 				return err
 			}
-			c, off, err := d.stageAlloc(texels*5 + 4)
+			c, off, err := d.stageAlloc(ctx, texels*5+4)
 			if err != nil {
 				return err
 			}
