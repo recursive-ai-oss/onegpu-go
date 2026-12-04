@@ -343,7 +343,8 @@ func (d *device) MemoryStats() driver.MemoryStats { return driver.MemoryStats{} 
 func (d *device) TakeValidationMessages() []string {
 	if !d.closing {
 		func() {
-			defer func() { _ = recover() }() // a page that is going away answers nothing
+			var ignored error
+			defer catch(&ignored) // a script error here (a page that is going away) loses no message; only a bug panics
 			_, _ = awaitBG(d.queue.Call("onSubmittedWorkDone"))
 		}()
 	}
