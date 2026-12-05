@@ -66,7 +66,7 @@ func TestKernelDispatchPushIndirect(t *testing.T) {
 	}
 	enc, _ := d.NewEncoder()
 	for _, indirect := range []bool{false, true} {
-		p, err := enc.BeginComputePass()
+		p, err := enc.BeginComputePass(onegpu.ComputePassDesc{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -86,8 +86,8 @@ func TestKernelDispatchPushIndirect(t *testing.T) {
 		}
 		must(t, p.End())
 	}
-	if enc.ComputePassCount() != 2 || enc.DispatchCount() != 2 {
-		t.Fatalf("counts %d %d", enc.ComputePassCount(), enc.DispatchCount())
+	if enc.Stats().ComputePasses != 2 || enc.Stats().Dispatches != 2 {
+		t.Fatalf("counts %d %d", enc.Stats().ComputePasses, enc.Stats().Dispatches)
 	}
 	must(t, d.Submit(context.Background(), enc))
 	got := cmpRead(t, d, outB)
@@ -147,7 +147,7 @@ func TestComputeRefusals(t *testing.T) {
 		t.Errorf("workgroup over limit: %v", err)
 	}
 	enc, _ := d.NewEncoder()
-	p, _ := enc.BeginComputePass()
+	p, _ := enc.BeginComputePass(onegpu.ComputePassDesc{})
 	if err := p.Dispatch(1, 1, 1); !errors.Is(err, onegpu.ErrMisuse) {
 		t.Errorf("dispatch with no pipeline: %v", err)
 	}
@@ -173,7 +173,7 @@ func TestComputeRefusals(t *testing.T) {
 		t.Errorf("second End: %v", err)
 	}
 	// Closing is idempotent, and a closed buffer in a recorded pass fails the submission.
-	p2, _ := enc.BeginComputePass()
+	p2, _ := enc.BeginComputePass(onegpu.ComputePassDesc{})
 	must(t, p2.SetPipeline(k.Pipeline()))
 	must(t, p2.SetBindGroup(0, g))
 	must(t, p2.Dispatch(1, 1, 1))
@@ -214,7 +214,7 @@ void main(uint3 id : SV_DispatchThreadID) { Out[id.x] = In[id.x] * 2; }`, "main"
 	g, err := k.NewBindGroup(0, onegpu.BufferRangeEntry(0, in, 0, 256), onegpu.BufferEntry(1, out))
 	must(t, err)
 	enc, _ := d.NewEncoder()
-	p, _ := enc.BeginComputePass()
+	p, _ := enc.BeginComputePass(onegpu.ComputePassDesc{})
 	must(t, p.SetPipeline(k.Pipeline()))
 	if err := p.SetBindGroup(0, g); err == nil {
 		t.Errorf("no dynamic offsets: %v", err)

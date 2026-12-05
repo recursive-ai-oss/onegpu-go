@@ -40,7 +40,7 @@ func BenchmarkVulkanDispatchOverhead(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		enc, _ := d.NewEncoder()
-		p, _ := enc.BeginComputePass()
+		p, _ := enc.BeginComputePass(onegpu.ComputePassDesc{})
 		_ = p.SetPipeline(k.Pipeline())
 		_ = p.SetBindGroup(0, g)
 		_ = p.SetPushConstants(0, cvPush(64, 1))
@@ -75,7 +75,7 @@ func BenchmarkVulkanAdd1M(b *testing.B) {
 	}
 	run := func() {
 		enc, _ := d.NewEncoder()
-		p, _ := enc.BeginComputePass()
+		p, _ := enc.BeginComputePass(onegpu.ComputePassDesc{})
 		_ = p.SetPipeline(k.Pipeline())
 		_ = p.SetBindGroup(0, g)
 		_ = p.SetPushConstants(0, cvPush(n, 3))

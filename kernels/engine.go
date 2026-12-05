@@ -204,7 +204,7 @@ func (e *engine) record(enc *onegpu.Encoder, steps ...step) error {
 		}
 		prep[i] = prepared{k, g}
 	}
-	pass, err := enc.BeginComputePass()
+	pass, err := enc.BeginComputePass(onegpu.ComputePassDesc{})
 	if err != nil {
 		return err
 	}

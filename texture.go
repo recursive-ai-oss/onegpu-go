@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"math/bits"
 
 	"recursiveai.org/go/onegpu/driver"
@@ -13,7 +14,8 @@ import (
 type Format = driver.Format
 
 // The texel formats. Each has the byte layout of the Vulkan format of the same name, little-endian; texels of a texture
-// are tightly packed (see [Texture]).
+// are tightly packed (see [Texture]). The names follow WebGPU's spelling ("Rgba8UnormSrgb"), not Go's initialism style;
+// the field [SwapchainDesc].SRGB and the Go-style names elsewhere refer to the same thing.
 const (
 	FormatUndefined            = driver.FormatUndefined
 	FormatR8Unorm              = driver.FormatR8Unorm
@@ -197,8 +199,8 @@ func (t *Texture) Level(mip, layer uint32) TextureRegion {
 	return TextureRegion{Mip: mip, Layer: layer, Width: w, Height: h, Depth: d}
 }
 
-// Close releases the texture. Work already submitted that uses it still completes. Closing twice, or after the device
-// was lost or closed, does nothing and returns nil.
+// Close releases the texture. Work already submitted that uses it still completes; an encoder that records it and has not been
+// submitted fails at [Device.Submit] with [ErrMisuse]. Closing twice, or after the device was lost or closed, does nothing and returns nil.
 func (t *Texture) Close() error {
 	if t.markClosed() {
 		t.dev.release(t.be)
@@ -212,6 +214,7 @@ func (d *Device) textureBackend(op string) (driver.TextureDevice, error) {
 	}
 	td, ok := d.be.(driver.TextureDevice)
 	if !ok {
+		d.leave()
 		return nil, &UnsupportedError{Capability: CapabilityTextures, Detail: "expected textures; actual " + "backend " + d.backend + " has none"}
 	}
 	return td, nil
@@ -229,6 +232,7 @@ func (d *Device) NewTexture(desc TextureDesc) (*Texture, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer d.leave()
 	if err := d.checkTextureDesc(op, desc); err != nil {
 		return nil, err
 	}
@@ -406,6 +410,7 @@ func (d *Device) writeTexture(ctx context.Context, op string, t *Texture, r Text
 	if err != nil {
 		return err
 	}
+	defer d.leave()
 	if err := d.checkTexture(op, "texture", t, TextureCopyDst); err != nil {
 		return err
 	}
@@ -433,6 +438,7 @@ func (d *Device) ReadTextureAsync(t *Texture, r TextureRegion, dst []byte) (*Pen
 	if err != nil {
 		return nil, err
 	}
+	defer d.leave()
 	if err := d.checkTexture(op, "texture", t, TextureCopySrc); err != nil {
 		return nil, err
 	}
@@ -450,6 +456,42 @@ func (d *Device) ReadTextureAsync(t *Texture, r TextureRegion, dst []byte) (*Pen
 		return nil, d.wrap(op, err, 0)
 	}
 	return &Pending{dev: d, be: be}, nil
+}
+
+// ReadTextureRGBA reads a 2-D region of an 8-bit RGBA or BGRA texture ([FormatRgba8Unorm], [FormatRgba8UnormSrgb],
+// [FormatBgra8Unorm], [FormatBgra8UnormSrgb]) into a new image, after all submitted work has finished. BGRA texels are
+// swizzled to RGBA order. The bytes are copied as stored: an sRGB texture gives sRGB-encoded values, and the image
+// package treats them as premultiplied alpha, which they are only if the texture was rendered that way. The region
+// must have Depth 1 and t needs [TextureCopySrc]; other formats are a [*ShapeError]. Errors and ctx as [Device.ReadTexture].
+func (d *Device) ReadTextureRGBA(ctx context.Context, t *Texture, r TextureRegion) (*image.RGBA, error) {
+	const op = "Device.ReadTextureRGBA"
+	if t == nil {
+		return nil, &ShapeError{Op: op, Arg: "texture", Msg: "is nil"}
+	}
+	bgra := false
+	switch t.desc.Format {
+	case FormatRgba8Unorm, FormatRgba8UnormSrgb:
+	case FormatBgra8Unorm, FormatBgra8UnormSrgb:
+		bgra = true
+	default:
+		return nil, &ShapeError{Op: op, Arg: "texture", Msg: "has format " + t.desc.Format.String() + "; an 8-bit RGBA or BGRA format is needed"}
+	}
+	if r.Depth != 1 {
+		return nil, &ShapeError{Op: op, Arg: "region", Msg: "must have depth 1"}
+	}
+	if err := d.checkRegion(op, t, r); err != nil {
+		return nil, err
+	}
+	img := image.NewRGBA(image.Rect(0, 0, int(r.Width), int(r.Height)))
+	if err := d.ReadTexture(ctx, t, r, img.Pix); err != nil {
+		return nil, err
+	}
+	if bgra {
+		for i := 0; i+3 < len(img.Pix); i += 4 {
+			img.Pix[i], img.Pix[i+2] = img.Pix[i+2], img.Pix[i]
+		}
+	}
+	return img, nil
 }
 
 // ReadTexture copies the region of t, tightly packed, into dst after all submitted work has finished; it blocks until

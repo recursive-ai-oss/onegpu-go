@@ -102,13 +102,11 @@ func preferred() []Backend {
 func chooseBackend(c *config) (driver.Backend, error) {
 	name := Backend(asciiLower(string(c.backend)))
 	if name == "" {
-		if env := Backend(asciiLower(os.Getenv("ONEGPU_BACKEND"))); env != "" {
-			for _, k := range knownBackends {
-				if env == k {
-					name = env
-				}
-			}
+		env, err := envBackend()
+		if err != nil {
+			return nil, err
 		}
+		name = env
 	}
 	if name != "" {
 		return lookupBackend(name)
@@ -124,6 +122,18 @@ func chooseBackend(c *config) (driver.Backend, error) {
 	}
 	b, _ := driver.Lookup(string(BackendCPU))
 	return b, nil
+}
+
+// envBackend reads ONEGPU_BACKEND: one of the known backends in lower case, or empty when it is unset or names none of
+// them, which leaves the platform's choice.
+func envBackend() (Backend, error) {
+	env := Backend(asciiLower(os.Getenv("ONEGPU_BACKEND")))
+	for _, k := range knownBackends {
+		if env == k {
+			return k, nil
+		}
+	}
+	return "", nil
 }
 
 // lookupBackend returns the named backend when it is built in and available.
@@ -232,19 +242,18 @@ func Adapters(ctx context.Context, backends ...Backend) ([]AdapterInfo, error) {
 	return out, nil
 }
 
-// Selected names the backend an [Open] without [WithBackend] tries first: the one a recognised ONEGPU_BACKEND
-// names (any case), else the platform's own among the backends built into the program (Vulkan on Linux, Metal on
+// Selected names the backend an [Open] without [WithBackend] tries first: the one ONEGPU_BACKEND names (any case), else the platform's own among the backends built into the program (Vulkan on Linux, Metal on
 // Apple systems, Direct3D 12 then Vulkan on Windows, WebGPU in a browser), else [BackendCPU]. The error is nil when that
 // backend can be used and otherwise says why not (no loader, no driver). Open falls back to the CPU backend when the
 // platform's choice is unavailable or has no adapter; Selected reports the choice itself, so a program can tell its
-// users why it runs on the CPU.
+// users why it runs on the CPU. An ONEGPU_BACKEND value that names no backend is ignored, as if unset.
 func Selected() (Backend, error) {
-	if env := Backend(asciiLower(os.Getenv("ONEGPU_BACKEND"))); env != "" {
-		for _, k := range knownBackends {
-			if env == k {
-				return k, backendAvailability(k)
-			}
-		}
+	env, err := envBackend()
+	if err != nil {
+		return "", err
+	}
+	if env != "" {
+		return env, backendAvailability(env)
 	}
 	for _, n := range preferred() {
 		if _, ok := driver.Lookup(string(n)); ok {
@@ -317,11 +326,8 @@ next:
 // lostTimeoutFor resolves the lost timeout: option, then ONEGPU_DEVICE_LOST_TIMEOUT, then the kind's default.
 func lostTimeoutFor(c *config, kind AdapterKind) (time.Duration, error) {
 	if c.lostTimeoutSet {
-		if c.lostTimeout < 0 {
-			return 0, &ShapeError{Op: "Open", Arg: "lost timeout", Msg: "must not be negative; zero means no limit"}
-		}
-		if c.lostTimeout == 0 {
-			return InfiniteTimeout, nil
+		if c.lostTimeout <= 0 {
+			return 0, &ShapeError{Op: "Open", Arg: "lost timeout", Msg: "must be positive; use WithoutLostTimeout for no limit"}
 		}
 		return c.lostTimeout, nil
 	}
@@ -375,6 +381,7 @@ func Open(ctx context.Context, opts ...Option) (*Device, error) {
 		validation = true
 	}
 	d := &Device{backend: b.Name(), adapter: ad, lostTimeout: timeout, done: make(chan struct{})}
+	d.idle.L = &d.mu
 	be, err := b.Open(ctx, driver.OpenOptions{
 		Adapter:           ad.index,
 		ApplicationName:   c.appName,

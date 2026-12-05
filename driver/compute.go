@@ -181,10 +181,11 @@ type Dispatch struct {
 	IndirectOffset uint64
 }
 
-// PassTiming asks for two timestamps around a pass: at Slot when it starts and at Slot+1 when it ends.
+// PassTiming asks for two timestamps around a pass: at slot Begin when it starts and at slot End when it ends. The
+// slots differ and lie inside the set.
 type PassTiming struct {
-	Set  QuerySet
-	Slot uint32
+	Set        QuerySet
+	Begin, End uint32
 }
 
 // ComputePass is a command that runs its dispatches in order. A dispatch sees every write of the ones before it,

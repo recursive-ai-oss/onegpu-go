@@ -42,6 +42,7 @@ func TestOpenSelection(t *testing.T) {
 		_ = d3.Close()
 	}
 	var ue *onegpu.UnsupportedError
+	t.Setenv("ONEGPU_BACKEND", "")
 	if _, err := onegpu.Open(context.Background(), onegpu.WithBackend("cpu"), onegpu.WithAdapterName("no such adapter")); !errors.As(err, &ue) || ue.Capability != "Adapter" {
 		t.Fatalf("no match: %v", err)
 	}
@@ -73,13 +74,20 @@ func TestLostTimeout(t *testing.T) {
 	if d.LostTimeout() != 3*time.Second {
 		t.Fatal(d.LostTimeout())
 	}
-	if z := openCPU(t, onegpu.WithLostTimeout(0)); z.LostTimeout() != onegpu.InfiniteTimeout {
-		t.Fatalf("zero means never, got %v", z.LostTimeout())
+	if z := openCPU(t, onegpu.WithoutLostTimeout()); z.LostTimeout() != onegpu.InfiniteTimeout {
+		t.Fatalf("WithoutLostTimeout, got %v", z.LostTimeout())
 	}
 	var se *onegpu.ShapeError
-	if _, err := onegpu.Open(ctx, onegpu.WithBackend("cpu"), onegpu.WithLostTimeout(-time.Second)); !errors.As(err, &se) {
-		t.Fatalf("negative: %v", err)
+	for _, bad := range []time.Duration{0, -time.Second} {
+		if _, err := onegpu.Open(ctx, onegpu.WithBackend("cpu"), onegpu.WithLostTimeout(bad)); !errors.As(err, &se) {
+			t.Fatalf("WithLostTimeout(%v): %v", bad, err)
+		}
 	}
+	t.Setenv("ONEGPU_DEVICE_LOST_TIMEOUT", "2")
+	if e := openCPU(t, onegpu.WithoutLostTimeout()); e.LostTimeout() != onegpu.InfiniteTimeout {
+		t.Fatalf("the option overrides the variable: %v", e.LostTimeout())
+	}
+	t.Setenv("ONEGPU_DEVICE_LOST_TIMEOUT", "")
 	for env, want := range map[string]time.Duration{"2.5": 2500 * time.Millisecond, "0": onegpu.InfiniteTimeout, "INF": onegpu.InfiniteTimeout} {
 		t.Setenv("ONEGPU_DEVICE_LOST_TIMEOUT", env)
 		if e := openCPU(t); e.LostTimeout() != want {
@@ -149,7 +157,7 @@ func TestBufferRoundTripAndRanges(t *testing.T) {
 func TestCopyAndSubmit(t *testing.T) {
 	ctx := context.Background()
 	d := openCPU(t)
-	a, _ := onegpu.NewTypedBufferFrom(d, []uint32{1, 2, 3, 4, 5, 6, 7, 8})
+	a, _ := onegpu.NewTypedBufferFrom(context.Background(), d, []uint32{1, 2, 3, 4, 5, 6, 7, 8})
 	c, _ := onegpu.NewTypedBuffer[uint32](d, 8)
 	enc, err := d.NewEncoder()
 	if err != nil {
@@ -209,7 +217,7 @@ func equalU32(a, b []uint32) bool {
 
 func typedRoundTrip[T onegpu.Element](t *testing.T, d *onegpu.Device, in []T) {
 	t.Helper()
-	b, err := onegpu.NewTypedBufferFrom(d, in)
+	b, err := onegpu.NewTypedBufferFrom(context.Background(), d, in)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +247,7 @@ func TestTypedBuffers(t *testing.T) {
 	typedRoundTrip(t, d, []uint64{1, math.MaxUint64})
 	typedRoundTrip(t, d, []int64{math.MinInt64, 7})
 	typedRoundTrip(t, d, []float64{math.Pi, -1e300})
-	b, _ := onegpu.NewTypedBufferFrom(d, []uint32{0x04030201})
+	b, _ := onegpu.NewTypedBufferFrom(context.Background(), d, []uint32{0x04030201})
 	raw := make([]byte, 4)
 	_ = d.ReadBuffer(context.Background(), b.Buffer, 0, raw)
 	if !bytes.Equal(raw, []byte{1, 2, 3, 4}) {
@@ -256,7 +264,7 @@ func TestTypedBuffers(t *testing.T) {
 		t.Fatal("zero length")
 	}
 	// Async typed read decodes on completion.
-	big, _ := onegpu.NewTypedBufferFrom(d, []int16{9, 8, 7})
+	big, _ := onegpu.NewTypedBufferFrom(context.Background(), d, []int16{9, 8, 7})
 	out := make([]int16, 3)
 	p, err := big.ReadAsync(0, out)
 	if err != nil {

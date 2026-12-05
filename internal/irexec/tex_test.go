@@ -207,8 +207,13 @@ func compileHLSL(t testing.TB, src string) *ir.Module {
 // fuzzViews binds every image descriptor of p to a small texture of the kind the shader's image type reads, and every
 // sampler to a linear one, so a fuzzed module runs its texture instructions on real data.
 func fuzzJob(p *irexec.Program) (func(set, binding, i uint32) *texel.View, func(set, binding, i uint32) *texel.Sampler) {
+	return fuzzViews(p.Resources())
+}
+
+// fuzzViews is fuzzJob for any list of bindings, so stage entry points use it too.
+func fuzzViews(res []irexec.ResourceInfo) (func(set, binding, i uint32) *texel.View, func(set, binding, i uint32) *texel.Sampler) {
 	views := map[[3]uint32]*texel.View{}
-	for _, ri := range p.Resources() {
+	for _, ri := range res {
 		if ri.Kind != irexec.ResImage {
 			continue
 		}

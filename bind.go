@@ -108,8 +108,8 @@ func (g *BindGroup) Set() uint32 { return g.set }
 // Layout returns the layout the group was made for.
 func (g *BindGroup) Layout() *PipelineLayout { return g.layout }
 
-// Close releases the group. Closing twice does nothing. Disposing a group that recorded passes still refer to makes
-// the submission of those passes fail with [ErrMisuse].
+// Close releases the group. Work already submitted that uses it still completes; an encoder that records it and has not been
+// submitted fails at [Device.Submit] with [ErrMisuse]. Closing twice, or after the device was lost or closed, does nothing and returns nil.
 func (g *BindGroup) Close() error {
 	if g.markClosed() {
 		g.dev.release(g.be)
@@ -131,6 +131,7 @@ func (d *Device) NewBindGroup(layout *PipelineLayout, set uint32, entries ...Bin
 	if err != nil {
 		return nil, err
 	}
+	defer d.leave()
 	if layout == nil {
 		return nil, &ShapeError{Op: op, Arg: "layout", Msg: "is nil"}
 	}

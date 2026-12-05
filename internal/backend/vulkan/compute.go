@@ -21,10 +21,11 @@ func (d *vkDevice) recordPass(p driver.ComputePass) {
 	clear(d.recDst)
 	if t := p.Timing; t != nil {
 		q := t.Set.(*vkQuerySet)
-		d.fns.CmdResetQueryPool(cb, q.handle, t.Slot, 2)
-		d.fns.CmdWriteTimestamp(cb, vk.PipelineStageTopOfPipeBit, q.handle, t.Slot)
+		d.fns.CmdResetQueryPool(cb, q.handle, t.Begin, 1)
+		d.fns.CmdResetQueryPool(cb, q.handle, t.End, 1)
+		d.fns.CmdWriteTimestamp(cb, vk.PipelineStageTopOfPipeBit, q.handle, t.Begin)
 		v := d.last + 1
-		q.written[t.Slot], q.written[t.Slot+1] = v, v
+		q.written[t.Begin], q.written[t.End] = v, v
 	}
 	var cur *vkPipeline
 	var offs []uint32
@@ -70,6 +71,6 @@ func (d *vkDevice) recordPass(p driver.ComputePass) {
 	}
 	if t := p.Timing; t != nil {
 		q := t.Set.(*vkQuerySet)
-		d.fns.CmdWriteTimestamp(cb, vk.PipelineStageBottomOfPipeBit, q.handle, t.Slot+1)
+		d.fns.CmdWriteTimestamp(cb, vk.PipelineStageBottomOfPipeBit, q.handle, t.End)
 	}
 }

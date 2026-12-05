@@ -310,11 +310,11 @@ func (d *mtlDevice) encodeCompute(cb objc.ID, pass driver.ComputePass) error {
 		desc := objc.Msg(objc.Class("MTLComputePassDescriptor"), sCompPassDesc)
 		att := objc.Msg(objc.Msg(desc, sSampleBufAtts), sObjectAtIdxSub, 0)
 		objc.Msg(att, sSetSampleBuffer, q.id)
-		objc.Msg(att, sSetStartIdx, uintptr(t.Slot))
-		objc.Msg(att, sSetEndIdx, uintptr(t.Slot+1))
+		objc.Msg(att, sSetStartIdx, uintptr(t.Begin))
+		objc.Msg(att, sSetEndIdx, uintptr(t.End))
 		enc = objc.Msg(cb, sCompEncDesc, desc)
 		q.mu.Lock()
-		for _, s := range [2]uint32{t.Slot, t.Slot + 1} {
+		for _, s := range [2]uint32{t.Begin, t.End} {
 			objc.Release(q.cbs[s])
 			q.cbs[s] = objc.Retain(cb)
 		}

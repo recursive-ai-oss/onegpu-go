@@ -139,6 +139,11 @@ func (e *engine) probeCoop(elem Type) *shader.Entry {
 		if e.dev.Backend() == "vulkan" {
 			entry = shaders.CvkGemmBf16GemmVk64
 		}
+		if e.dev.Backend() == "metal" {
+			// A bfloat16 is the top half of a float32, so the kernel widens operands while staging them and multiplies
+			// float32 simdgroup matrices: the products are the same and the matrix unit does not emulate bfloat.
+			entry, scalar = shaders.CoopmGemmBf16GemmCoopBF16, driver.ScalarF32
+		}
 	case Float32:
 		// Float32 products run on simdgroup matrices on Metal only; Vulkan's matrix units take 16-bit inputs here.
 		if e.dev.Backend() != "metal" {
