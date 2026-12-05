@@ -62,7 +62,9 @@ func BenchmarkSpeedGemm(b *testing.B) {
 			a, w, c := noiseBuf(b, d, kernels.Float32, s.m*s.k, 1), noiseBuf(b, d, kernels.Float32, s.k*s.n, 2), zeroBuf(b, d, 4*s.m*s.n)
 			p := kernels.NewGemmProblem(s.m, s.n, s.k)
 			p.TransposeB = s.tb
-			timeRuns(b, d, p.Flops(), func(enc *onegpu.Encoder) error { return g.Encode(enc, p, sp(a, kernels.Float32, 0), sp(w, kernels.Float32, 0), sp(c, kernels.Float32, 0), kernels.GemmEpilogue{}) })
+			timeRuns(b, d, p.Flops(), func(enc *onegpu.Encoder) error {
+				return g.Encode(enc, p, sp(a, kernels.Float32, 0), sp(w, kernels.Float32, 0), sp(c, kernels.Float32, 0), kernels.GemmEpilogue{})
+			})
 		})
 	}
 }
