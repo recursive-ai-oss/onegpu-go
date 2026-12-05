@@ -1,0 +1,539 @@
+{
+ "note": "C# figures are the published ones in the onegpu-csharp documentation (gemm.md, conv.md, recurrent.md, attention.md); where it publishes a range the midpoint is used. Peaks are the ones gemm.md states. Rows without a published figure show the Go number alone.",
+ "devices": [
+  {
+   "id": "rtx4070",
+   "adapter": "RTX 4070",
+   "peaks_gflops": {
+    "f32": 29200,
+    "f16": 58000,
+    "bf16": 58000
+   }
+  },
+  {
+   "id": "m2",
+   "adapter": "Apple M2",
+   "peaks_gflops": {
+    "f32": 3600,
+    "f16": 3600,
+    "bf16": 3600
+   }
+  }
+ ],
+ "groups": [
+  {
+   "name": "gemm-square",
+   "pkg": "./kernels",
+   "bench": "^Benchmark(SpeedGemm/square-|Gemm(F32|F16|BF16)_)"
+  },
+  {
+   "name": "gemm-shapes",
+   "pkg": "./kernels",
+   "bench": "^BenchmarkSpeedGemm/f32-"
+  },
+  {
+   "name": "attention",
+   "pkg": "./kernels",
+   "bench": "^BenchmarkSpeedAttention"
+  },
+  {
+   "name": "conv",
+   "pkg": "./kernels",
+   "bench": "^Benchmark(SpeedConv|Conv3x3)"
+  },
+  {
+   "name": "recurrent",
+   "pkg": "./kernels",
+   "bench": "^BenchmarkRecurrent"
+  },
+  {
+   "name": "kernels-other",
+   "pkg": "./kernels",
+   "bench": "^Benchmark(Int8Gemm|SoftmaxRows|Reduce16M|GatherEmbedding|ScatterAdd1M)"
+  },
+  {
+   "name": "device",
+   "pkg": ".",
+   "bench": "^Benchmark(Open|BufferCreate|Upload|Readback|VulkanDispatchOverhead|VulkanAdd1M|MetalDispatchOverhead|MetalAdd1M|VulkanTexture|MetalTexture)"
+  },
+  {
+   "name": "render",
+   "pkg": ".",
+   "bench": "^Benchmark(Vulkan|Metal)?Render"
+  }
+ ],
+ "rows": [
+  {
+   "id": "gemm-f16-4096",
+   "label": "GEMM f16 4096",
+   "match": [
+    "SpeedGemm/square-f16-4096$",
+    "GemmF16_4096$"
+   ],
+   "unit": "gflops",
+   "dtype": "f16",
+   "csharp": {
+    "rtx4070": 36500,
+    "m2": 405
+   }
+  },
+  {
+   "id": "gemm-f16-2048",
+   "label": "GEMM f16 2048",
+   "match": [
+    "SpeedGemm/square-f16-2048$",
+    "GemmF16_2048$"
+   ],
+   "unit": "gflops",
+   "dtype": "f16",
+   "csharp": {
+    "m2": 446
+   }
+  },
+  {
+   "id": "gemm-f16-1024",
+   "label": "GEMM f16 1024",
+   "match": [
+    "SpeedGemm/square-f16-1024$",
+    "GemmF16_1024$"
+   ],
+   "unit": "gflops",
+   "dtype": "f16",
+   "csharp": {
+    "m2": 446
+   }
+  },
+  {
+   "id": "gemm-bf16-4096",
+   "label": "GEMM bf16 4096",
+   "match": [
+    "SpeedGemm/square-bf16-4096$",
+    "GemmBF16_4096$"
+   ],
+   "unit": "gflops",
+   "dtype": "bf16",
+   "csharp": {
+    "rtx4070": 36300,
+    "m2": 420
+   }
+  },
+  {
+   "id": "gemm-bf16-2048",
+   "label": "GEMM bf16 2048",
+   "match": [
+    "SpeedGemm/square-bf16-2048$",
+    "GemmBF16_2048$"
+   ],
+   "unit": "gflops",
+   "dtype": "bf16",
+   "csharp": {
+    "m2": 430
+   }
+  },
+  {
+   "id": "gemm-bf16-1024",
+   "label": "GEMM bf16 1024",
+   "match": [
+    "SpeedGemm/square-bf16-1024$",
+    "GemmBF16_1024$"
+   ],
+   "unit": "gflops",
+   "dtype": "bf16",
+   "csharp": {
+    "m2": 430
+   }
+  },
+  {
+   "id": "gemm-f32-4096",
+   "label": "GEMM f32 fast 4096",
+   "match": [
+    "SpeedGemm/square-f32-fast-4096$",
+    "GemmF32_4096$"
+   ],
+   "unit": "gflops",
+   "dtype": "f32",
+   "csharp": {
+    "rtx4070": 5500,
+    "m2": 328
+   }
+  },
+  {
+   "id": "gemm-f32-1024",
+   "label": "GEMM f32 fast 1024",
+   "match": [
+    "SpeedGemm/square-f32-fast-1024$",
+    "GemmF32_1024$"
+   ],
+   "unit": "gflops",
+   "dtype": "f32"
+  },
+  {
+   "id": "gemm-f32-det-4096",
+   "label": "GEMM f32 deterministic 4096",
+   "match": [
+    "SpeedGemm/square-f32-det-4096$"
+   ],
+   "unit": "gflops",
+   "dtype": "f32"
+  },
+  {
+   "id": "gemm-128x768x768",
+   "label": "GEMM f32 128x768x768",
+   "match": [
+    "f32-128x768x768$"
+   ],
+   "unit": "us",
+   "csharp": {
+    "rtx4070": 29
+   }
+  },
+  {
+   "id": "gemm-128x2304x768",
+   "label": "GEMM f32 128x2304x768",
+   "match": [
+    "f32-128x2304x768$"
+   ],
+   "unit": "us",
+   "csharp": {
+    "rtx4070": 76
+   }
+  },
+  {
+   "id": "gemm-128x3072x768",
+   "label": "GEMM f32 128x3072x768",
+   "match": [
+    "f32-128x3072x768$"
+   ],
+   "unit": "us",
+   "csharp": {
+    "rtx4070": 100
+   }
+  },
+  {
+   "id": "gemm-128x768x3072",
+   "label": "GEMM f32 128x768x3072",
+   "match": [
+    "f32-128x768x3072$"
+   ],
+   "unit": "us",
+   "csharp": {
+    "rtx4070": 100
+   }
+  },
+  {
+   "id": "gemm-1024x768x3072",
+   "label": "GEMM f32 1024x768x3072",
+   "match": [
+    "f32-1024x768x3072$"
+   ],
+   "unit": "us",
+   "csharp": {
+    "rtx4070": 758
+   }
+  },
+  {
+   "id": "gemm-1x768x768",
+   "label": "GEMM f32 1x768x768",
+   "match": [
+    "f32-1x768x768$"
+   ],
+   "unit": "us",
+   "csharp": {
+    "rtx4070": 5.9
+   }
+  },
+  {
+   "id": "gemm-1x3072x768",
+   "label": "GEMM f32 1x3072x768",
+   "match": [
+    "f32-1x3072x768$"
+   ],
+   "unit": "us",
+   "csharp": {
+    "rtx4070": 11
+   }
+  },
+  {
+   "id": "gemm-1x768x3072",
+   "label": "GEMM f32 1x768x3072",
+   "match": [
+    "f32-1x768x3072$"
+   ],
+   "unit": "us",
+   "csharp": {
+    "rtx4070": 15
+   }
+  },
+  {
+   "id": "gemm-vocab",
+   "label": "GEMM f32 1x51865x768 (B stored N x K)",
+   "match": [
+    "f32-1x51865x768-NxK$"
+   ],
+   "unit": "us",
+   "csharp": {
+    "rtx4070": 330
+   }
+  },
+  {
+   "id": "attn-whisper-f32",
+   "label": "attention Whisper encoder 1500 f32",
+   "match": [
+    "SpeedAttention/Whisper-enc-1500-float32-v0$"
+   ],
+   "unit": "ms",
+   "dtype": "f32",
+   "csharp": {
+    "m2": 10.3
+   }
+  },
+  {
+   "id": "attn-bert8-f32",
+   "label": "attention BERT B8 S512 f32",
+   "match": [
+    "SpeedAttention/BERT-B8-S512-float32-v0$"
+   ],
+   "unit": "ms",
+   "dtype": "f32",
+   "csharp": {
+    "m2": 9.3
+   }
+  },
+  {
+   "id": "attn-bert1-f32",
+   "label": "attention BERT B1 S512 f32",
+   "match": [
+    "SpeedAttention/BERT-B1-S512-float32-v0$"
+   ],
+   "unit": "ms",
+   "dtype": "f32",
+   "csharp": {
+    "m2": 1.4
+   }
+  },
+  {
+   "id": "attn-minilm-f32",
+   "label": "attention MiniLM B8 S128 f32",
+   "match": [
+    "SpeedAttention/MiniLM-B8-S128-float32-v0$"
+   ],
+   "unit": "ms",
+   "dtype": "f32",
+   "csharp": {
+    "m2": 0.47
+   }
+  },
+  {
+   "id": "attn-whisper-f16",
+   "label": "attention Whisper encoder 1500 f16",
+   "match": [
+    "SpeedAttention/Whisper-enc-1500-float16-v0$"
+   ],
+   "unit": "ms",
+   "dtype": "f16",
+   "csharp": {
+    "m2": 8.9
+   }
+  },
+  {
+   "id": "attn-bert8-f16",
+   "label": "attention BERT B8 S512 f16",
+   "match": [
+    "SpeedAttention/BERT-B8-S512-float16-v0$"
+   ],
+   "unit": "ms",
+   "dtype": "f16",
+   "csharp": {
+    "m2": 8.1
+   }
+  },
+  {
+   "id": "attn-bert1-f16",
+   "label": "attention BERT B1 S512 f16",
+   "match": [
+    "SpeedAttention/BERT-B1-S512-float16-v0$"
+   ],
+   "unit": "ms",
+   "dtype": "f16",
+   "csharp": {
+    "m2": 1.2
+   }
+  },
+  {
+   "id": "attn-minilm-f16",
+   "label": "attention MiniLM B8 S128 f16",
+   "match": [
+    "SpeedAttention/MiniLM-B8-S128-float16-v0$"
+   ],
+   "unit": "ms",
+   "dtype": "f16",
+   "csharp": {
+    "m2": 0.42
+   }
+  },
+  {
+   "id": "attn-decoder-f32",
+   "label": "attention decoder 448 cached f32",
+   "match": [
+    "SpeedAttention/decoder-448-cached-float32-v0$"
+   ],
+   "unit": "ms",
+   "dtype": "f32",
+   "csharp": {
+    "m2": 0.21
+   }
+  },
+  {
+   "id": "attn-decoder-f16",
+   "label": "attention decoder 448 cached f16",
+   "match": [
+    "SpeedAttention/decoder-448-cached-float16-v0$"
+   ],
+   "unit": "ms",
+   "dtype": "f16",
+   "csharp": {
+    "m2": 0.2
+   }
+  },
+  {
+   "id": "attn-cross-f32",
+   "label": "attention cross 1 query f32",
+   "match": [
+    "SpeedAttention/cross-1-query-float32-v0$"
+   ],
+   "unit": "ms",
+   "dtype": "f32",
+   "csharp": {
+    "m2": 0.3
+   }
+  },
+  {
+   "id": "attn-cross-f16",
+   "label": "attention cross 1 query f16",
+   "match": [
+    "SpeedAttention/cross-1-query-float16-v0$"
+   ],
+   "unit": "ms",
+   "dtype": "f16",
+   "csharp": {
+    "m2": 0.17
+   }
+  },
+  {
+   "id": "conv-resnet-b1-f32",
+   "label": "conv ResNet-50 b1 f32 (layers summed)",
+   "match": [
+    "SpeedConv/ResNet-50-b1-float32$"
+   ],
+   "unit": "ms",
+   "dtype": "f32",
+   "csharp": {
+    "rtx4070": 2.57,
+    "m2": 12.4
+   }
+  },
+  {
+   "id": "conv-resnet-b8-f32",
+   "label": "conv ResNet-50 b8 f32",
+   "match": [
+    "SpeedConv/ResNet-50-b8-float32$"
+   ],
+   "unit": "ms",
+   "dtype": "f32",
+   "csharp": {
+    "rtx4070": 15.5,
+    "m2": 71.5
+   }
+  },
+  {
+   "id": "conv-resnet-b1-f16",
+   "label": "conv ResNet-50 b1 f16",
+   "match": [
+    "SpeedConv/ResNet-50-b1-float16$"
+   ],
+   "unit": "ms",
+   "dtype": "f16",
+   "csharp": {
+    "m2": 9.7
+   }
+  },
+  {
+   "id": "conv-resnet-b8-f16",
+   "label": "conv ResNet-50 b8 f16",
+   "match": [
+    "SpeedConv/ResNet-50-b8-float16$"
+   ],
+   "unit": "ms",
+   "dtype": "f16",
+   "csharp": {
+    "m2": 62
+   }
+  },
+  {
+   "id": "conv-mnv3-b1-f32",
+   "label": "conv MobileNetV3-large b1 f32",
+   "match": [
+    "SpeedConv/MobileNetV3-large-b1-float32$"
+   ],
+   "unit": "ms",
+   "dtype": "f32",
+   "csharp": {
+    "rtx4070": 0.92,
+    "m2": 3.5
+   }
+  },
+  {
+   "id": "conv-mnv3-b8-f32",
+   "label": "conv MobileNetV3-large b8 f32",
+   "match": [
+    "SpeedConv/MobileNetV3-large-b8-float32$"
+   ],
+   "unit": "ms",
+   "dtype": "f32",
+   "csharp": {
+    "rtx4070": 2.57,
+    "m2": 17.6
+   }
+  },
+  {
+   "id": "conv-mnv3-b1-f16",
+   "label": "conv MobileNetV3-large b1 f16",
+   "match": [
+    "SpeedConv/MobileNetV3-large-b1-float16$"
+   ],
+   "unit": "ms",
+   "dtype": "f16"
+  },
+  {
+   "id": "conv-mnv3-b8-f16",
+   "label": "conv MobileNetV3-large b8 f16",
+   "match": [
+    "SpeedConv/MobileNetV3-large-b8-float16$"
+   ],
+   "unit": "ms",
+   "dtype": "f16"
+  },
+  {
+   "id": "bilstm-b1",
+   "label": "BiLSTM seq80 in256 h256 b1",
+   "match": [
+    "Recurrent/BiLSTM-seq80-in256-h256-b1$"
+   ],
+   "unit": "ms",
+   "dtype": "f32",
+   "csharp": {
+    "rtx4070": 0.68,
+    "m2": 2.4
+   }
+  },
+  {
+   "id": "bilstm-b8",
+   "label": "BiLSTM seq80 in256 h256 b8",
+   "match": [
+    "Recurrent/BiLSTM-seq80-in256-h256-b8$"
+   ],
+   "unit": "ms",
+   "dtype": "f32"
+  }
+ ]
+}

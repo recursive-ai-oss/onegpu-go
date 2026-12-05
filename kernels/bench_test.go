@@ -227,3 +227,13 @@ func BenchmarkScatterAdd1M(b *testing.B) {
 			Updates: sp(upd, kernels.Float32, 0), Reduction: kernels.ScatterAdd}, sp(out, kernels.Float32, 0), nil)
 	})
 }
+
+// BenchmarkDeviceInfo logs which device the benchmarks ran on (backend, adapter, graphics API version) so a bench run
+// can record it; it times nothing.
+func BenchmarkDeviceInfo(b *testing.B) {
+	d := benchDevice(b)
+	a := d.Adapter()
+	b.Logf("device: backend=%s adapter=%q kind=%v api=%s", d.Backend(), a.Name, a.Kind, a.APIVersion)
+	for b.Loop() {
+	}
+}
