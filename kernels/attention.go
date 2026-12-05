@@ -544,9 +544,17 @@ func (a *Attention) Encode(enc *onegpu.Encoder, p AttentionProblem, ops Attentio
 		entry = attnPairs[pd]
 	}
 	rowsPer = 64
-	if a.coop && ops.Type != Float32 && p.HeadDim <= MaxAttentionMatrixHeadDim && (lo.Offset|lo.BatchStride|lo.HeadStride|lo.RowStride)&1 == 0 && attnCoopDevice(a.e.dev.Backend(), a.e.caps.Compute, scalarOf(ops.Type)) {
-		entry, coopRows := attnCoop[ops.Type == BFloat16][min(pd, 2)], int64(64)
-		if a.e.dev.Backend() == "metal" {
+	// Apple GPUs run float32 and float16 tensors on the direct-load matrix kernel when every fragment can be read in bounds.
+	simdOK := a.e.dev.Backend() == "metal" && !a.e.cfg.noMatrixHW && (ops.Type == Float32 || ops.Type == Float16) &&
+		(p.HeadDim == 32 || p.HeadDim == 64) && p.QLen >= 16 && p.KLen >= 16 && attnCoopDevice("metal", a.e.caps.Compute, driver.ScalarF32) &&
+		(ops.Type == Float32 || (lo.Offset|lo.BatchStride|lo.HeadStride|lo.RowStride)&1 == 0)
+	if simdOK || a.coop && ops.Type != Float32 && p.HeadDim <= MaxAttentionMatrixHeadDim && (lo.Offset|lo.BatchStride|lo.HeadStride|lo.RowStride)&1 == 0 && attnCoopDevice(a.e.dev.Backend(), a.e.caps.Compute, scalarOf(ops.Type)) {
+		// entry is the outer variable: a new one here would leave the pairs or rows kernel running with this block's grid.
+		var coopRows int64
+		entry, coopRows = attnCoop[ops.Type == BFloat16][min(pd, 2)], 64
+		if simdOK {
+			entry, coopRows = attnSimd[ops.Type == Float16][pd], 32
+		} else if a.e.dev.Backend() == "metal" {
 			// Metal's form declares less workgroup memory (shader validation counts it twice against 32 KB): 32 rows
 			// per group up to head dimension 64, 16 above.
 			entry, coopRows = attnCoopMetal[ops.Type == BFloat16][min(pd, 2)], int64(32)
@@ -621,4 +629,11 @@ var attnCoopMetal = map[bool][3]*shader.Entry{
 }
 
 var attnRows = [4]*shader.Entry{shaders.AtRows32AttnMain, shaders.AtRows64AttnMain, shaders.AtRows128AttnMain, shaders.AtRows256AttnMain}
+
+// attnSimd holds the direct-load matrix kernels of Apple GPUs by element type (float32, float16) and head dimension.
+var attnSimd = map[bool][2]*shader.Entry{
+	false: {shaders.CoopmSimdF3232AttnSimdF32, shaders.CoopmSimdF3264AttnSimdF32},
+	true:  {shaders.CoopmSimdF1632AttnSimdF16, shaders.CoopmSimdF1664AttnSimdF16},
+}
+
 var attnPairs = [4]*shader.Entry{shaders.AtPairs32AttnMain, shaders.AtPairs64AttnMain, shaders.AtPairs128AttnMain, shaders.AtPairs256AttnMain}
