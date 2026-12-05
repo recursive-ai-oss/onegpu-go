@@ -49,6 +49,9 @@ func (p PoolProblem) geometry(name string) (PoolGeometry, error) {
 	if p.Batch < 1 || p.Channels < 1 || p.Height < 1 || p.Width < 1 || p.KernelHeight < 1 || p.KernelWidth < 1 || p.StrideH < 1 || p.StrideW < 1 || p.DilationH < 1 || p.DilationW < 1 {
 		return g, shapeErr(name, "problem", "batch, channels, sizes, kernel, stride and dilation must be positive")
 	}
+	if windowTooLarge(p.KernelHeight, p.KernelWidth, p.DilationH, p.DilationW) {
+		return g, shapeErr(name, "problem", windowTooLargeMsg)
+	}
 	if p.PadTop < 0 || p.PadLeft < 0 || p.PadBottom < 0 || p.PadRight < 0 {
 		return g, shapeErr(name, "problem", "padding must not be negative")
 	}

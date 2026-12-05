@@ -26,6 +26,21 @@ func (p AutoPad) String() string {
 	return "AutoPad(invalid)"
 }
 
+// Largest window a convolution or pooling problem may have: a shader visits every tap of a window for every output, so the
+// bounds keep one output's work, and the padding a "same" rule derives from the kernel, finite.
+const (
+	maxWindowAxis = 1 << 16 // dilated kernel extent along one axis
+	maxWindowTaps = 1 << 22 // kernel height x kernel width
+)
+
+// windowTooLarge reports whether a kernel and dilation pair exceeds the window bounds.
+func windowTooLarge(kernelH, kernelW, dilationH, dilationW int) bool {
+	ext := func(k, d int) int64 { return int64(d)*(int64(k)-1) + 1 }
+	return ext(kernelH, dilationH) > maxWindowAxis || ext(kernelW, dilationW) > maxWindowAxis || int64(kernelH)*int64(kernelW) > maxWindowTaps
+}
+
+const windowTooLargeMsg = "the window is over 65536 elements along an axis (dilation included) or over 4194304 taps"
+
 // autoPads returns the padding a rule derives for one axis; explicit padding is the caller's own.
 func autoPads(rule AutoPad, size, kernel, stride, dilation, explicitBegin, explicitEnd int) (begin, end int) {
 	switch rule {
