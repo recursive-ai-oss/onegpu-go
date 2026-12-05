@@ -13,7 +13,7 @@ import (
 // rdShader compiles one vertex or pixel entry point of HLSL source into the value a pipeline takes.
 func rdShader(t testing.TB, src, entry string, stage oneshader.Stage) *shader.Entry {
 	t.Helper()
-	res, err := oneshader.Compile([]byte(src), oneshader.WithName("test.hlsl"), oneshader.WithTargets(oneshader.TargetSPIRV, oneshader.TargetIR),
+	res, err := oneshader.Compile([]byte(src), oneshader.WithName("test.hlsl"), oneshader.WithTargets(oneshader.TargetSPIRV, oneshader.TargetIR, oneshader.TargetMSL),
 		oneshader.WithEntryPoints(oneshader.EntryRequest{Name: entry, Stage: stage}))
 	if err != nil {
 		t.Fatalf("compile: %v", err)
@@ -38,6 +38,10 @@ func rdShader(t testing.TB, src, entry string, stage oneshader.Stage) *shader.En
 	if b, ok := res.Find(entry, oneshader.TargetIR); ok {
 		e.Blobs[shader.IR] = b.Data
 	}
+	if b, ok := res.Find(entry, oneshader.TargetMSL); ok {
+		e.Blobs[shader.MSL] = b.Data
+		e.MSLFunction = oneshader.MSLFunctionName(entry)
+	}
 	if stage == oneshader.StageVertex {
 		e.VertexStride = ep.VertexStride
 		for _, v := range ep.Inputs {
@@ -51,8 +55,8 @@ func rdShader(t testing.TB, src, entry string, stage oneshader.Stage) *shader.En
 			if r.Name == used {
 				sr := shader.Resource{Name: r.Name, Kind: r.Kind, Count: r.Count, Stages: shader.StageSet(1) << st}
 				for _, sl := range r.Slots {
-					if sl.Target == oneshader.TargetSPIRV {
-						sr.Slots[shader.SPIRV] = shader.Slot{Valid: true, Set: sl.Set, Binding: sl.Binding}
+					if sl.Target == oneshader.TargetSPIRV || sl.Target == oneshader.TargetMSL {
+						sr.Slots[sl.Target] = shader.Slot{Valid: true, Set: sl.Set, Binding: sl.Binding}
 					}
 				}
 				e.Used = append(e.Used, sr)
