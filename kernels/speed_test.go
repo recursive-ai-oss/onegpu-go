@@ -51,6 +51,8 @@ func BenchmarkSpeedGemm(b *testing.B) {
 		{"1x51865x768-NxK", 1, 51865, 768, true},
 		{"1x51865x768-KxN", 1, 51865, 768, false},
 		{"4x3072x768", 4, 3072, 768, false},
+		// One workgroup: what a single dispatch costs in this harness, the floor under every row above.
+		{"1x1x1-floor", 1, 1, 1, false},
 	} {
 		b.Run("f32-"+s.name, func(b *testing.B) {
 			d := benchDevice(b)
