@@ -84,6 +84,13 @@ func (p GemmProblem) Flops() float64 {
 // portable kernel's, and two runs on one device still agree. On Vulkan the matrix kernel works on 128 x 128 tiles of C when the
 // product has at least 96 of them and on 64 x 64 tiles otherwise; both sum k in the same order, so the choice never
 // changes what a product means, only how fast it runs.
+//
+// On Vulkan the portable kernel has two shapes for small products, chosen from the shape alone and used in both modes:
+// a grid of fewer than 384 workgroups over at least 128 terms of k is cut into up to 16 ranges of k whose range sums are
+// added in range order by a second pass (a 16 MiB scratch buffer, allocated on first use), and a float32 product of at
+// most four rows of A, A not transposed, runs a kernel that streams B once, each element summed in slices of k that are
+// added in slice order. Each fixes the order in which an element's terms are added, so two runs on one device agree.
+// The matrix-hardware kernels and other backends are unchanged.
 type Gemm struct {
 	e    *engine
 	elem Type
@@ -92,6 +99,8 @@ type Gemm struct {
 	// coopWide is the 128 x 128 tile form of coop (Vulkan only), used when the product has enough tiles to fill the
 	// device; nil where the device cannot run it.
 	coopWide *shader.Entry
+	// scratch holds the range sums of a product whose k is split (Vulkan); allocated on first use.
+	scratch *onegpu.Buffer
 }
 
 // NewGemm creates the family for one element type of A and B: Float32, Float16 or BFloat16. Options: any [Option],
@@ -216,8 +225,16 @@ func (g *Gemm) Bindings() Bindings { return g.e.bindings() }
 // ReleaseBindings drops the cached bind groups now; the pipelines stay.
 func (g *Gemm) ReleaseBindings() { g.e.releaseBindings() }
 
-// Close releases the family's pipelines and bind groups.
-func (g *Gemm) Close() error { return g.e.close() }
+// Close releases the family's pipelines, bind groups and scratch buffer.
+func (g *Gemm) Close() error {
+	defer g.e.lock()()
+	err := g.e.closeLocked()
+	if g.scratch != nil {
+		_ = g.scratch.Close()
+		g.scratch = nil
+	}
+	return err
+}
 
 // matrixSpan returns the last element index plus one that a rows x cols matrix with leading dimension ld reaches.
 func matrixReach(rows, cols, ld int) int {
@@ -351,11 +368,11 @@ func (g *Gemm) Encode(enc *onegpu.Encoder, p GemmProblem, a, b, c Span, epi Gemm
 	}
 	var steps []step
 	for _, q := range pieces {
-		s, err := g.step(name, q, lda, ldb, ldc, a.Buffer, b.Buffer, c.Buffer, biasBuf, biasOff, epi)
+		ss, err := g.step(name, q, len(pieces) == 1, lda, ldb, ldc, a.Buffer, b.Buffer, c.Buffer, biasBuf, biasOff, epi)
 		if err != nil {
 			return err
 		}
-		steps = append(steps, s)
+		steps = append(steps, ss...)
 	}
 	return g.e.record(enc, steps...)
 }
@@ -399,7 +416,7 @@ func splitGemm(p GemmProblem, lda, ldc int, budget uint64) []GemmProblem {
 	return out
 }
 
-func (g *Gemm) step(name string, q GemmProblem, lda, ldb, ldc int, a, b, c, bias *onegpu.Buffer, biasOff int, epi GemmEpilogue) (step, error) {
+func (g *Gemm) step(name string, q GemmProblem, whole bool, lda, ldb, ldc int, a, b, c, bias *onegpu.Buffer, biasOff int, epi GemmEpilogue) ([]step, error) {
 	tile := 64
 	if g.coopWide != nil && ((q.M+127)/128)*((q.N+127)/128)*q.Batch >= wideTileMinGroups {
 		tile = 128
@@ -407,11 +424,11 @@ func (g *Gemm) step(name string, q GemmProblem, lda, ldb, ldc int, a, b, c, bias
 	tilesM, tilesN := (q.M+tile-1)/tile, (q.N+tile-1)/tile
 	groups := tilesM * tilesN * q.Batch
 	if tilesM > 0 && tilesN > 0 && groups/tilesM/tilesN != q.Batch {
-		return step{}, shapeErr(name, "problem", "too many tiles")
+		return nil, shapeErr(name, "problem", "too many tiles")
 	}
 	gx, gy, err := g.e.gridGroups(name, groups)
 	if err != nil {
-		return step{}, err
+		return nil, err
 	}
 	var flags uint32
 	if q.TransposeA {
@@ -446,6 +463,9 @@ func (g *Gemm) step(name string, q GemmProblem, lda, ldb, ldc int, a, b, c, bias
 	w.f32(0)
 	w.f32(0)
 	w.u32(gx, uint32(tilesM), uint32(tilesN), 0, 0)
+	if ss, ok, err := g.smallSteps(name, q, whole, w.b, lda, ldb, ldc, a, b, c, bias); ok || err != nil {
+		return ss, err
+	}
 	entry := shaders.GmTileGemmTile
 	if g.coop != nil {
 		entry = g.coop
@@ -453,5 +473,5 @@ func (g *Gemm) step(name string, q GemmProblem, lda, ldb, ldc int, a, b, c, bias
 			entry = g.coopWide
 		}
 	}
-	return step{entry: entry, bufs: [8]*onegpu.Buffer{a, b, c, bias}, push: w.b, gx: gx, gy: gy}, nil
+	return []step{{entry: entry, bufs: [8]*onegpu.Buffer{a, b, c, bias}, push: w.b, gx: gx, gy: gy}}, nil
 }
