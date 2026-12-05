@@ -145,9 +145,11 @@ void AttnSimd(uint3 gid, uint t) {
                     }
                 }
                 if (pass == 1) {
-                    uint pb = FloatToBits(TYC, p);
-                    Ps[wr * PLD + j] = FROMBITS(pb);
-                    precise float pr = BitsToFloat(TYC, pb);
+                    // The weight rounded to the element type once (the hardware conversion rounds to nearest even), the
+                    // rounded value is what the product and the row sum both use.
+                    ET pe = (ET)p;
+                    Ps[wr * PLD + j] = pe;
+                    precise float pr = (float)pe;
                     lsum = lsum + pr;
                 }
             }

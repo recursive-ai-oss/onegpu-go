@@ -223,3 +223,40 @@ func BenchmarkSpeedConv(b *testing.B) {
 		}
 	}
 }
+
+// BenchmarkSpeedConvLayers times each convolution of a model on its own, to show which layers a model's sum is made of.
+// The sub-benchmark name carries the layer shape.
+func BenchmarkSpeedConvLayers(b *testing.B) {
+	for _, m := range []struct {
+		name   string
+		layers func(int) []speedLayer
+	}{{"ResNet-50", resnet50Layers}, {"MobileNetV3-large", mobilenetV3Layers}} {
+		for _, batch := range []int{1, 8} {
+			for _, elem := range []kernels.Type{kernels.Float32, kernels.Float16} {
+				layers := m.layers(batch)
+				for i, l := range layers {
+					p := l.p
+					g, err := p.Geometry()
+					if err != nil {
+						b.Fatal(err)
+					}
+					name := fmt.Sprintf("%s-b%d-%v/L%02d-c%d-%dx%d-o%d-k%dx%d-s%d-g%d", m.name, batch, elem, i, p.InChannels, p.Height, p.Width, p.OutChannels, p.KernelHeight, p.KernelWidth, p.StrideH, p.Groups)
+					b.Run(name, func(b *testing.B) {
+						d := benchDevice(b)
+						x := noiseBuf(b, d, elem, p.Batch*p.InChannels*p.Height*p.Width, 1)
+						w := noiseBuf(b, d, elem, p.OutChannels*p.InChannels/p.Groups*p.KernelHeight*p.KernelWidth, 2)
+						y := zeroBuf(b, d, elem.Size()*p.Batch*p.OutChannels*g.OutHeight*g.OutWidth)
+						c, err := kernels.NewConv(d)
+						if err != nil {
+							b.Fatal(err)
+						}
+						defer c.Close()
+						timeRuns(b, d, g.Flops, func(enc *onegpu.Encoder) error {
+							return c.Encode(enc, p, kernels.ConvArgs{X: sp(x, elem, 0), W: sp(w, elem, 0), Y: sp(y, elem, 0)})
+						})
+					})
+				}
+			}
+		}
+	}
+}
