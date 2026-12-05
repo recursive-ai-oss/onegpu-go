@@ -2,6 +2,7 @@ package cpu
 
 import (
 	"math"
+	"sync/atomic"
 
 	"recursiveai.org/go/onegpu/driver"
 	"recursiveai.org/go/onegpu/internal/irexec"
@@ -39,6 +40,8 @@ type passState struct {
 	depth   *depthTarget
 	// vertexBudget is what is left of the pass's vertex shader invocations (see maxPassVertices).
 	vertexBudget uint64
+	// stop is the submission's stop flag (see stop.go).
+	stop *atomic.Bool
 }
 
 // fragWorker shades and merges the fragments of the tiles one goroutine processes.

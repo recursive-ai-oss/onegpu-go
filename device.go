@@ -105,6 +105,10 @@ func (d *Device) markLost(i driver.LostInfo, cause error) *DeviceLostError {
 	hs := d.handlers
 	d.handlers = nil
 	close(d.done)
+	if it, ok := d.be.(driver.Interrupter); ok {
+		// Work the backend runs on a caller's goroutine (the CPU backend) must end, or the call that holds it never returns.
+		it.Interrupt(i)
+	}
 	if d.inflight > 0 {
 		// A handler may close the device, which waits for running calls, one of which may be this one.
 		d.deferred = append(d.deferred, hs...)
@@ -246,7 +250,8 @@ func (d *Device) TakeValidationMessages() []string {
 // device does not fail because of the loss and waits at most the no-progress limit. Closing twice, or from several
 // goroutines, is fine: only the first call closes, the others return nil at once. A call that waits (for the GPU, or
 // [Swapchain.Acquire] up to its timeout) delays Close until it returns, so end such waits with their context first when
-// a program shuts down.
+// a program shuts down. On the CPU backend a call that is running a shader does not delay Close: the shader is stopped
+// at its next check and the call returns a [*DeviceLostError] with reason destroyed.
 func (d *Device) Close() error {
 	d.mu.Lock()
 	if d.closing {
@@ -254,6 +259,10 @@ func (d *Device) Close() error {
 		return nil
 	}
 	d.closing = true
+	if it, ok := d.be.(driver.Interrupter); ok && d.inflight > 0 {
+		// A running call may be inside a shader that never finishes; end it rather than wait for it.
+		it.Interrupt(driver.LostInfo{Reason: driver.LostDestroyed, Op: "Device.Close", Msg: "the device was closed while the call was running"})
+	}
 	for d.inflight > 0 {
 		d.idle.Wait()
 	}

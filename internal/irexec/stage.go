@@ -103,7 +103,7 @@ type Invoker struct {
 // for four lanes. Vertex shaders use one lane, pixel shaders up to four.
 func (s *Stage) NewInvoker(job *Job) *Invoker {
 	res, views, smps := s.p.gather(job)
-	g := &group{p: s.p, res: res, views: views, smps: smps, push: job.Push, S: 4, maxSteps: MaxStageBranches}
+	g := &group{p: s.p, res: res, views: views, smps: smps, push: job.Push, S: 4, maxSteps: MaxStageBranches, stop: job.Stop}
 	g.wg = [3]int{1, 1, 1}
 	g.counts = [3]uint32{1, 1, 1}
 	v := &Invoker{g: g, all: make([]thread, 4)}

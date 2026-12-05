@@ -286,3 +286,21 @@ type ContextDevice interface {
 	// WriteTextureContext is [TextureDevice.WriteTexture] with the same rule.
 	WriteTextureContext(ctx context.Context, dst Texture, r TextureRegion, data []byte) error
 }
+
+// Interrupter is implemented by a [Device] that runs submitted work on the calling goroutine (the CPU backend), so a
+// call can be inside a shader that never finishes. The root package calls Interrupt, once, when the device is lost or
+// is being closed, from the goroutine that found out; the backend ends the work it is running at its next check and
+// that call returns a [*LostError] carrying info. A backend whose work runs on a GPU does not need it.
+type Interrupter interface {
+	// Interrupt ends running work and makes later calls that would run work fail with a [*LostError] carrying info.
+	// It never blocks on the work it ends.
+	Interrupt(info LostInfo)
+}
+
+// ContextSubmitter is implemented by a [Device] whose Submit runs the work before it returns (the CPU backend). The
+// root package uses it for Device.Submit.
+type ContextSubmitter interface {
+	// SubmitContext is [Device.Submit] that ends the work early when ctx ends and returns ctx.Err(). Part of the
+	// commands may have run; the device stays usable.
+	SubmitContext(ctx context.Context, cmds []Command) error
+}

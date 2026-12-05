@@ -2,6 +2,7 @@ package cpu
 
 import (
 	"fmt"
+	"sync/atomic"
 
 	"recursiveai.org/go/oneshader/ir"
 
@@ -140,16 +141,16 @@ func (d *device) ReadQueries(set driver.QuerySet, first uint32, into []uint64) (
 }
 
 // runPass runs the dispatches of a pass in order. d.mu is held, so no other call sees a half-run pass.
-func (d *device) runPass(p driver.ComputePass) error {
+func (d *device) runPass(rs *runState, p driver.ComputePass) error {
 	for i := range p.Dispatches {
-		if err := d.runDispatch(&p.Dispatches[i]); err != nil {
-			return fmt.Errorf("%w: %v", driver.ErrCommandFailed, err)
+		if err := d.runDispatch(rs, &p.Dispatches[i]); err != nil {
+			return fmt.Errorf("%w: %w", driver.ErrCommandFailed, err)
 		}
 	}
 	return nil
 }
 
-func (d *device) runDispatch(dp *driver.Dispatch) error {
+func (d *device) runDispatch(rs *runState, dp *driver.Dispatch) error {
 	pl := dp.Pipeline.(*computePipeline)
 	counts := dp.Count
 	if dp.Indirect != nil {
@@ -173,7 +174,7 @@ func (d *device) runDispatch(dp *driver.Dispatch) error {
 	if err := jt.checkImages(pl.prog.Resources()); err != nil {
 		return err
 	}
-	return pl.prog.Run(jt.job(counts, dp.Push))
+	return pl.prog.Run(jt.job(counts, dp.Push, &rs.flag))
 }
 
 // jobTables are the buffers, views and samplers of the bound groups, by (set, binding), with dynamic offsets applied.
@@ -234,7 +235,7 @@ func (jt *jobTables) checkImages(res []irexec.ResourceInfo) error {
 	return nil
 }
 
-func (jt *jobTables) job(counts [3]uint32, push []byte) *irexec.Job {
+func (jt *jobTables) job(counts [3]uint32, push []byte, stop *atomic.Bool) *irexec.Job {
 	table, viewTable, smpTable := jt.table, jt.viewTable, jt.smpTable
 	type key = tkey
 	return &irexec.Job{
@@ -242,6 +243,7 @@ func (jt *jobTables) job(counts [3]uint32, push []byte) *irexec.Job {
 		Push:         push,
 		SubgroupSize: subgroupSize,
 		MaxBranches:  maxBranches,
+		Stop:         stop,
 		Image: func(set, binding, index uint32) *texel.View {
 			if vs := viewTable[key{set, binding}]; int(index) < len(vs) {
 				return vs[index]
