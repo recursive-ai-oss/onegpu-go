@@ -71,6 +71,10 @@ func (g *Gemm) smallSteps(name string, q GemmProblem, whole bool, push []byte, l
 		return nil, false, nil
 	}
 	// Metal runs the few-rows kernels only: its larger products stay on the simdgroup-matrix tile.
+	// Measured on an M2: for B stored K x N with a very wide N the simdgroup-matrix tile is 15% faster than the few-rows kernel.
+	if backend == "metal" && !q.TransposeB && q.N >= rowsWideN {
+		return nil, false, nil
+	}
 	if g.elem == Float32 && !q.TransposeA && q.M <= rowsMaxM {
 		cols := 16
 		entry := shaders.CvsRowsGemmRowsKN
