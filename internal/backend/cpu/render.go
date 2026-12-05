@@ -471,9 +471,17 @@ func (d *device) drawIndirect(pass *passState, dr *driver.Draw, pl *graphicsPipe
 	return nil
 }
 
+// maxDrawVertices bounds the vertices (or indices) of one draw instance. The backend shades every vertex of an instance into
+// memory before it assembles primitives, so a count read from an indirect buffer, which the root cannot check, would
+// otherwise ask for gigabytes. A draw over the bound ends the submission with a command failure.
+const maxDrawVertices = 1 << 20
+
 func (d *device) drawDirect(pass *passState, dr *driver.Draw, pl *graphicsPipeline, job *irexec.Job, indexed bool, count, instances, first, firstInst uint32, baseVertex int32) error {
 	if count == 0 || instances == 0 {
 		return nil
+	}
+	if count > maxDrawVertices {
+		return fmt.Errorf("a draw of %d vertices is over the CPU backend's limit of %d", count, maxDrawVertices)
 	}
 	// Viewport and scissor limit the pixels a draw may touch.
 	vp := dr.Viewport
