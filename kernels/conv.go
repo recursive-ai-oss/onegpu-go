@@ -2,8 +2,8 @@ package kernels
 
 import (
 	"recursiveai.org/go/onegpu"
-	"recursiveai.org/go/onegpu/driver"
 	"recursiveai.org/go/onegpu/kernels/internal/shaders"
+	"recursiveai.org/go/oneshader/shader"
 )
 
 // ConvProblem describes a 2-D convolution over NCHW tensors with OIHW weights [OutChannels, InChannels/Groups,
@@ -168,37 +168,61 @@ type ScratchNeed struct {
 // fused bias, residual and activation. Half operands are widened exactly, sums run in float32 in blocks of 32 terms
 // added in order, and the result is rounded once. Both modes give the same bits.
 type Conv struct {
-	e                  *engine
-	coopProbed, coopOK bool // the simdgroup-matrix kernel's probe
+	e      *engine
+	coopOK map[*shader.Entry]bool // the simdgroup-matrix kernels' probes
 }
 
-// coopConv reports whether a float32 convolution runs as an implicit GEMM on simdgroup matrices: Metal only, matrix
-// hardware not ruled out, enough work per group that a 64 x 64 tile pays (depthwise and tiny groups stay on the direct
-// kernel). The kernel's sums run in the hardware's order and depend on the shapes and the device only, so Fast and
-// Deterministic calls agree bit for bit.
-func (c *Conv) coopConv(t Type, o convOperands) bool {
+// coopConv returns the simdgroup-matrix kernel a convolution runs as an implicit GEMM, or nil for the direct kernel: Metal
+// only, matrix hardware not ruled out, enough work per group that a 64 x 64 tile pays (depthwise and tiny groups stay on
+// the direct kernel). Groups of eight or more input channels take the kernel that walks the window's taps in chunks of 16
+// channels, float32 and float16 alike; narrower float32 groups (the stem) the kernel that numbers k by element. The sums
+// run in the hardware's order and depend on the shapes and the device only, so Fast and Deterministic calls agree bit for
+// bit.
+func (c *Conv) coopConv(t Type, o convOperands) *shader.Entry {
 	e := c.e
-	if t != Float32 || o.mode != 0 || e.cfg.noMatrixHW || e.dev.Backend() != "metal" {
-		return false
+	if o.mode != 0 || e.cfg.noMatrixHW || e.dev.Backend() != "metal" {
+		return nil
 	}
-	if o.cout/o.groups < 16 || (o.cin/o.groups)*o.kh*o.kw < 32 {
-		return false
+	cg := o.cin / o.groups
+	if o.cout/o.groups < 16 || cg*o.kh*o.kw < 32 {
+		return nil
 	}
-	if !c.coopProbed {
-		c.coopProbed = true
-		cc := &e.caps.Compute
-		if cc.CooperativeMatrix && cc.FullSubgroups && cc.SubgroupMinSize <= 32 && cc.SubgroupMaxSize >= 32 {
-			for _, s := range cc.CooperativeMatrices {
-				if coopShape(e.dev.Backend(), s, driver.ScalarF32) {
-					e.pinned[shaders.CoopmConvF32ConvCoopF32] = 32
-					_, err := e.kernel(shaders.CoopmConvF32ConvCoopF32)
-					c.coopOK = err == nil
-					break
-				}
+	var entry *shader.Entry
+	switch {
+	case cg >= 8 && t == Float32:
+		entry = shaders.CoopmConvtapF32ConvTap
+	case cg >= 8 && t == Float16:
+		entry = shaders.CoopmConvtapF16ConvTap
+	case t == Float32:
+		entry = shaders.CoopmConvF32ConvCoopF32
+	default:
+		return nil
+	}
+	if c.coopOK == nil {
+		c.coopOK = map[*shader.Entry]bool{}
+	}
+	if ok, probed := c.coopOK[entry]; probed {
+		if ok {
+			return entry
+		}
+		return nil
+	}
+	c.coopOK[entry] = false
+	cc := &e.caps.Compute
+	if cc.CooperativeMatrix && cc.FullSubgroups && cc.SubgroupMinSize <= 32 && cc.SubgroupMaxSize >= 32 {
+		for _, s := range cc.CooperativeMatrices {
+			if coopShape(e.dev.Backend(), s, scalarOf(t)) {
+				e.pinned[entry] = 32
+				_, err := e.kernel(entry)
+				c.coopOK[entry] = err == nil
+				break
 			}
 		}
 	}
-	return c.coopOK
+	if c.coopOK[entry] {
+		return entry
+	}
+	return nil
 }
 
 // NewConv creates the family for a device.
@@ -436,7 +460,7 @@ func (c *Conv) run(enc *onegpu.Encoder, o convOperands, a ConvArgs) error {
 	w.f32(o.act.P0)
 	w.f32(o.act.P1)
 	w.u32(flags)
-	if c.coopConv(t, o) {
+	if coopEntry := c.coopConv(t, o); coopEntry != nil {
 		cg, mg := o.cin/o.groups, o.cout/o.groups
 		k := cg * o.kh * o.kw
 		m := int64(o.batch) * int64(o.oh) * int64(o.ow)
@@ -460,7 +484,7 @@ func (c *Conv) run(enc *onegpu.Encoder, o convOperands, a ConvArgs) error {
 		cw.f32(o.act.P0)
 		cw.f32(o.act.P1)
 		cw.u32(flags, cx)
-		return e.record(enc, step{entry: shaders.CoopmConvF32ConvCoopF32, bufs: [8]*onegpu.Buffer{a.X.Buffer, a.W.Buffer, bias.Buffer, res.Buffer, a.Y.Buffer}, push: cw.b, gx: cx, gy: cy})
+		return e.record(enc, step{entry: coopEntry, bufs: [8]*onegpu.Buffer{a.X.Buffer, a.W.Buffer, bias.Buffer, res.Buffer, a.Y.Buffer}, push: cw.b, gx: cx, gy: cy})
 	}
 	return e.record(enc, step{entry: shaders.NnConvCvDirect, bufs: [8]*onegpu.Buffer{a.X.Buffer, a.W.Buffer, bias.Buffer, res.Buffer, a.Y.Buffer}, push: w.b, gx: gx, gy: gy})
 }
