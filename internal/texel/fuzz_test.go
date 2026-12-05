@@ -67,8 +67,6 @@ func (r *fzReader) f64() float64 {
 	return float64(int32(r.u32())) / 65536
 }
 
-func (r *fzReader) f32() float32 { return float32(r.f64()) }
-
 // fzDesc builds a texture description that meets the contract, small enough to allocate every iteration.
 func fzDesc(r *fzReader, multisample bool) driver.TextureDesc {
 	d := driver.TextureDesc{Format: driver.Format(1 + r.n(driver.FormatCount-1)), Samples: 1, Usage: driver.TextureSampled | driver.TextureCopySrc | driver.TextureCopyDst}
