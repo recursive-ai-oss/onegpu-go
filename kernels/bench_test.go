@@ -32,17 +32,22 @@ func benchDevice(b *testing.B) *onegpu.Device {
 	return d
 }
 
-// timeRuns records the same encoder-built work reps times per submission and reports time per submission.
+// timeRuns records the same encoder-built work reps times per submission and reports time per call. reps is chosen from a
+// first single run so a submission lasts a few milliseconds: short kernels are then timed by the device, not by the cost of
+// submitting and waiting (the published reference numbers are GPU time or batches of calls the same way).
 func timeRuns(b *testing.B, d *onegpu.Device, flops float64, record func(enc *onegpu.Encoder) error) {
 	b.Helper()
 	ctx := context.Background()
-	once := func() {
+	once := func(reps int) time.Duration {
+		start := time.Now()
 		enc, err := d.NewEncoder()
 		if err != nil {
 			b.Fatal(err)
 		}
-		if err := record(enc); err != nil {
-			b.Fatal(err)
+		for range reps {
+			if err := record(enc); err != nil {
+				b.Fatal(err)
+			}
 		}
 		if err := d.Submit(context.Background(), enc); err != nil {
 			b.Fatal(err)
@@ -50,15 +55,28 @@ func timeRuns(b *testing.B, d *onegpu.Device, flops float64, record func(enc *on
 		if err := d.WaitIdle(ctx); err != nil {
 			b.Fatal(err)
 		}
+		return time.Since(start)
 	}
-	once() // pipelines and bind groups are built outside the timing
+	once(1) // pipelines and bind groups are built outside the timing
+	t1 := once(1)
+	reps := 1
+	if t1 < 3*time.Millisecond {
+		reps = min(200, int(3*time.Millisecond/max(t1, time.Microsecond))+1)
+	}
+	once(reps)
 	b.ReportAllocs()
-	start := time.Now()
+	var total time.Duration
+	calls := 0
 	for b.Loop() {
-		once()
+		total += once(reps)
+		calls += reps
 	}
-	if flops > 0 && b.N > 0 {
-		b.ReportMetric(flops*float64(b.N)/time.Since(start).Seconds()/1e9, "GFLOP/s")
+	if calls > 0 {
+		per := total.Seconds() / float64(calls)
+		b.ReportMetric(per*1e6, "us/call")
+		if flops > 0 {
+			b.ReportMetric(flops/per/1e9, "GFLOP/s")
+		}
 	}
 }
 
