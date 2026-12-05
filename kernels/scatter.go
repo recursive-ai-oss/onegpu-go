@@ -23,7 +23,15 @@ const (
 // order, with no float atomics, and both modes give the same bits. An update whose index is outside its axis is
 // skipped and recorded in the call's [IndexStatus] when it has one. Data is [Float32], [Float16], [Int32] or [Int64];
 // indices are [Int32] or [Int64].
-type Scatter struct{ e *engine }
+type Scatter struct {
+	e *engine
+
+	// The sorted path's scratch (see sortedSteps): two key/permutation buffers, the digit table, and the buffers they
+	// replaced when they grew, which stay until Close because an encoder may still refer to them.
+	keysA, keysB, table *onegpu.Buffer
+	keysLn, tableLn     int
+	old                 []*onegpu.Buffer
+}
 
 // NewScatter creates the family for a device.
 func NewScatter(dev *onegpu.Device, opts ...Option) (*Scatter, error) {
@@ -31,7 +39,7 @@ func NewScatter(dev *onegpu.Device, opts ...Option) (*Scatter, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Scatter{e}, nil
+	return &Scatter{e: e}, nil
 }
 
 // Bindings returns the family's bind-group cache report.
@@ -40,8 +48,18 @@ func (s *Scatter) Bindings() Bindings { return s.e.bindings() }
 // ReleaseBindings drops the cached bind groups now; the pipelines stay.
 func (s *Scatter) ReleaseBindings() { s.e.releaseBindings() }
 
-// Close releases the family's pipelines and bind groups. Close it after submitting the encoders that use it.
-func (s *Scatter) Close() error { return s.e.close() }
+// Close releases the family's pipelines, bind groups and scratch. Close it after submitting the encoders that use it.
+func (s *Scatter) Close() error {
+	defer s.e.lock()()
+	err := s.e.closeLocked()
+	for _, b := range append(s.old, s.keysA, s.keysB, s.table) {
+		if b != nil {
+			_ = b.Close()
+		}
+	}
+	s.old, s.keysA, s.keysB, s.table = nil, nil, nil, nil
+	return err
+}
 
 func scatterType(name string, t Type) error {
 	switch t {
@@ -187,6 +205,20 @@ func (s *Scatter) EncodeElements(enc *onegpu.Encoder, p ScatterElementsProblem, 
 			return err
 		}
 		dst, ist := rowMajorStrides(data.Shape), rowMajorStrides(indices.Shape)
+		if !indicesAreDistinct && n/work >= scatterSortChain && n >= 2*scatterSortChain {
+			var w pushWriter
+			w.u32(uint32(n), uint32(indices.Type.Size()), uint32(indices.Offset), gx, code, uint32(rank), uint32(ax), uint32(data.Shape[ax]),
+				uint32(data.Len()), 0, 0, 0)
+			w.ints(indices.Shape, maxIndexedRank)
+			w.ints(dst, maxIndexedRank)
+			// gx here is the grid of the lines; the key step covers every update.
+			keys := step{entry: shaders.ScKeysElScKeysEl, bufs: [8]*onegpu.Buffer{indices.Buffer, nil, sb}, push: w.b}
+			if sorted, ok, err := s.sortedSteps(name, steps, keys, n, data.Len(), data.Type, red, out, updates); err != nil {
+				return err
+			} else if ok {
+				return s.recordAll(enc, sorted)
+			}
+		}
 		var w pushWriter
 		w.u32(mode, uint32(work), uint32(data.Type), uint32(red), uint32(indices.Type.Size()), uint32(indices.Offset), uint32(updates.Offset), uint32(out.Offset),
 			gx, code, uint32(rank), uint32(ax), uint32(data.Shape[ax]))
@@ -224,6 +256,18 @@ func (s *Scatter) EncodeND(enc *onegpu.Encoder, p ScatterNDProblem, out Span, st
 		gx, gy, err := s.e.grid(name, work)
 		if err != nil {
 			return err
+		}
+		if !indicesAreDistinct && geo.tuples >= scatterSortChain {
+			var w pushWriter
+			w.u32(uint32(updCount), uint32(indices.Type.Size()), uint32(indices.Offset), 0, code, uint32(geo.k), uint32(geo.slice), uint32(data.Len()))
+			w.u32(geo.dims[:]...)
+			w.u32(geo.strides[:]...)
+			keys := step{entry: shaders.ScKeysNdScKeysNd, bufs: [8]*onegpu.Buffer{indices.Buffer, nil, sb}, push: w.b}
+			if sorted, ok, err := s.sortedSteps(name, steps, keys, updCount, data.Len(), data.Type, red, out, updates); err != nil {
+				return err
+			} else if ok {
+				return s.recordAll(enc, sorted)
+			}
 		}
 		var w pushWriter
 		w.u32(mode, uint32(work), uint32(data.Type), uint32(red), uint32(indices.Type.Size()), uint32(indices.Offset), uint32(updates.Offset), uint32(out.Offset),

@@ -13,3 +13,11 @@ func init() {
 		}
 	}
 }
+
+// SetScatterSortChain lowers the length at which scatter sorts its updates by target and returns the function that
+// restores it, so small tests reach the sorted path.
+func SetScatterSortChain(n int) (restore func()) {
+	old := scatterSortChain
+	scatterSortChain = n
+	return func() { scatterSortChain = old }
+}
