@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 
 	"recursiveai.org/go/onegpu"
@@ -19,6 +20,26 @@ import (
 // adapter by name for it and for Vulkan.
 func devices(t *testing.T) map[string]*onegpu.Device {
 	t.Helper()
+	out, _ := openDevices(t)
+	return out
+}
+
+// openDevices opens one device per available backend. The returned function closes them and checks their
+// validation messages; it is also registered with t.Cleanup, and running it twice is harmless. Callers that open
+// devices many times inside one test call it as soon as they are done: a driver allows only so many live
+// devices per process, and Cleanup alone would hold every one until the test ends.
+func openDevices(t *testing.T) (map[string]*onegpu.Device, func()) {
+	t.Helper()
+	var closers []func()
+	var once sync.Once
+	closeAll := func() {
+		once.Do(func() {
+			for _, c := range closers {
+				c()
+			}
+		})
+	}
+	t.Cleanup(closeAll)
 	out := map[string]*onegpu.Device{}
 	for _, name := range []string{"cpu", "vulkan", "metal", "d3d12"} {
 		opts := []onegpu.Option{onegpu.WithBackend(onegpu.Backend(name)), onegpu.WithValidation(os.Getenv("ONEGPU_VALIDATION") == "1")}
@@ -43,7 +64,7 @@ func devices(t *testing.T) map[string]*onegpu.Device {
 			continue
 		}
 		name := name
-		t.Cleanup(func() {
+		closers = append(closers, func() {
 			_ = d.Close()
 			if msgs := d.TakeValidationMessages(); len(msgs) > 0 {
 				t.Errorf("%s: validation messages:\n%s", name, strings.Join(msgs, "\n"))
@@ -51,12 +72,14 @@ func devices(t *testing.T) map[string]*onegpu.Device {
 		})
 		out[name] = d
 	}
-	return out
+	return out, closeAll
 }
 
 func eachDevice(t *testing.T, f func(t *testing.T, d *onegpu.Device)) {
 	t.Helper()
-	for name, d := range devices(t) {
+	devs, closeAll := openDevices(t)
+	defer closeAll()
+	for name, d := range devs {
 		t.Run(name, func(t *testing.T) { f(t, d) })
 	}
 }
