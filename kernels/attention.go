@@ -216,7 +216,8 @@ func coopShape(backend onegpu.Backend, s driver.CooperativeMatrixShape, t driver
 // attnCoopDevice reports whether the device runs the cooperative kernels for 16-bit elements of scalar type t: 16 x 16 x 16
 // matrices with float32 accumulation, full 32-wide subgroups (pinned where the device offers several widths).
 func attnCoopDevice(backend onegpu.Backend, c driver.ComputeCapabilities, t driver.ScalarType) bool {
-	if !c.CooperativeMatrix || !c.FullSubgroups || c.SubgroupMinSize > 32 || c.SubgroupMaxSize < 32 ||
+	// The matrix kernels declare 16-bit shader values; a device (or a profile) without them runs the scalar kernels.
+	if c.ShaderFeatures&driver.FeatureFloat16 == 0 || !c.CooperativeMatrix || !c.FullSubgroups || c.SubgroupMinSize > 32 || c.SubgroupMaxSize < 32 ||
 		(c.SubgroupMinSize != c.SubgroupMaxSize && !c.SubgroupSizeControl) {
 		return false
 	}
