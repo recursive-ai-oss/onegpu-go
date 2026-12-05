@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to `recursiveai.org/go/onegpu`. Versions follow [Semantic Versioning](https://semver.org/).
+
+## [1.0.0] - Unreleased
+
+First release.
+
+- Devices: `Open` with adapter and backend selection (`WithBackend`, `WithAdapterName`, `WithAdapterKind`, `WithAdapterFunc`, `ONEGPU_BACKEND`, `ONEGPU_ADAPTER`), `Adapters` and `Selected`, capabilities and limits, optional validation layers, memory statistics, and device loss as an error (`ErrDeviceLost`, `Device.Done`, a no-progress timeout that is configurable).
+- Backends: Vulkan (Linux, Windows; amd64, arm64), Metal (macOS, Apple silicon), Direct3D 12 (Windows), WebGPU (browsers, `GOOS=js GOARCH=wasm`) and a CPU backend with a software rasterizer, all behind one interface and judged by the same cases. The foreign-function layer is written for this library; no cgo. The `onegpu_nogpu` build tag gives a static CPU-only executable.
+- Resources: buffers with staging, typed buffers, synchronous and asynchronous readback, textures with views and mip levels, samplers, buffer and texture copies.
+- Compute: pipelines from `recursiveai.org/go/oneshader` output checked against its reflection, bind groups, push constants, dispatch and indirect dispatch, subgroup information, timestamp sets.
+- Rendering: graphics pipelines (blending, depth and stencil, MSAA with resolve, vertex layouts read from reflection), render passes with direct, indexed and indirect draws, `ReadTextureRGBA`.
+- Presentation: swapchains from X11, Wayland, Win32 and Metal-layer handles, and a browser canvas.
+- Two API layers: the happy path (`Open`, `NewKernel`, `Encoder.Dispatch`, `Device.Run`, `ReadAs`, `NewRenderPipeline`) built on explicit layouts, passes and encoders.
+- Errors as values: `ErrGPU`, `ErrUnsupported`, `ErrLimit`, `ErrMisuse`, `ErrInvalid`, `ErrDeviceLost`, `ErrOutOfMemory`, `ErrCommandFailed`, `ErrSurfaceLost` and typed errors for `errors.As`. Every argument is checked in Go before a backend sees it.
+- Package `kernels`: GEMM (float32, float16, bfloat16), int8 GEMM, attention, recurrent cells, convolution, transposed convolution, integer convolution, pooling, resize, elementwise, integer and bool tensors, reductions, softmax, layer and RMS norm, transpose and layout, gather, scatter, quantize and dequantize, each with a `Fast` mode and, for GEMM, attention, recurrent, reduce, softmax and norm, a `Deterministic` mode that gives the same bits on every run of one device.
+- Pure Go, `go 1.24`; `unsafe` only in the backend packages under `internal/backend`.

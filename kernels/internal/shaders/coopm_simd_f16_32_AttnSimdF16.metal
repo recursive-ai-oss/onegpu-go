@@ -330,56 +330,56 @@ kernel void AttnSimdF16(
     bool bad_4;
     float p_3;
     bool v_155;
-    uint v_156;
+    half v_156;
     uint v_157;
     uint v_158;
-    uint v_159;
-    bool v_160;
+    float v_159;
+    float v_160;
+    float lsum_3;
     uint v_161;
-    uint FloatToHalf_ret;
     bool v_162;
-    uint v_163;
-    bool v_164;
+    CoopMatrix_half_16x16_A v_163;
+    uint v_164;
     uint v_165;
-    bool v_166;
-    uint v_167;
-    uint v_168;
-    uint v_169;
-    uint v_170;
-    uint v_171;
+    uint v_166;
+    CoopMatrix_half_16x16_B v_167;
+    CoopMatrix_half_16x16_A v_168;
+    CoopMatrix_half_16x16_B v_169;
+    CoopMatrix_float_16x16_Acc v_170;
+    CoopMatrix_float_16x16_Acc v_171;
     uint v_172;
-    uint v_173;
-    uint v_174;
-    uint v_175;
-    uint v_176;
-    uint v_177;
-    bool v_178;
-    bool sc_3;
+    CoopMatrix_half_16x16_B v_173;
+    CoopMatrix_half_16x16_A v_174;
+    CoopMatrix_half_16x16_B v_175;
+    CoopMatrix_float_16x16_Acc v_176;
+    CoopMatrix_float_16x16_Acc v_177;
+    uint v_178;
     bool v_179;
     uint v_180;
-    bool v_181;
-    bool sc_4;
-    uint v_182;
-    uint q;
+    float v_181;
+    float v_182;
+    uint cond;
     uint v_183;
-    uint v_184;
+    bool sc_3;
+    bool v_184;
     uint v_185;
-    uint v_186;
+    bool v_186;
+    bool sc_4;
+    float rowMax_7;
+    float rowMax_8;
+    bool bad_5;
     uint v_187;
     uint v_188;
-    uint v_189;
-    bool v_190;
-    bool sc_5;
-    bool v_191;
+    float v_189;
+    float v_190;
+    uint v_191;
     uint v_192;
-    bool v_193;
-    bool sc_6;
+    uint v_193;
     uint v_194;
-    uint q_1;
     uint v_195;
-    float2 v_196;
-    float v_197;
-    half v_198;
+    uint v_196;
+    uint v_197;
+    uint v_198;
     uint v_199;
     uint v_200;
     uint v_201;
@@ -387,77 +387,81 @@ kernel void AttnSimdF16(
     uint v_203;
     uint v_204;
     uint v_205;
-    bool v_206;
+    uint v_206;
     uint v_207;
     uint v_208;
     uint v_209;
-    float v_210;
-    float HalfToFloat_ret;
+    uint v_210;
     bool v_211;
     bool v_212;
-    float v_213;
-    float v_214;
-    float v_215;
+    bool sc_5;
+    float cond_1;
+    bool v_213;
+    float cond_2;
+    uint v_214;
+    uint v_215;
     uint v_216;
     uint v_217;
-    float v_218;
+    uint v_218;
     uint v_219;
     uint v_220;
-    uint v_221;
-    uint v_222;
+    uint n;
+    bool v_221;
+    bool v_222;
     uint v_223;
-    float v_224;
-    float v_225;
-    float lsum_3;
+    CoopMatrix_float_16x16_Acc v_224;
+    bool v_225;
     uint v_226;
-    bool v_227;
-    CoopMatrix_half_16x16_A v_228;
+    CoopMatrix_float_16x16_Acc v_227;
+    uint e;
+    bool v_228;
     uint v_229;
     uint v_230;
     uint v_231;
-    CoopMatrix_half_16x16_B v_232;
-    CoopMatrix_half_16x16_A v_233;
-    CoopMatrix_half_16x16_B v_234;
-    CoopMatrix_float_16x16_Acc v_235;
-    CoopMatrix_float_16x16_Acc v_236;
+    uint v_232;
+    uint v_233;
+    uint v_234;
+    uint v_235;
+    uint v_236;
     uint v_237;
-    CoopMatrix_half_16x16_B v_238;
-    CoopMatrix_half_16x16_A v_239;
-    CoopMatrix_half_16x16_B v_240;
-    CoopMatrix_float_16x16_Acc v_241;
-    CoopMatrix_float_16x16_Acc v_242;
+    float v_238;
+    uint v_239;
+    float v_240;
+    uint v_241;
+    uint v_242;
     uint v_243;
-    bool v_244;
+    uint v_244;
     uint v_245;
-    float v_246;
-    float v_247;
-    uint cond;
+    uint v_246;
+    uint v_247;
     uint v_248;
-    bool sc_7;
-    bool v_249;
-    uint v_250;
-    bool v_251;
-    bool sc_8;
-    float rowMax_7;
-    float rowMax_8;
-    bool bad_5;
-    uint v_252;
-    uint v_253;
-    float v_254;
-    float v_255;
+    uint v_249;
+    float cond_3;
+    bool v_250;
+    float cond_4;
+    float cond_5;
+    float v_251;
+    float cond_6;
+    bool v_252;
+    float cond_7;
+    float cond_8;
+    float v_253;
+    uint v_254;
+    uint v_255;
     uint v_256;
     uint v_257;
     uint v_258;
     uint v_259;
     uint v_260;
     uint v_261;
-    uint v_262;
+    bool v_262;
     uint v_263;
-    uint v_264;
+    uint FloatToHalf_ret;
+    bool v_264;
     uint v_265;
-    uint v_266;
+    bool v_266;
     uint v_267;
-    uint v_268;
+    bool v_268;
     uint v_269;
     uint v_270;
     uint v_271;
@@ -465,162 +469,85 @@ kernel void AttnSimdF16(
     uint v_273;
     uint v_274;
     uint v_275;
-    bool v_276;
-    bool v_277;
-    bool sc_9;
-    float cond_1;
-    bool v_278;
-    float cond_2;
+    uint v_276;
+    uint v_277;
+    uint v_278;
     uint v_279;
-    uint v_280;
-    uint v_281;
+    bool v_280;
+    bool sc_6;
+    bool v_281;
     uint v_282;
-    uint v_283;
+    bool v_283;
+    bool sc_7;
     uint v_284;
+    uint q;
     uint v_285;
-    uint n;
-    bool v_286;
-    bool v_287;
+    uint v_286;
+    uint v_287;
     uint v_288;
-    CoopMatrix_float_16x16_Acc v_289;
-    bool v_290;
+    uint v_289;
+    uint v_290;
     uint v_291;
-    CoopMatrix_float_16x16_Acc v_292;
-    uint e;
+    bool v_292;
+    bool sc_8;
     bool v_293;
     uint v_294;
-    uint v_295;
+    bool v_295;
+    bool sc_9;
     uint v_296;
+    uint q_1;
     uint v_297;
     uint v_298;
     uint v_299;
     uint v_300;
     uint v_301;
-    uint v_302;
-    float v_303;
-    uint v_304;
-    float v_305;
-    uint v_306;
+    bool v_302;
+    uint v_303;
+    uint FloatToHalf_ret_1;
+    bool v_304;
+    uint v_305;
+    bool v_306;
     uint v_307;
-    uint v_308;
+    bool v_308;
     uint v_309;
     uint v_310;
     uint v_311;
     uint v_312;
     uint v_313;
     uint v_314;
-    float cond_3;
-    bool v_315;
-    float cond_4;
-    float cond_5;
-    float v_316;
-    float cond_6;
-    bool v_317;
-    float cond_7;
-    float cond_8;
-    float v_318;
+    uint v_315;
+    uint v_316;
+    uint v_317;
+    uint v_318;
     uint v_319;
-    uint v_320;
-    uint v_321;
+    bool v_320;
+    bool sc_10;
+    bool v_321;
     uint v_322;
-    uint v_323;
+    bool v_323;
+    bool sc_11;
     uint v_324;
+    uint q_2;
     uint v_325;
     uint v_326;
-    bool v_327;
+    uint v_327;
     uint v_328;
-    uint FloatToHalf_ret_1;
-    bool v_329;
+    uint v_329;
     uint v_330;
-    bool v_331;
-    uint v_332;
+    uint v_331;
+    bool v_332;
+    bool sc_12;
     bool v_333;
     uint v_334;
-    uint v_335;
+    bool v_335;
+    bool sc_13;
     uint v_336;
+    uint q_3;
     uint v_337;
     uint v_338;
     uint v_339;
     uint v_340;
     uint v_341;
-    uint v_342;
-    uint v_343;
-    uint v_344;
-    bool v_345;
-    bool sc_10;
-    bool v_346;
-    uint v_347;
-    bool v_348;
-    bool sc_11;
-    uint v_349;
-    uint q_2;
-    uint v_350;
-    uint v_351;
-    uint v_352;
-    uint v_353;
-    uint v_354;
-    uint v_355;
-    uint v_356;
-    bool v_357;
-    bool sc_12;
-    bool v_358;
-    uint v_359;
-    bool v_360;
-    bool sc_13;
-    uint v_361;
-    uint q_3;
-    uint v_362;
-    uint v_363;
-    uint v_364;
-    uint v_365;
-    uint v_366;
-    bool v_367;
-    uint v_368;
-    uint FloatToHalf_ret_2;
-    bool v_369;
-    uint v_370;
-    bool v_371;
-    uint v_372;
-    bool v_373;
-    uint v_374;
-    uint v_375;
-    uint v_376;
-    uint v_377;
-    uint v_378;
-    uint v_379;
-    uint v_380;
-    uint v_381;
-    uint v_382;
-    uint v_383;
-    uint v_384;
-    bool v_385;
-    bool sc_14;
-    bool v_386;
-    uint v_387;
-    bool v_388;
-    bool sc_15;
-    uint v_389;
-    uint q_4;
-    uint v_390;
-    uint v_391;
-    uint v_392;
-    uint v_393;
-    uint v_394;
-    uint v_395;
-    uint v_396;
-    bool v_397;
-    bool sc_16;
-    bool v_398;
-    uint v_399;
-    bool v_400;
-    bool sc_17;
-    uint v_401;
-    uint q_5;
-    uint v_402;
-    uint v_403;
-    uint v_404;
-    uint v_405;
-    uint v_406;
     v_1 = array<float, 80>{0.33333334f, 0.2f, 0.14285715f, 0.11111111f, 0.09090909f, 0.07692308f, 0.06666667f, 0.05882353f, 0.05263158f, 0.04761905f, 0.04347826f, 0.04f, 0.037037037f, 0.03448276f, 0.032258064f, 0.030303031f, 0.028571429f, 0.027027028f, 0.025641026f, 0.024390243f, 0.023255814f, 0.022222223f, 0.021276595f, 0.020408163f, 0.019607844f, 0.018867925f, 0.018181818f, 0.01754386f, 0.016949153f, 0.016393442f, 0.015873017f, 0.015384615f, 0.014925373f, 0.014492754f, 0.014084507f, 0.01369863f, 0.013333334f, 0.012987013f, 0.012658228f, 0.012345679f, 0.012048192f, 0.011764706f, 0.011494253f, 0.011235955f, 0.010989011f, 0.010752688f, 0.010526316f, 0.010309278f, 0.01010101f, 0.00990099f, 0.009708738f, 0.00952381f, 0.009345794f, 0.0091743115f, 0.009009009f, 0.0088495575f, 0.008695652f, 0.008547009f, 0.008403362f, 0.008264462f, 0.008130081f, 0.008f, 0.007874016f, 0.007751938f, 0.007633588f, 0.007518797f, 0.0074074073f, 0.00729927f, 0.007194245f, 0.0070921984f, 0.006993007f, 0.0068965517f, 0.006802721f, 0.0067114094f, 0.0066225166f, 0.006535948f, 0.006451613f, 0.006369427f, 0.006289308f, 0.0062111802f};
     kErfInv = v_1;
     v_2 = AttnSimdF16_gid;
@@ -914,372 +841,235 @@ kernel void AttnSimdF16(
                     }
                     v_155 = pass == 1u;
                     if (v_155) {
-                        while (true) {
-                            while (true) {
-                                v_156 = as_type<uint>(p_3);
-                                v_157 = v_156 >> 16u;
-                                v_158 = v_157 & 32768u;
-                                v_159 = v_156 & 2147483647u;
-                                v_160 = v_159 > 2139095040u;
-                                if (v_160) {
-                                    v_161 = v_158 | 32256u;
-                                    FloatToHalf_ret = v_161;
-                                    break;
-                                }
-                                v_162 = v_159 >= 1199566848u;
-                                if (v_162) {
-                                    v_163 = v_158 | 31744u;
-                                    FloatToHalf_ret = v_163;
-                                    break;
-                                }
-                                v_164 = v_159 < 855638017u;
-                                if (v_164) {
-                                    FloatToHalf_ret = v_158;
-                                    break;
-                                }
-                                v_165 = v_159 >> 23u;
-                                v_166 = v_165 < 113u;
-                                if (v_166) {
-                                    v_167 = v_159 & 8388607u;
-                                    v_168 = v_167 | 8388608u;
-                                    v_169 = 126u - v_165;
-                                    v_170 = v_169 & 31u;
-                                    v_171 = v_168 >> ((v_170 & 31u));
-                                    v_172 = 1u << ((v_170 & 31u));
-                                    v_173 = v_172 - 1u;
-                                    v_174 = v_168 & v_173;
-                                    v_175 = v_169 - 1u;
-                                    v_176 = v_175 & 31u;
-                                    v_177 = 1u << ((v_176 & 31u));
-                                    v_178 = v_174 > v_177;
-                                    if (v_178) {
-                                        sc_3 = v_178;
-                                    } else {
-                                        v_179 = v_174 == v_177;
-                                        if (v_179) {
-                                            v_180 = v_171 & 1u;
-                                            v_181 = v_180 != 0u;
-                                            sc_4 = v_181;
-                                        } else {
-                                            sc_4 = v_179;
-                                        }
-                                        sc_3 = sc_4;
-                                    }
-                                    if (sc_3) {
-                                        v_182 = v_171 + 1u;
-                                        q = v_182;
-                                    } else {
-                                        q = v_171;
-                                    }
-                                    v_183 = v_158 | q;
-                                    FloatToHalf_ret = v_183;
-                                    break;
-                                }
-                                v_184 = v_159 & 8388607u;
-                                v_185 = v_165 - 112u;
-                                v_186 = v_185 << 10u;
-                                v_187 = v_184 >> 13u;
-                                v_188 = v_186 | v_187;
-                                v_189 = v_184 & 8191u;
-                                v_190 = v_189 > 4096u;
-                                if (v_190) {
-                                    sc_5 = v_190;
-                                } else {
-                                    v_191 = v_189 == 4096u;
-                                    if (v_191) {
-                                        v_192 = v_188 & 1u;
-                                        v_193 = v_192 != 0u;
-                                        sc_6 = v_193;
-                                    } else {
-                                        sc_6 = v_191;
-                                    }
-                                    sc_5 = sc_6;
-                                }
-                                if (sc_5) {
-                                    v_194 = v_188 + 1u;
-                                    q_1 = v_194;
-                                } else {
-                                    q_1 = v_188;
-                                }
-                                v_195 = v_158 | q_1;
-                                FloatToHalf_ret = v_195;
-                                break;
-                            }
-                            break;
-                        }
-                        v_196 = float2(as_type<half2>(FloatToHalf_ret));
-                        v_197 = v_196.x;
-                        v_198 = half(v_197);
-                        v_199 = v_39 * 24u;
-                        v_200 = v_199 + j;
-                        Ps[v_200] = v_198;
-                        while (true) {
-                            while (true) {
-                                v_201 = FloatToHalf_ret & 32768u;
-                                v_202 = v_201 << 16u;
-                                v_203 = FloatToHalf_ret >> 10u;
-                                v_204 = v_203 & 31u;
-                                v_205 = FloatToHalf_ret & 1023u;
-                                v_206 = v_204 == 31u;
-                                if (v_206) {
-                                    v_207 = v_202 | 2139095040u;
-                                    v_208 = v_205 << 13u;
-                                    v_209 = v_207 | v_208;
-                                    v_210 = as_type<float>(v_209);
-                                    HalfToFloat_ret = v_210;
-                                    break;
-                                }
-                                v_211 = v_204 == 0u;
-                                if (v_211) {
-                                    v_212 = v_205 == 0u;
-                                    if (v_212) {
-                                        v_213 = as_type<float>(v_202);
-                                        HalfToFloat_ret = v_213;
-                                        break;
-                                    }
-                                    v_214 = float(v_205);
-                                    v_215 = v_214 * (5.9604645e-08f);
-                                    v_216 = as_type<uint>(v_215);
-                                    v_217 = v_216 | v_202;
-                                    v_218 = as_type<float>(v_217);
-                                    HalfToFloat_ret = v_218;
-                                    break;
-                                }
-                                v_219 = v_204 + 112u;
-                                v_220 = v_219 << 23u;
-                                v_221 = v_202 | v_220;
-                                v_222 = v_205 << 13u;
-                                v_223 = v_221 | v_222;
-                                v_224 = as_type<float>(v_223);
-                                HalfToFloat_ret = v_224;
-                                break;
-                            }
-                            break;
-                        }
-                        v_225 = lsum_2 + HalfToFloat_ret;
-                        lsum_3 = v_225;
+                        v_156 = half(p_3);
+                        v_157 = v_39 * 24u;
+                        v_158 = v_157 + j;
+                        Ps[v_158] = v_156;
+                        v_159 = float(v_156);
+                        v_160 = lsum_2 + v_159;
+                        lsum_3 = v_160;
                     } else {
                         lsum_3 = lsum_2;
                     }
-                    v_226 = j + 2u;
+                    v_161 = j + 2u;
                     rowMax_2 = rowMax_6;
                     bad_2 = bad_4;
                     lsum_2 = lsum_3;
-                    j = v_226;
+                    j = v_161;
                 }
-                v_227 = pass == 1u;
-                if (v_227) {
+                v_162 = pass == 1u;
+                if (v_162) {
                     threadgroup_barrier(mem_flags::mem_threadgroup);
                     pa = coopZero_CoopMatrix_half_16x16_A();
                     for (uint i17 = 0; i17 < 2; i17++) {
                         for (uint j18 = 0; j18 < 2; j18++) {
-                            simdgroup_load(v_228.t[i17 * 2 + j18], &(Ps[v_125]) + (i17 * 8) * 24u + j18 * 8, ulong(24u));
+                            simdgroup_load(v_163.t[i17 * 2 + j18], &(Ps[v_125]) + (i17 * 8) * 24u + j18 * 8, ulong(24u));
                         }
                     }
-                    pa = v_228;
+                    pa = v_163;
                     v = coopZero_CoopMatrix_half_16x16_B();
-                    v_229 = ap.vrs;
-                    v_230 = v_110 * v_229;
-                    v_231 = v_71 + v_230;
+                    v_164 = ap.vrs;
+                    v_165 = v_110 * v_164;
+                    v_166 = v_71 + v_165;
                     for (uint i19 = 0; i19 < 2; i19++) {
                         for (uint j20 = 0; j20 < 2; j20++) {
-                            simdgroup_load(v_232.t[i19 * 2 + j20], &(AV.data[v_231]) + (i19 * 8) * v_229 + j20 * 8, ulong(v_229));
+                            simdgroup_load(v_167.t[i19 * 2 + j20], &(AV.data[v_166]) + (i19 * 8) * v_164 + j20 * 8, ulong(v_164));
                         }
                     }
-                    v = v_232;
-                    v_233 = pa;
-                    v_234 = v;
-                    v_235 = o0;
+                    v = v_167;
+                    v_168 = pa;
+                    v_169 = v;
+                    v_170 = o0;
                     for (uint i21 = 0; i21 < 2; i21++) {
                         for (uint j22 = 0; j22 < 2; j22++) {
-                            auto acc = v_235.t[i21 * 2 + j22];
-                            for (uint k23 = 0; k23 < 2; k23++) simdgroup_multiply_accumulate(acc, v_233.t[i21 * 2 + k23], v_234.t[k23 * 2 + j22], acc);
-                            v_236.t[i21 * 2 + j22] = acc;
+                            auto acc = v_170.t[i21 * 2 + j22];
+                            for (uint k23 = 0; k23 < 2; k23++) simdgroup_multiply_accumulate(acc, v_168.t[i21 * 2 + k23], v_169.t[k23 * 2 + j22], acc);
+                            v_171.t[i21 * 2 + j22] = acc;
                         }
                     }
-                    o0 = v_236;
-                    v_237 = v_231 + 16u;
+                    o0 = v_171;
+                    v_172 = v_166 + 16u;
                     for (uint i24 = 0; i24 < 2; i24++) {
                         for (uint j25 = 0; j25 < 2; j25++) {
-                            simdgroup_load(v_238.t[i24 * 2 + j25], &(AV.data[v_237]) + (i24 * 8) * v_229 + j25 * 8, ulong(v_229));
+                            simdgroup_load(v_173.t[i24 * 2 + j25], &(AV.data[v_172]) + (i24 * 8) * v_164 + j25 * 8, ulong(v_164));
                         }
                     }
-                    v = v_238;
-                    v_239 = pa;
-                    v_240 = v;
-                    v_241 = o1;
+                    v = v_173;
+                    v_174 = pa;
+                    v_175 = v;
+                    v_176 = o1;
                     for (uint i26 = 0; i26 < 2; i26++) {
                         for (uint j27 = 0; j27 < 2; j27++) {
-                            auto acc = v_241.t[i26 * 2 + j27];
-                            for (uint k28 = 0; k28 < 2; k28++) simdgroup_multiply_accumulate(acc, v_239.t[i26 * 2 + k28], v_240.t[k28 * 2 + j27], acc);
-                            v_242.t[i26 * 2 + j27] = acc;
+                            auto acc = v_176.t[i26 * 2 + j27];
+                            for (uint k28 = 0; k28 < 2; k28++) simdgroup_multiply_accumulate(acc, v_174.t[i26 * 2 + k28], v_175.t[k28 * 2 + j27], acc);
+                            v_177.t[i26 * 2 + j27] = acc;
                         }
                     }
-                    o1 = v_242;
+                    o1 = v_177;
                 }
                 threadgroup_barrier(mem_flags::mem_threadgroup);
-                v_243 = kt + 16u;
+                v_178 = kt + 16u;
                 rowMax_1 = rowMax_2;
                 bad_1 = bad_2;
                 lsum_1 = lsum_2;
-                kt = v_243;
+                kt = v_178;
             }
-            v_244 = pass == 0u;
-            if (v_244) {
-                v_245 = v_35 ^ 16u;
-                v_246 = simd_shuffle(rowMax_1, ushort(v_245));
-                v_247 = max(rowMax_1, v_246);
+            v_179 = pass == 0u;
+            if (v_179) {
+                v_180 = v_35 ^ 16u;
+                v_181 = simd_shuffle(rowMax_1, ushort(v_180));
+                v_182 = max(rowMax_1, v_181);
                 if (bad_1) {
                     cond = 1u;
                 } else {
                     cond = 0u;
                 }
-                v_248 = simd_shuffle(cond, ushort(v_245));
+                v_183 = simd_shuffle(cond, ushort(v_180));
                 if (bad_1) {
-                    sc_7 = bad_1;
+                    sc_3 = bad_1;
                 } else {
-                    v_249 = v_248 != 0u;
-                    sc_7 = v_249;
+                    v_184 = v_183 != 0u;
+                    sc_3 = v_184;
                 }
-                v_250 = as_type<uint>(v_247);
-                v_251 = v_250 == 4286578688u;
-                if (v_251) {
-                    sc_8 = v_251;
+                v_185 = as_type<uint>(v_182);
+                v_186 = v_185 == 4286578688u;
+                if (v_186) {
+                    sc_4 = v_186;
                 } else {
-                    sc_8 = sc_7;
+                    sc_4 = sc_3;
                 }
-                if (sc_8) {
+                if (sc_4) {
                     rowMax_7 = 0.0f;
                 } else {
-                    rowMax_7 = v_247;
+                    rowMax_7 = v_182;
                 }
                 rowMax_8 = rowMax_7;
-                bad_5 = sc_7;
+                bad_5 = sc_3;
             } else {
                 rowMax_8 = rowMax_1;
                 bad_5 = bad_1;
             }
-            v_252 = pass + 1u;
+            v_187 = pass + 1u;
             rowMax = rowMax_8;
             bad = bad_5;
             lsum = lsum_1;
-            pass = v_252;
+            pass = v_187;
         }
-        v_253 = v_35 ^ 16u;
-        v_254 = simd_shuffle(lsum, ushort(v_253));
-        v_255 = lsum + v_254;
-        v_256 = ap.oo;
-        v_257 = ap.obs;
-        v_258 = v_20 * v_257;
-        v_259 = v_256 + v_258;
-        v_260 = ap.ohs;
-        v_261 = v_17 * v_260;
-        v_262 = v_259 + v_261;
-        v_263 = ap.ors;
-        v_264 = v_44 * v_263;
-        v_265 = v_262 + v_264;
-        v_266 = v_21 * v_19;
-        v_267 = v_266 * v_16;
-        v_268 = v_20 * v_16;
-        v_269 = v_267 + v_268;
-        v_270 = v_269 + v_17;
-        v_271 = v_270 * v_10;
-        v_272 = v_271 + v_44;
-        v_273 = ap.hd;
-        v_274 = v_273 + 2u;
-        v_275 = v_272 * v_274;
-        v_276 = v_24 > 1u;
-        if (v_276) {
-            v_277 = v_37 == 0u;
-            sc_9 = v_277;
+        v_188 = v_35 ^ 16u;
+        v_189 = simd_shuffle(lsum, ushort(v_188));
+        v_190 = lsum + v_189;
+        v_191 = ap.oo;
+        v_192 = ap.obs;
+        v_193 = v_20 * v_192;
+        v_194 = v_191 + v_193;
+        v_195 = ap.ohs;
+        v_196 = v_17 * v_195;
+        v_197 = v_194 + v_196;
+        v_198 = ap.ors;
+        v_199 = v_44 * v_198;
+        v_200 = v_197 + v_199;
+        v_201 = v_21 * v_19;
+        v_202 = v_201 * v_16;
+        v_203 = v_20 * v_16;
+        v_204 = v_202 + v_203;
+        v_205 = v_204 + v_17;
+        v_206 = v_205 * v_10;
+        v_207 = v_206 + v_44;
+        v_208 = ap.hd;
+        v_209 = v_208 + 2u;
+        v_210 = v_207 * v_209;
+        v_211 = v_24 > 1u;
+        if (v_211) {
+            v_212 = v_37 == 0u;
+            sc_5 = v_212;
         } else {
-            sc_9 = v_276;
+            sc_5 = v_211;
         }
-        if (sc_9) {
+        if (sc_5) {
             if (bad) {
                 cond_1 = as_type<float>(2143289344u);
             } else {
-                v_278 = v_255 == 0.0f;
-                if (v_278) {
+                v_213 = v_190 == 0.0f;
+                if (v_213) {
                     cond_2 = as_type<float>(4286578688u);
                 } else {
                     cond_2 = rowMax;
                 }
                 cond_1 = cond_2;
             }
-            v_279 = v_275 * 4u;
-            v_280 = v_279 >> 2u;
-            v_281 = as_type<uint>(cond_1);
-            AS.data[v_280] = v_281;
-            v_282 = v_275 + 1u;
-            v_283 = v_282 * 4u;
-            v_284 = v_283 >> 2u;
-            v_285 = as_type<uint>(v_255);
-            AS.data[v_284] = v_285;
+            v_214 = v_210 * 4u;
+            v_215 = v_214 >> 2u;
+            v_216 = as_type<uint>(cond_1);
+            AS.data[v_215] = v_216;
+            v_217 = v_210 + 1u;
+            v_218 = v_217 * 4u;
+            v_219 = v_218 >> 2u;
+            v_220 = as_type<uint>(v_190);
+            AS.data[v_219] = v_220;
         }
         n = 0u;
         while (true) {
-            v_286 = n < 2u;
-            if (!(v_286)) {
+            v_221 = n < 2u;
+            if (!(v_221)) {
                 break;
             }
-            v_287 = n == 0u;
-            if (v_287) {
-                v_288 = v_34 * 256u;
-                v_289 = o0;
+            v_222 = n == 0u;
+            if (v_222) {
+                v_223 = v_34 * 256u;
+                v_224 = o0;
                 for (uint i29 = 0; i29 < 2; i29++) {
                     for (uint j30 = 0; j30 < 2; j30++) {
-                        simdgroup_store(v_289.t[i29 * 2 + j30], &(Os[v_288]) + (i29 * 8) * 16u + j30 * 8, ulong(16u));
+                        simdgroup_store(v_224.t[i29 * 2 + j30], &(Os[v_223]) + (i29 * 8) * 16u + j30 * 8, ulong(16u));
                     }
                 }
             }
-            v_290 = n == 1u;
-            if (v_290) {
-                v_291 = v_34 * 256u;
-                v_292 = o1;
+            v_225 = n == 1u;
+            if (v_225) {
+                v_226 = v_34 * 256u;
+                v_227 = o1;
                 for (uint i31 = 0; i31 < 2; i31++) {
                     for (uint j32 = 0; j32 < 2; j32++) {
-                        simdgroup_store(v_292.t[i31 * 2 + j32], &(Os[v_291]) + (i31 * 8) * 16u + j32 * 8, ulong(16u));
+                        simdgroup_store(v_227.t[i31 * 2 + j32], &(Os[v_226]) + (i31 * 8) * 16u + j32 * 8, ulong(16u));
                     }
                 }
             }
             threadgroup_barrier(mem_flags::mem_threadgroup);
             e = 0u;
             while (true) {
-                v_293 = e < 8u;
-                if (!(v_293)) {
+                v_228 = e < 8u;
+                if (!(v_228)) {
                     break;
                 }
-                v_294 = n * 16u;
-                v_295 = v_37 * 8u;
-                v_296 = v_294 + v_295;
-                v_297 = v_296 + e;
-                v_298 = v_34 * 256u;
-                v_299 = v_36 * 16u;
-                v_300 = v_298 + v_299;
-                v_301 = v_300 + v_295;
-                v_302 = v_301 + e;
-                v_303 = Os[v_302];
-                v_304 = v_302 + 1u;
-                v_305 = Os[v_304];
-                if (v_276) {
-                    v_306 = v_275 + 2u;
-                    v_307 = v_306 + v_297;
-                    v_308 = v_307 * 4u;
-                    v_309 = v_308 >> 2u;
-                    v_310 = as_type<uint>(v_303);
-                    AS.data[v_309] = v_310;
-                    v_311 = v_307 + 1u;
-                    v_312 = v_311 * 4u;
-                    v_313 = v_312 >> 2u;
-                    v_314 = as_type<uint>(v_305);
-                    AS.data[v_313] = v_314;
+                v_229 = n * 16u;
+                v_230 = v_37 * 8u;
+                v_231 = v_229 + v_230;
+                v_232 = v_231 + e;
+                v_233 = v_34 * 256u;
+                v_234 = v_36 * 16u;
+                v_235 = v_233 + v_234;
+                v_236 = v_235 + v_230;
+                v_237 = v_236 + e;
+                v_238 = Os[v_237];
+                v_239 = v_237 + 1u;
+                v_240 = Os[v_239];
+                if (v_211) {
+                    v_241 = v_210 + 2u;
+                    v_242 = v_241 + v_232;
+                    v_243 = v_242 * 4u;
+                    v_244 = v_243 >> 2u;
+                    v_245 = as_type<uint>(v_238);
+                    AS.data[v_244] = v_245;
+                    v_246 = v_242 + 1u;
+                    v_247 = v_246 * 4u;
+                    v_248 = v_247 >> 2u;
+                    v_249 = as_type<uint>(v_240);
+                    AS.data[v_248] = v_249;
                 } else {
                     if (bad) {
                         cond_3 = as_type<float>(2143289344u);
                     } else {
-                        v_315 = v_255 == 0.0f;
-                        if (v_315) {
+                        v_250 = v_190 == 0.0f;
+                        if (v_250) {
                             if (v_33) {
                                 cond_4 = 0.0f;
                             } else {
@@ -1287,16 +1077,16 @@ kernel void AttnSimdF16(
                             }
                             cond_5 = cond_4;
                         } else {
-                            v_316 = v_303 / v_255;
-                            cond_5 = v_316;
+                            v_251 = v_238 / v_190;
+                            cond_5 = v_251;
                         }
                         cond_3 = cond_5;
                     }
                     if (bad) {
                         cond_6 = as_type<float>(2143289344u);
                     } else {
-                        v_317 = v_255 == 0.0f;
-                        if (v_317) {
+                        v_252 = v_190 == 0.0f;
+                        if (v_252) {
                             if (v_33) {
                                 cond_7 = 0.0f;
                             } else {
@@ -1304,211 +1094,211 @@ kernel void AttnSimdF16(
                             }
                             cond_8 = cond_7;
                         } else {
-                            v_318 = v_305 / v_255;
-                            cond_8 = v_318;
+                            v_253 = v_240 / v_190;
+                            cond_8 = v_253;
                         }
                         cond_6 = cond_8;
                     }
-                    v_319 = v_265 + v_297;
-                    v_320 = v_319 >> 1u;
-                    v_321 = v_320 * 4u;
-                    v_322 = v_321 >> 2u;
+                    v_254 = v_200 + v_232;
+                    v_255 = v_254 >> 1u;
+                    v_256 = v_255 * 4u;
+                    v_257 = v_256 >> 2u;
                     while (true) {
                         while (true) {
-                            v_323 = as_type<uint>(cond_3);
-                            v_324 = v_323 >> 16u;
-                            v_325 = v_324 & 32768u;
-                            v_326 = v_323 & 2147483647u;
-                            v_327 = v_326 > 2139095040u;
-                            if (v_327) {
-                                v_328 = v_325 | 32256u;
-                                FloatToHalf_ret_1 = v_328;
+                            v_258 = as_type<uint>(cond_3);
+                            v_259 = v_258 >> 16u;
+                            v_260 = v_259 & 32768u;
+                            v_261 = v_258 & 2147483647u;
+                            v_262 = v_261 > 2139095040u;
+                            if (v_262) {
+                                v_263 = v_260 | 32256u;
+                                FloatToHalf_ret = v_263;
                                 break;
                             }
-                            v_329 = v_326 >= 1199566848u;
-                            if (v_329) {
-                                v_330 = v_325 | 31744u;
-                                FloatToHalf_ret_1 = v_330;
+                            v_264 = v_261 >= 1199566848u;
+                            if (v_264) {
+                                v_265 = v_260 | 31744u;
+                                FloatToHalf_ret = v_265;
                                 break;
                             }
-                            v_331 = v_326 < 855638017u;
-                            if (v_331) {
-                                FloatToHalf_ret_1 = v_325;
+                            v_266 = v_261 < 855638017u;
+                            if (v_266) {
+                                FloatToHalf_ret = v_260;
                                 break;
                             }
-                            v_332 = v_326 >> 23u;
-                            v_333 = v_332 < 113u;
-                            if (v_333) {
-                                v_334 = v_326 & 8388607u;
-                                v_335 = v_334 | 8388608u;
-                                v_336 = 126u - v_332;
-                                v_337 = v_336 & 31u;
-                                v_338 = v_335 >> ((v_337 & 31u));
-                                v_339 = 1u << ((v_337 & 31u));
-                                v_340 = v_339 - 1u;
-                                v_341 = v_335 & v_340;
-                                v_342 = v_336 - 1u;
-                                v_343 = v_342 & 31u;
-                                v_344 = 1u << ((v_343 & 31u));
-                                v_345 = v_341 > v_344;
-                                if (v_345) {
-                                    sc_10 = v_345;
+                            v_267 = v_261 >> 23u;
+                            v_268 = v_267 < 113u;
+                            if (v_268) {
+                                v_269 = v_261 & 8388607u;
+                                v_270 = v_269 | 8388608u;
+                                v_271 = 126u - v_267;
+                                v_272 = v_271 & 31u;
+                                v_273 = v_270 >> ((v_272 & 31u));
+                                v_274 = 1u << ((v_272 & 31u));
+                                v_275 = v_274 - 1u;
+                                v_276 = v_270 & v_275;
+                                v_277 = v_271 - 1u;
+                                v_278 = v_277 & 31u;
+                                v_279 = 1u << ((v_278 & 31u));
+                                v_280 = v_276 > v_279;
+                                if (v_280) {
+                                    sc_6 = v_280;
                                 } else {
-                                    v_346 = v_341 == v_344;
-                                    if (v_346) {
-                                        v_347 = v_338 & 1u;
-                                        v_348 = v_347 != 0u;
-                                        sc_11 = v_348;
+                                    v_281 = v_276 == v_279;
+                                    if (v_281) {
+                                        v_282 = v_273 & 1u;
+                                        v_283 = v_282 != 0u;
+                                        sc_7 = v_283;
                                     } else {
-                                        sc_11 = v_346;
+                                        sc_7 = v_281;
+                                    }
+                                    sc_6 = sc_7;
+                                }
+                                if (sc_6) {
+                                    v_284 = v_273 + 1u;
+                                    q = v_284;
+                                } else {
+                                    q = v_273;
+                                }
+                                v_285 = v_260 | q;
+                                FloatToHalf_ret = v_285;
+                                break;
+                            }
+                            v_286 = v_261 & 8388607u;
+                            v_287 = v_267 - 112u;
+                            v_288 = v_287 << 10u;
+                            v_289 = v_286 >> 13u;
+                            v_290 = v_288 | v_289;
+                            v_291 = v_286 & 8191u;
+                            v_292 = v_291 > 4096u;
+                            if (v_292) {
+                                sc_8 = v_292;
+                            } else {
+                                v_293 = v_291 == 4096u;
+                                if (v_293) {
+                                    v_294 = v_290 & 1u;
+                                    v_295 = v_294 != 0u;
+                                    sc_9 = v_295;
+                                } else {
+                                    sc_9 = v_293;
+                                }
+                                sc_8 = sc_9;
+                            }
+                            if (sc_8) {
+                                v_296 = v_290 + 1u;
+                                q_1 = v_296;
+                            } else {
+                                q_1 = v_290;
+                            }
+                            v_297 = v_260 | q_1;
+                            FloatToHalf_ret = v_297;
+                            break;
+                        }
+                        break;
+                    }
+                    while (true) {
+                        while (true) {
+                            v_298 = as_type<uint>(cond_6);
+                            v_299 = v_298 >> 16u;
+                            v_300 = v_299 & 32768u;
+                            v_301 = v_298 & 2147483647u;
+                            v_302 = v_301 > 2139095040u;
+                            if (v_302) {
+                                v_303 = v_300 | 32256u;
+                                FloatToHalf_ret_1 = v_303;
+                                break;
+                            }
+                            v_304 = v_301 >= 1199566848u;
+                            if (v_304) {
+                                v_305 = v_300 | 31744u;
+                                FloatToHalf_ret_1 = v_305;
+                                break;
+                            }
+                            v_306 = v_301 < 855638017u;
+                            if (v_306) {
+                                FloatToHalf_ret_1 = v_300;
+                                break;
+                            }
+                            v_307 = v_301 >> 23u;
+                            v_308 = v_307 < 113u;
+                            if (v_308) {
+                                v_309 = v_301 & 8388607u;
+                                v_310 = v_309 | 8388608u;
+                                v_311 = 126u - v_307;
+                                v_312 = v_311 & 31u;
+                                v_313 = v_310 >> ((v_312 & 31u));
+                                v_314 = 1u << ((v_312 & 31u));
+                                v_315 = v_314 - 1u;
+                                v_316 = v_310 & v_315;
+                                v_317 = v_311 - 1u;
+                                v_318 = v_317 & 31u;
+                                v_319 = 1u << ((v_318 & 31u));
+                                v_320 = v_316 > v_319;
+                                if (v_320) {
+                                    sc_10 = v_320;
+                                } else {
+                                    v_321 = v_316 == v_319;
+                                    if (v_321) {
+                                        v_322 = v_313 & 1u;
+                                        v_323 = v_322 != 0u;
+                                        sc_11 = v_323;
+                                    } else {
+                                        sc_11 = v_321;
                                     }
                                     sc_10 = sc_11;
                                 }
                                 if (sc_10) {
-                                    v_349 = v_338 + 1u;
-                                    q_2 = v_349;
+                                    v_324 = v_313 + 1u;
+                                    q_2 = v_324;
                                 } else {
-                                    q_2 = v_338;
+                                    q_2 = v_313;
                                 }
-                                v_350 = v_325 | q_2;
-                                FloatToHalf_ret_1 = v_350;
+                                v_325 = v_300 | q_2;
+                                FloatToHalf_ret_1 = v_325;
                                 break;
                             }
-                            v_351 = v_326 & 8388607u;
-                            v_352 = v_332 - 112u;
-                            v_353 = v_352 << 10u;
-                            v_354 = v_351 >> 13u;
-                            v_355 = v_353 | v_354;
-                            v_356 = v_351 & 8191u;
-                            v_357 = v_356 > 4096u;
-                            if (v_357) {
-                                sc_12 = v_357;
+                            v_326 = v_301 & 8388607u;
+                            v_327 = v_307 - 112u;
+                            v_328 = v_327 << 10u;
+                            v_329 = v_326 >> 13u;
+                            v_330 = v_328 | v_329;
+                            v_331 = v_326 & 8191u;
+                            v_332 = v_331 > 4096u;
+                            if (v_332) {
+                                sc_12 = v_332;
                             } else {
-                                v_358 = v_356 == 4096u;
-                                if (v_358) {
-                                    v_359 = v_355 & 1u;
-                                    v_360 = v_359 != 0u;
-                                    sc_13 = v_360;
+                                v_333 = v_331 == 4096u;
+                                if (v_333) {
+                                    v_334 = v_330 & 1u;
+                                    v_335 = v_334 != 0u;
+                                    sc_13 = v_335;
                                 } else {
-                                    sc_13 = v_358;
+                                    sc_13 = v_333;
                                 }
                                 sc_12 = sc_13;
                             }
                             if (sc_12) {
-                                v_361 = v_355 + 1u;
-                                q_3 = v_361;
+                                v_336 = v_330 + 1u;
+                                q_3 = v_336;
                             } else {
-                                q_3 = v_355;
+                                q_3 = v_330;
                             }
-                            v_362 = v_325 | q_3;
-                            FloatToHalf_ret_1 = v_362;
+                            v_337 = v_300 | q_3;
+                            FloatToHalf_ret_1 = v_337;
                             break;
                         }
                         break;
                     }
-                    while (true) {
-                        while (true) {
-                            v_363 = as_type<uint>(cond_6);
-                            v_364 = v_363 >> 16u;
-                            v_365 = v_364 & 32768u;
-                            v_366 = v_363 & 2147483647u;
-                            v_367 = v_366 > 2139095040u;
-                            if (v_367) {
-                                v_368 = v_365 | 32256u;
-                                FloatToHalf_ret_2 = v_368;
-                                break;
-                            }
-                            v_369 = v_366 >= 1199566848u;
-                            if (v_369) {
-                                v_370 = v_365 | 31744u;
-                                FloatToHalf_ret_2 = v_370;
-                                break;
-                            }
-                            v_371 = v_366 < 855638017u;
-                            if (v_371) {
-                                FloatToHalf_ret_2 = v_365;
-                                break;
-                            }
-                            v_372 = v_366 >> 23u;
-                            v_373 = v_372 < 113u;
-                            if (v_373) {
-                                v_374 = v_366 & 8388607u;
-                                v_375 = v_374 | 8388608u;
-                                v_376 = 126u - v_372;
-                                v_377 = v_376 & 31u;
-                                v_378 = v_375 >> ((v_377 & 31u));
-                                v_379 = 1u << ((v_377 & 31u));
-                                v_380 = v_379 - 1u;
-                                v_381 = v_375 & v_380;
-                                v_382 = v_376 - 1u;
-                                v_383 = v_382 & 31u;
-                                v_384 = 1u << ((v_383 & 31u));
-                                v_385 = v_381 > v_384;
-                                if (v_385) {
-                                    sc_14 = v_385;
-                                } else {
-                                    v_386 = v_381 == v_384;
-                                    if (v_386) {
-                                        v_387 = v_378 & 1u;
-                                        v_388 = v_387 != 0u;
-                                        sc_15 = v_388;
-                                    } else {
-                                        sc_15 = v_386;
-                                    }
-                                    sc_14 = sc_15;
-                                }
-                                if (sc_14) {
-                                    v_389 = v_378 + 1u;
-                                    q_4 = v_389;
-                                } else {
-                                    q_4 = v_378;
-                                }
-                                v_390 = v_365 | q_4;
-                                FloatToHalf_ret_2 = v_390;
-                                break;
-                            }
-                            v_391 = v_366 & 8388607u;
-                            v_392 = v_372 - 112u;
-                            v_393 = v_392 << 10u;
-                            v_394 = v_391 >> 13u;
-                            v_395 = v_393 | v_394;
-                            v_396 = v_391 & 8191u;
-                            v_397 = v_396 > 4096u;
-                            if (v_397) {
-                                sc_16 = v_397;
-                            } else {
-                                v_398 = v_396 == 4096u;
-                                if (v_398) {
-                                    v_399 = v_395 & 1u;
-                                    v_400 = v_399 != 0u;
-                                    sc_17 = v_400;
-                                } else {
-                                    sc_17 = v_398;
-                                }
-                                sc_16 = sc_17;
-                            }
-                            if (sc_16) {
-                                v_401 = v_395 + 1u;
-                                q_5 = v_401;
-                            } else {
-                                q_5 = v_395;
-                            }
-                            v_402 = v_365 | q_5;
-                            FloatToHalf_ret_2 = v_402;
-                            break;
-                        }
-                        break;
-                    }
-                    v_403 = FloatToHalf_ret_2 << 16u;
-                    v_404 = FloatToHalf_ret_1 | v_403;
-                    AO.data[v_322] = v_404;
+                    v_338 = FloatToHalf_ret_1 << 16u;
+                    v_339 = FloatToHalf_ret | v_338;
+                    AO.data[v_257] = v_339;
                 }
-                v_405 = e + 2u;
-                e = v_405;
+                v_340 = e + 2u;
+                e = v_340;
             }
             threadgroup_barrier(mem_flags::mem_threadgroup);
-            v_406 = n + 1u;
-            n = v_406;
+            v_341 = n + 1u;
+            n = v_341;
         }
         break;
     }
