@@ -557,9 +557,9 @@ func (r *Recurrent) Encode(enc *onegpu.Encoder, p RecurrentProblem, ops Recurren
 		}
 		w.u32(uint32(ops.R.Offset), uint32(ops.B.Offset), uint32(ops.P.Offset), uint32(ops.SequenceLens.Offset), uint32(xw.Offset), uint32(st.Offset), gx)
 		entry := shaders.RcStepRcStep
-		if r.e.dev.Backend() == "metal" {
-			// Four consecutive k per lane turn: the lanes of a row read contiguous 16-byte words, which the Metal
-			// compiler pipelines; the order is as fixed as the portable kernel's, and both modes use it.
+		if be := r.e.dev.Backend(); be == "metal" || be == "vulkan" {
+			// Four consecutive k per lane turn: the lanes of a row read contiguous 16-byte words, which the driver
+			// compilers pipeline; the order is as fixed as the portable kernel's, and both modes use it.
 			entry = shaders.CoopmRcStepRcStep
 			if p.Batch == 1 && et == Float32 && hid%4 == 0 {
 				// One batch row: every load of a block of eight turns is issued before the first product.
