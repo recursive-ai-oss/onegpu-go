@@ -91,3 +91,27 @@ func TestIndirectDrawCountBounded(t *testing.T) {
 		}
 	}
 }
+
+// Counts and instance numbers of an indirect draw multiply: a draw whose product is far over the pass budget must end the
+// submission with a command failure instead of shading for minutes.
+func TestPassVertexBudget(t *testing.T) {
+	d := fzDevice(t)
+	pipe, vb := regTriangleDraw(t, false)
+	tex, err := d.CreateTexture(driver.TextureDesc{Width: 8, Height: 8, Depth: 1, Layers: 1, Mips: 1, Samples: 1, Format: driver.FormatRgba8Unorm, Usage: driver.TextureRenderTarget})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ib := fzBuffer(t, d, 16, fzAllUsage, 0)
+	var rec [16]byte
+	binary.LittleEndian.PutUint32(rec[0:], 12336)
+	binary.LittleEndian.PutUint32(rec[4:], 0x30300002)
+	if err := d.Write(ib, 0, rec[:]); err != nil {
+		t.Fatal(err)
+	}
+	dw := driver.Draw{Pipeline: pipe, Kind: driver.DrawIndirect, Indirect: ib, DrawCount: 1, VertexBuffers: []driver.VertexBufferBinding{{Buffer: vb, Size: vb.size}},
+		Viewport: driver.Viewport{Width: 8, Height: 8, MaxDepth: 1}, Scissor: driver.ScissorRect{Width: 8, Height: 8}}
+	pass := driver.RenderPass{Width: 8, Height: 8, Samples: 1, Colors: []driver.ColorAttachment{{View: driver.TextureView{Texture: tex, Kind: driver.View2D, MipCount: 1, LayerCount: 1}, Load: driver.LoadClear}}, Draws: []driver.Draw{dw}}
+	if err := d.Submit([]driver.Command{pass}); !errors.Is(err, driver.ErrCommandFailed) {
+		t.Fatalf("err = %v, want ErrCommandFailed", err)
+	}
+}

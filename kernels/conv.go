@@ -54,6 +54,9 @@ func (p ConvProblem) geometry(name string) (ConvGeometry, error) {
 	if p.Batch < 1 || p.InChannels < 1 || p.OutChannels < 1 || p.Height < 1 || p.Width < 1 || p.KernelHeight < 1 || p.KernelWidth < 1 || p.StrideH < 1 || p.StrideW < 1 || p.DilationH < 1 || p.DilationW < 1 || p.Groups < 1 {
 		return g, shapeErr(name, "problem", "batch, channels, sizes, kernel, stride, dilation and groups must be positive")
 	}
+	if windowTooLarge(p.KernelHeight, p.KernelWidth, p.DilationH, p.DilationW) {
+		return g, shapeErr(name, "problem", windowTooLargeMsg)
+	}
 	if p.InChannels%p.Groups != 0 || p.OutChannels%p.Groups != 0 {
 		return g, shapeErr(name, "problem", "groups "+itoa(p.Groups)+" must divide the input channels "+itoa(p.InChannels)+" and the output channels "+itoa(p.OutChannels))
 	}
@@ -101,6 +104,9 @@ func (p ConvTransposeProblem) geometry(name string) (ConvGeometry, error) {
 	var g ConvGeometry
 	if p.Batch < 1 || p.InChannels < 1 || p.OutChannels < 1 || p.Height < 1 || p.Width < 1 || p.KernelHeight < 1 || p.KernelWidth < 1 || p.StrideH < 1 || p.StrideW < 1 || p.DilationH < 1 || p.DilationW < 1 || p.Groups < 1 {
 		return g, shapeErr(name, "problem", "batch, channels, sizes, kernel, stride, dilation and groups must be positive")
+	}
+	if windowTooLarge(p.KernelHeight, p.KernelWidth, p.DilationH, p.DilationW) {
+		return g, shapeErr(name, "problem", windowTooLargeMsg)
 	}
 	if p.InChannels%p.Groups != 0 || p.OutChannels%p.Groups != 0 {
 		return g, shapeErr(name, "problem", "groups "+itoa(p.Groups)+" must divide the input channels "+itoa(p.InChannels)+" and the output channels "+itoa(p.OutChannels))
