@@ -154,13 +154,18 @@ func runAttention(t *testing.T, d *onegpu.Device, c attCase, mode kernels.Mode) 
 	if c.elem != kernels.Float32 {
 		oBuf = newBuf(t, d, make([]byte, 2*(n+n%2+2)))
 	}
-	fam, err := kernels.NewAttention(d, kernels.WithAttentionVariant(c.variant))
+	fam, err := kernels.NewAttention(d, mode, kernels.WithAttentionVariant(c.variant))
 	if err != nil {
 		t.Skipf("variant unavailable: %v", err)
 	}
 	defer fam.Close()
-	p := kernels.AttentionProblem{Batch: c.b, Heads: c.h, KVHeads: c.kvh, QLen: c.q, KLen: c.k, HeadDim: c.d, Causal: c.causal, CausalOffset: c.causalOff,
-		Scale: c.scale, Q: lq, K: lk, V: lv, O: lo}
+	p := kernels.AttentionProblem{Batch: c.b, Heads: c.h, KVHeads: c.kvh, QLen: c.q, KLen: c.k, HeadDim: c.d, Causal: c.causal, Q: lq, K: lk, V: lv, O: lo}
+	if c.causalOff != nil {
+		p.CausalOffset, p.HasCausalOffset = *c.causalOff, true
+	}
+	if c.scale != nil {
+		p.Scale, p.HasScale = *c.scale, true
+	}
 	if c.zeroRows {
 		p.MaskedRows = kernels.MaskedZero
 	}
@@ -171,7 +176,7 @@ func runAttention(t *testing.T, d *onegpu.Device, c attCase, mode kernels.Mode) 
 		t.Skip("no bfloat16 matrix hardware")
 	}
 	run(t, d, func(enc *onegpu.Encoder) error {
-		return fam.Encode(enc, p, kernels.AttentionOperands{Type: c.elem, Q: qBuf, K: kBuf, V: vBuf, O: oBuf, Mask: maskBuf, KeyLengths: lenBuf}, mode)
+		return fam.Encode(enc, p, kernels.AttentionOperands{Type: c.elem, Q: qBuf, K: kBuf, V: vBuf, O: oBuf, Mask: maskBuf, KeyLengths: lenBuf})
 	})
 	raw := readBytes(t, d, oBuf)
 	got = make([]float32, n)
@@ -332,7 +337,7 @@ func TestAttentionDeterministicTwoRuns(t *testing.T) {
 
 func TestAttentionScratchAndErrors(t *testing.T) {
 	eachDevice(t, func(t *testing.T, d *onegpu.Device) {
-		fam, err := kernels.NewAttention(d)
+		fam, err := kernels.NewAttention(d, kernels.Fast)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -355,19 +360,19 @@ func TestAttentionScratchAndErrors(t *testing.T) {
 		}
 		ops := kernels.AttentionOperands{Type: kernels.Float32, Q: q, K: kv, V: kv, O: o, Scratch: small}
 		var se *onegpu.ShapeError
-		if err := fam.Encode(enc, p, ops, kernels.Fast); !asShape(err, &se) {
+		if err := fam.Encode(enc, p, ops); !asShape(err, &se) {
 			t.Fatalf("too small a scratch buffer: %v", err)
 		}
 		bad := p
 		bad.HeadDim = 258
 		ops.Scratch = nil
-		if err := fam.Encode(enc, bad, ops, kernels.Fast); !asShape(err, &se) {
+		if err := fam.Encode(enc, bad, ops); !asShape(err, &se) {
 			t.Fatalf("head dimension 258: %v", err)
 		}
 		if enc.ComputePassCount() != 0 {
 			t.Fatalf("a refused call recorded %d passes", enc.ComputePassCount())
 		}
-		if err := fam.Encode(enc, kernels.AttentionProblem{Batch: 1, Heads: 1, QLen: 1, KLen: 1, HeadDim: 64, Q: kernels.AttentionLayout{Offset: 1 << 20, RowStride: 64}}, ops, kernels.Fast); !asShape(err, &se) {
+		if err := fam.Encode(enc, kernels.AttentionProblem{Batch: 1, Heads: 1, QLen: 1, KLen: 1, HeadDim: 64, Q: kernels.AttentionLayout{Offset: 1 << 20, RowStride: 64}}, ops); !asShape(err, &se) {
 			t.Fatalf("offset past the buffer: %v", err)
 		}
 		_ = d.Submit(context.Background(), enc)

@@ -106,7 +106,7 @@ func noiseBuf(b testing.TB, d *onegpu.Device, elem kernels.Type, n int, seed uin
 	return newBuf(b, d, data)
 }
 
-func benchGemm(b *testing.B, elem kernels.Type, size int, mode kernels.Mode, opts ...kernels.Option) {
+func benchGemm(b *testing.B, elem kernels.Type, size int, mode kernels.Mode, opts ...kernels.GemmOption) {
 	d := benchDevice(b)
 	// Correctness first: a small product against the float64 reference with the family the benchmark times.
 	small := gemmCase{m: 70, n: 66, k: 130, batch: 1, alpha: 1}
@@ -115,7 +115,7 @@ func benchGemm(b *testing.B, elem kernels.Type, size int, mode kernels.Mode, opt
 	if e := scaledErr(got, want); e > tol {
 		b.Fatalf("%s: scaled error %.3g before timing", variant, e)
 	}
-	g, err := kernels.NewGemm(d, elem, mode, opts...)
+	g, err := kernels.NewGemm(d, mode, elem, opts...)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -123,7 +123,9 @@ func benchGemm(b *testing.B, elem kernels.Type, size int, mode kernels.Mode, opt
 	a, bb, c := noiseBuf(b, d, elem, size*size, 1), noiseBuf(b, d, elem, size*size, 2), zeroBuf(b, d, 4*size*size)
 	p := kernels.NewGemmProblem(size, size, size)
 	b.Logf("variant %s on %s", g.Variant(), d.Adapter().Name)
-	timeRuns(b, d, p.Flops(), func(enc *onegpu.Encoder) error { return g.Encode(enc, p, a, bb, c, kernels.GemmEpilogue{}) })
+	timeRuns(b, d, p.Flops(), func(enc *onegpu.Encoder) error {
+		return g.Encode(enc, p, sp(a, elem, 0), sp(bb, elem, 0), sp(c, kernels.Float32, 0), kernels.GemmEpilogue{})
+	})
 }
 
 func BenchmarkGemmF32_1024(b *testing.B)  { benchGemm(b, kernels.Float32, 1024, kernels.Fast) }
@@ -152,21 +154,21 @@ func BenchmarkInt8Gemm_1024(b *testing.B) {
 	a, bb, c := zeroBuf(b, d, n*n), zeroBuf(b, d, n*n), zeroBuf(b, d, 4*n*n)
 	p := kernels.NewInt8Problem(n, n, n)
 	timeRuns(b, d, 2*float64(n)*n*n, func(enc *onegpu.Encoder) error {
-		return g.EncodeInt32(enc, p, kernels.Span{Buffer: a, Type: kernels.Int8}, kernels.Span{Buffer: bb, Type: kernels.Int8}, kernels.Span{Buffer: c, Type: kernels.Int32}, nil, nil, nil)
+		return g.EncodeInt32(enc, p, kernels.Int8Int32Operands{A: kernels.Span{Buffer: a, Type: kernels.Int8}, B: kernels.Span{Buffer: bb, Type: kernels.Int8}, C: kernels.Span{Buffer: c, Type: kernels.Int32}})
 	})
 }
 
 func BenchmarkSoftmaxRows(b *testing.B) {
 	d := benchDevice(b)
 	const rows, cols = 8192, 1024
-	s, err := kernels.NewSoftmax(d)
+	s, err := kernels.NewSoftmax(d, kernels.Fast)
 	if err != nil {
 		b.Fatal(err)
 	}
 	defer s.Close()
 	x, y := zeroBuf(b, d, 4*rows*cols), zeroBuf(b, d, 4*rows*cols)
 	timeRuns(b, d, 0, func(enc *onegpu.Encoder) error {
-		return s.Encode(enc, kernels.Tensor{Buffer: x, Type: kernels.Float32, Shape: []int{rows, cols}}, 1, kernels.Span{Buffer: y, Type: kernels.Float32}, false, kernels.Fast)
+		return s.Encode(enc, kernels.Tensor{Buffer: x, Type: kernels.Float32, Shape: []int{rows, cols}}, 1, kernels.Span{Buffer: y, Type: kernels.Float32})
 	})
 	b.ReportMetric(float64(8*rows*cols)/(float64(b.Elapsed().Nanoseconds())/float64(b.N)), "GB/s")
 }
@@ -174,14 +176,14 @@ func BenchmarkSoftmaxRows(b *testing.B) {
 func BenchmarkReduce16M(b *testing.B) {
 	d := benchDevice(b)
 	const n = 16 << 20
-	r, err := kernels.NewReduce(d)
+	r, err := kernels.NewReduce(d, kernels.Fast)
 	if err != nil {
 		b.Fatal(err)
 	}
 	defer r.Close()
 	x, y := zeroBuf(b, d, 4*n), zeroBuf(b, d, 4)
 	timeRuns(b, d, 0, func(enc *onegpu.Encoder) error {
-		return r.Reduce(enc, kernels.ReduceSum, kernels.Tensor{Buffer: x, Type: kernels.Float32, Shape: []int{n}}, []int{0}, kernels.Span{Buffer: y, Type: kernels.Float32}, nil, kernels.Fast)
+		return r.Encode(enc, kernels.ReduceProblem{Op: kernels.ReduceSum, X: kernels.Tensor{Buffer: x, Type: kernels.Float32, Shape: []int{n}}, Axes: []int{0}, Out: kernels.Span{Buffer: y, Type: kernels.Float32}})
 	})
 	b.ReportMetric(float64(4*n)/(float64(b.Elapsed().Nanoseconds())/float64(b.N)), "GB/s")
 }
@@ -219,7 +221,7 @@ func BenchmarkGatherEmbedding(b *testing.B) {
 	defer g.Close()
 	data := kernels.Tensor{Buffer: table, Type: kernels.Float32, Shape: []int{rows, width}}
 	timeRuns(b, d, 0, func(enc *onegpu.Encoder) error {
-		return g.Axis(enc, data, 0, sp(ib, kernels.Int32, 0), count, sp(out, kernels.Float32, 0), nil)
+		return g.EncodeAxis(enc, kernels.GatherProblem{Data: data, Indices: sp(ib, kernels.Int32, 0), Count: count}, sp(out, kernels.Float32, 0), nil)
 	})
 	b.SetBytes(int64(4 * count * width))
 }
@@ -239,7 +241,7 @@ func BenchmarkScatterAdd1M(b *testing.B) {
 	}
 	defer s.Close()
 	timeRuns(b, d, 0, func(enc *onegpu.Encoder) error {
-		return s.Elements(enc, kernels.Tensor{Buffer: data, Type: kernels.Float32, Shape: []int{m}}, 0, kernels.Tensor{Buffer: ib, Type: kernels.Int32, Shape: []int{n}},
-			sp(upd, kernels.Float32, 0), sp(out, kernels.Float32, 0), kernels.ScatterAdd, false, nil)
+		return s.EncodeElements(enc, kernels.ScatterElementsProblem{Data: kernels.Tensor{Buffer: data, Type: kernels.Float32, Shape: []int{m}}, Indices: kernels.Tensor{Buffer: ib, Type: kernels.Int32, Shape: []int{n}},
+			Updates: sp(upd, kernels.Float32, 0), Reduction: kernels.ScatterAdd}, sp(out, kernels.Float32, 0), nil)
 	})
 }

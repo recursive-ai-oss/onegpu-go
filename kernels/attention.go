@@ -105,24 +105,21 @@ func MaskLayout(shape []int, batch, heads, qLen, kLen int) (AttentionLayout, err
 	return AttentionLayout{BatchStride: s[0], HeadStride: s[1], RowStride: s[2]}, nil
 }
 
-// AttentionScale returns a pointer to v for [AttentionProblem.Scale].
-func AttentionScale(v float32) *float32 { return &v }
-
-// CausalFrom returns a pointer to v for [AttentionProblem.CausalOffset].
-func CausalFrom(v int) *int { return &v }
-
 // AttentionProblem describes O = softmax(Scale * Q K^T + Mask) V for every batch entry and head.
 type AttentionProblem struct {
 	Batch, Heads, QLen, KLen, HeadDim int
 	// KVHeads is the number of key and value heads: 0 means Heads; a smaller number that divides Heads gives grouped
 	// and multi-query attention (query head h reads key head h / (Heads/KVHeads)).
 	KVHeads int
-	// Scale multiplies the scores; nil means 1/sqrt(HeadDim). Use [AttentionScale] to set it, including to 0.
-	Scale *float32
-	// Causal hides keys j > i + CausalOffset for query row i. CausalOffset nil means KLen - QLen, the cached-decoder
-	// case; use [CausalFrom] to set another.
-	Causal       bool
-	CausalOffset *int
+	// Scale multiplies the scores when HasScale is set (a Scale of 0 is then a real scale); without it the scores are
+	// multiplied by 1/sqrt(HeadDim) and Scale is ignored.
+	Scale    float32
+	HasScale bool
+	// Causal hides keys j > i + CausalOffset for query row i. Without HasCausalOffset the offset is KLen - QLen, the
+	// cached-decoder case, and CausalOffset is ignored.
+	Causal          bool
+	CausalOffset    int
+	HasCausalOffset bool
 	// MaskedRows says what a row without a visible key produces; the zero value is [MaskedNaN].
 	MaskedRows MaskedRows
 	// KeyLengthsOffset is the element offset of the first int32 key length in [AttentionOperands.KeyLengths].
@@ -150,6 +147,7 @@ type AttentionOperands struct {
 // ranges whose partial states a second pass merges in range order; the cut depends on the shape only.
 type Attention struct {
 	e     *engine
+	mode  Mode
 	pairs bool
 	coop  bool
 	// simd: Apple matrix kernels are allowed (not forced onto the scalar variants).
@@ -160,14 +158,21 @@ type Attention struct {
 	dummy *onegpu.Buffer
 }
 
-// NewAttention creates the family. Options: [WithAttentionVariant], [WithoutSubgroups], [WithoutMatrixHardware],
-// [WithMaxCachedBindGroups]. A forced variant the device cannot run is an [*onegpu.UnsupportedError].
-func NewAttention(dev *onegpu.Device, opts ...Option) (*Attention, error) {
-	e, err := newEngine(dev, opts)
+// NewAttention creates the family in a mode. Options: [WithAttentionVariant] and the shared [Option] values
+// [WithoutSubgroups], [WithoutMatrixHardware] and [WithMaxCachedBindGroups]. A forced variant the device cannot run is an [*onegpu.UnsupportedError].
+func NewAttention(dev *onegpu.Device, mode Mode, opts ...AttentionOption) (*Attention, error) {
+	if mode > Deterministic {
+		return nil, shapeErr("NewAttention", "mode", "unknown mode")
+	}
+	fs := make([]func(*config), len(opts))
+	for i, o := range opts {
+		fs[i] = o.applyAttention
+	}
+	e, err := newEngineFuncs(dev, fs)
 	if err != nil {
 		return nil, err
 	}
-	a := &Attention{e: e}
+	a := &Attention{e: e, mode: mode}
 	c := e.caps.Compute
 	shuffle := c.SubgroupOps&driver.SubgroupShuffle != 0 && c.SubgroupMinSize >= 2 && !e.cfg.noSubgroups
 	a.simd = !e.cfg.noMatrixHW && (e.cfg.attnVariant == AttentionAuto || e.cfg.attnVariant == AttentionCooperative)
@@ -226,6 +231,8 @@ func attnCoopDevice(backend onegpu.Backend, c driver.ComputeCapabilities, t driv
 // Variant names the kernel float16 tensors run: "rows", "pairs" or "cooperative-matrix". [Auto] picks the matrix
 // kernel for float16 and bfloat16 where the device runs it (Vulkan: 16 x 16 x 16 matrices; Metal: simdgroup matrices,
 // with a direct-load form for head dimensions 32 and 64), otherwise "pairs" on Apple GPUs and "rows" elsewhere.
+//
+// The text is a diagnostic, not an API: its wording may change.
 func (a *Attention) Variant() string {
 	if a.coop {
 		return "cooperative-matrix"
@@ -239,8 +246,10 @@ func (a *Attention) Variant() string {
 // FloatVariant names the kernel float32 tensors run: "rows", "pairs", or "cooperative-matrix" on Apple GPUs with
 // simdgroup matrices, where head dimensions 32 and 64 with at least 16 queries and 16 keys take the matrix kernel and
 // other shapes the "pairs" kernel.
+//
+// The text is a diagnostic, not an API: its wording may change.
 func (a *Attention) FloatVariant() string {
-	if a.e.dev.Backend() == "metal" && !a.e.cfg.noMatrixHW && attnCoopDevice("metal", a.e.caps.Compute, driver.ScalarF32) {
+	if a.e.dev.Backend() == "metal" && a.simd && attnCoopDevice("metal", a.e.caps.Compute, driver.ScalarF32) {
 		return "cooperative-matrix"
 	}
 	if a.pairs {
@@ -267,6 +276,9 @@ func (a *Attention) BFloat16Available() bool {
 	return false
 }
 
+// Mode returns the family's mode.
+func (a *Attention) Mode() Mode { return a.mode }
+
 // Bindings returns the family's bind-group cache report.
 func (a *Attention) Bindings() Bindings { return a.e.bindings() }
 
@@ -275,7 +287,8 @@ func (a *Attention) ReleaseBindings() { a.e.releaseBindings() }
 
 // Close releases the family's pipelines, bind groups and its own scratch buffer.
 func (a *Attention) Close() error {
-	err := a.e.close()
+	defer a.e.lock()()
+	err := a.e.closeLocked()
 	for _, b := range a.old {
 		_ = b.Close()
 	}
@@ -363,16 +376,14 @@ func defaultLayout(l AttentionLayout, heads, rows, d int) AttentionLayout {
 	return l
 }
 
-// Encode records the attention of p into enc: O = softmax(Scale Q K^T + Mask) V over the operands, in the given mode
+// Encode records the attention of p into enc: O = softmax(Scale Q K^T + Mask) V over the operands, in the family's mode
 // (both modes run the same bits). Every size, offset and stride is checked before anything is recorded; a bad one is a
 // [*onegpu.ShapeError] with operation "Attention". Elements of O's buffer that no output element covers keep their bits.
 // A head dimension above [MaxAttentionHeadDim] or odd for 16-bit types is a shape error; bfloat16 on a device without
 // bfloat16 matrix hardware is an [*onegpu.UnsupportedError].
-func (a *Attention) Encode(enc *onegpu.Encoder, p AttentionProblem, ops AttentionOperands, mode Mode) error {
+func (a *Attention) Encode(enc *onegpu.Encoder, p AttentionProblem, ops AttentionOperands) error {
 	const name = "Attention"
-	if mode > Deterministic {
-		return shapeErr(name, "mode", "unknown mode")
-	}
+	defer a.e.lock()()
 	if p.Batch < 0 || p.Heads < 0 || p.QLen < 0 || p.KLen < 0 {
 		return shapeErr(name, "problem", "Batch, Heads, QLen and KLen must not be negative")
 	}
@@ -470,12 +481,12 @@ func (a *Attention) Encode(enc *onegpu.Encoder, p AttentionProblem, ops Attentio
 		return nil
 	}
 	scale := float32(1) / float32(math.Sqrt(float64(p.HeadDim)))
-	if p.Scale != nil {
-		scale = *p.Scale
+	if p.HasScale {
+		scale = p.Scale
 	}
 	causalOff := p.KLen - p.QLen
-	if p.CausalOffset != nil {
-		causalOff = *p.CausalOffset
+	if p.HasCausalOffset {
+		causalOff = p.CausalOffset
 	}
 	if causalOff > math.MaxInt32/2 || causalOff < -math.MaxInt32/2 {
 		return shapeErr(name, "CausalOffset", "out of range")

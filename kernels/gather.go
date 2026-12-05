@@ -77,11 +77,36 @@ func (g *Gather) gatherRecord(name string, enc *onegpu.Encoder, mode uint32, dat
 	return e.record(enc, step{entry: shaders.GtGatherGtGather, bufs: [8]*onegpu.Buffer{data.Buffer, idx.Buffer, out.Buffer, sb}, push: w.b, gx: gx, gy: gy})
 }
 
-// Axis records ONNX Gather: out[o, j, i] = data[o, indices[j], i] along axis (negative counts from the end), for count
+// GatherProblem describes [Gather.EncodeAxis]: Count indices read from the Indices span, gathered along Axis of Data.
+type GatherProblem struct {
+	Data    Tensor
+	Axis    int
+	Indices Span
+	Count   int
+}
+
+// GatherElementsProblem describes [Gather.EncodeElements]: Indices select along Axis of Data.
+type GatherElementsProblem struct {
+	Data    Tensor
+	Axis    int
+	Indices Tensor
+}
+
+// GatherNDProblem describes [Gather.EncodeND]: tuples of Indices select slices of Data after BatchDims shared leading
+// dimensions.
+type GatherNDProblem struct {
+	Data      Tensor
+	BatchDims int
+	Indices   Tensor
+}
+
+// EncodeAxis records ONNX Gather: out[o, j, i] = data[o, indices[j], i] along axis (negative counts from the end), for count
 // indices read from the span. out holds outer x count x inner elements, where outer and inner are the products of the
 // data dimensions before and after the axis. An invalid index j gives zeros for out[:, j, :] and records position j.
-func (g *Gather) Axis(enc *onegpu.Encoder, data Tensor, axis int, indices Span, count int, out Span, status *IndexStatus) error {
+func (g *Gather) EncodeAxis(enc *onegpu.Encoder, p GatherProblem, out Span, status *IndexStatus) error {
 	const name = "Gather.Axis"
+	defer g.e.lock()()
+	data, axis, indices, count := p.Data, p.Axis, p.Indices, p.Count
 	if _, err := g.e.indexType(name, indices); err != nil {
 		return err
 	}
@@ -108,11 +133,13 @@ func (g *Gather) Axis(enc *onegpu.Encoder, data Tensor, axis int, indices Span, 
 	return g.gatherRecord(name, enc, 0, data.Span(), data.Len(), indices, count, out, n, status, opGather, u)
 }
 
-// Elements records ONNX GatherElements: out[i0, .., ik] = data[i0, .., indices[i0, .., ik], .., in] along axis. data and
+// EncodeElements records ONNX GatherElements: out[i0, .., ik] = data[i0, .., indices[i0, .., ik], .., in] along axis. data and
 // indices have the same rank (at most 6) and agree off the axis, except that indices may be smaller; out has the
 // indices' shape. An invalid index gives zero and records its position in the indices tensor.
-func (g *Gather) Elements(enc *onegpu.Encoder, data Tensor, axis int, indices Tensor, out Span, status *IndexStatus) error {
+func (g *Gather) EncodeElements(enc *onegpu.Encoder, p GatherElementsProblem, out Span, status *IndexStatus) error {
 	const name = "Gather.Elements"
+	defer g.e.lock()()
+	data, axis, indices := p.Data, p.Axis, p.Indices
 	if _, err := g.e.indexType(name, indices.Span()); err != nil {
 		return err
 	}
@@ -194,12 +221,14 @@ func ndShape(name string, dshape, ishape []int, batchDims int) (ndGeometry, erro
 	return g, nil
 }
 
-// ND records ONNX GatherND: each tuple of k indices selects a slice of data after batchDims shared leading dimensions,
+// EncodeND records ONNX GatherND: each tuple of k indices selects a slice of data after batchDims shared leading dimensions,
 // and out holds the slices in the order of the tuples (shape: the indices' shape without its last dimension, then the
 // data's remaining dimensions). k is at most 6. A tuple with an invalid component gives a zero slice and records the
 // element position of its first invalid component.
-func (g *Gather) ND(enc *onegpu.Encoder, data Tensor, batchDims int, indices Tensor, out Span, status *IndexStatus) error {
+func (g *Gather) EncodeND(enc *onegpu.Encoder, p GatherNDProblem, out Span, status *IndexStatus) error {
 	const name = "Gather.ND"
+	defer g.e.lock()()
+	data, batchDims, indices := p.Data, p.BatchDims, p.Indices
 	if _, err := g.e.indexType(name, indices.Span()); err != nil {
 		return err
 	}

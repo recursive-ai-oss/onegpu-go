@@ -133,8 +133,26 @@ func PaddedLength(t Type, n int) (int, error) {
 	return p, nil
 }
 
-// Option tunes a family's constructor.
+// Option tunes any family's constructor. The family-specific options have their own types ([GemmOption],
+// [AttentionOption]); an Option is accepted wherever one of those is.
 type Option func(*config)
+
+// GemmOption tunes [NewGemm]: any [Option] or one of the Gemm-only options such as [WithoutSplitting].
+type GemmOption interface{ applyGemm(*config) }
+
+// AttentionOption tunes [NewAttention]: any [Option] or [WithAttentionVariant].
+type AttentionOption interface{ applyAttention(*config) }
+
+func (o Option) applyGemm(c *config)      { o(c) }
+func (o Option) applyAttention(c *config) { o(c) }
+
+type gemmOnly func(*config)
+
+func (o gemmOnly) applyGemm(c *config) { o(c) }
+
+type attentionOnly func(*config)
+
+func (o attentionOnly) applyAttention(c *config) { o(c) }
 
 type config struct {
 	maxCached   int
@@ -150,22 +168,26 @@ type config struct {
 func WithMaxCachedBindGroups(n int) Option { return func(c *config) { c.maxCached = n } }
 
 // WithoutSubgroups keeps a family off its subgroup variants, which the device may offer, and on its portable ones.
+// Only [Attention] has subgroup variants; the other families ignore it.
 func WithoutSubgroups() Option { return func(c *config) { c.noSubgroups = true } }
 
-// WithoutMatrixHardware keeps [Gemm] on its portable tiled kernel even where the device has matrix hardware.
+// WithoutMatrixHardware keeps a family off the device's matrix hardware even where the device has it: [Gemm] stays on its
+// portable tiled kernel, [Attention] and [Conv] on their scalar ones. The other families ignore it.
 func WithoutMatrixHardware() Option { return func(c *config) { c.noMatrixHW = true } }
 
-// WithoutSplitting stops [Gemm] cutting a product that exceeds the submission work budget into pieces.
-func WithoutSplitting() Option { return func(c *config) { c.noSplitting = true } }
-
 // WithWorkBudget sets the number of operations above which [Gemm] cuts a product into pieces, instead of the device's
-// own submission budget; 0 keeps the device's (no cut where it has none).
+// own submission budget; 0 keeps the device's (no cut where it has none). The other families ignore it.
 func WithWorkBudget(ops uint64) Option { return func(c *config) { c.budget = ops } }
 
-// WithAttentionVariant forces the kernel an [Attention] family runs; the default is [AttentionAuto].
-func WithAttentionVariant(v AttentionVariant) Option { return func(c *config) { c.attnVariant = v } }
+// WithoutSplitting stops [Gemm] cutting a product that exceeds the submission work budget into pieces.
+func WithoutSplitting() GemmOption { return gemmOnly(func(c *config) { c.noSplitting = true }) }
 
-func newConfig(opts []Option) config {
+// WithAttentionVariant forces the kernel an [Attention] family runs; the default is [AttentionAuto].
+func WithAttentionVariant(v AttentionVariant) AttentionOption {
+	return attentionOnly(func(c *config) { c.attnVariant = v })
+}
+
+func newConfig(opts []func(*config)) config {
 	c := config{maxCached: DefaultMaxCachedBindGroups}
 	for _, o := range opts {
 		o(&c)

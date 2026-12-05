@@ -35,13 +35,13 @@ const (
 // GemmEpilogue is what happens to C after alpha, beta and the product: an optional float32 bias, then an optional
 // activation, each step rounded to float32. The zero value is empty.
 type GemmEpilogue struct {
-	Bias       *Span // float32 elements; nil for none
+	Bias       Span // float32 elements; a Span with no Buffer means none
 	BiasAxis   GemmBiasAxis
 	Activation GemmActivation
 }
 
 // IsEmpty reports whether the epilogue changes nothing.
-func (e GemmEpilogue) IsEmpty() bool { return e.Bias == nil && e.Activation == GemmNone }
+func (e GemmEpilogue) IsEmpty() bool { return e.Bias.Buffer == nil && e.Activation == GemmNone }
 
 // GemmProblem describes C = Alpha * op(A) * op(B) + Beta * C for Batch products. op(X) is X or its transpose. A is
 // M x K (K x M stored when TransposeA), B is K x N (N x K stored when TransposeB), C is M x N; all are dense row-major
@@ -56,13 +56,14 @@ type GemmProblem struct {
 	Alpha, Beta float32
 	// Lda, Ldb and Ldc are the row lengths of the stored matrices; 0 means dense (M or K for A, K or N for B, N for C).
 	Lda, Ldb, Ldc int
-	// OffsetA, OffsetB and OffsetC are the element offsets of the first matrix of each operand.
-	OffsetA, OffsetB, OffsetC int
 	// StrideA, StrideB and StrideC are the element distances between the matrices of a batch; 0 shares one matrix
 	// (A and B only: C needs a stride of at least its matrix size when Batch is above 1).
 	StrideA, StrideB, StrideC int
 
-	rowBase int // first row of a piece cut for the submission budget
+	// offA, offB and offC are the element offsets of the first matrix of each operand: the offsets of the spans given
+	// to Encode.
+	offA, offB, offC int
+	rowBase          int // first row of a piece cut for the submission budget
 }
 
 // NewGemmProblem returns a problem with Batch 1 and Alpha 1, and the other fields zero.
@@ -93,15 +94,20 @@ type Gemm struct {
 	coopWide *shader.Entry
 }
 
-// NewGemm creates the family. elem is Float32, Float16 or BFloat16.
-func NewGemm(dev *onegpu.Device, elem Type, mode Mode, opts ...Option) (*Gemm, error) {
+// NewGemm creates the family for one element type of A and B: Float32, Float16 or BFloat16. Options: any [Option],
+// [WithoutSplitting].
+func NewGemm(dev *onegpu.Device, mode Mode, elem Type, opts ...GemmOption) (*Gemm, error) {
 	if !elem.isFloat() {
 		return nil, shapeErr("NewGemm", "elem", "must be Float32, Float16 or BFloat16")
 	}
 	if mode > Deterministic {
 		return nil, shapeErr("NewGemm", "mode", "unknown mode")
 	}
-	e, err := newEngine(dev, opts)
+	fs := make([]func(*config), len(opts))
+	for i, o := range opts {
+		fs[i] = o.applyGemm
+	}
+	e, err := newEngineFuncs(dev, fs)
 	if err != nil {
 		return nil, err
 	}
@@ -190,6 +196,8 @@ func (g *Gemm) Mode() Mode { return g.mode }
 
 // Variant names the kernel variant in use: "tiled-64x64x16", the portable 64 x 64 tile with a 16-wide k step, or
 // "cooperative-matrix" for the matrix-hardware kernel that Fast mode uses for Float16 and BFloat16 where the device has it.
+//
+// The text is a diagnostic, not an API: its wording may change.
 func (g *Gemm) Variant() string {
 	if g.coop != nil {
 		return "cooperative-matrix"
@@ -217,16 +225,27 @@ func matrixReach(rows, cols, ld int) int {
 // Encode records C = alpha op(A) op(B) + beta C (+ epilogue). a and b hold the family's element type, c float32; the
 // bias of the epilogue, if any, is float32. Every size, leading dimension, stride and offset is checked before anything is
 // recorded; a bad one is a [*onegpu.ShapeError] with operation "Gemm".
-func (g *Gemm) Encode(enc *onegpu.Encoder, p GemmProblem, a, b, c *onegpu.Buffer, epi GemmEpilogue) error {
+func (g *Gemm) Encode(enc *onegpu.Encoder, p GemmProblem, a, b, c Span, epi GemmEpilogue) error {
 	const name = "Gemm"
+	defer g.e.lock()()
+	if a.Offset < 0 || b.Offset < 0 || c.Offset < 0 {
+		return shapeErr(name, "problem", "operand offsets must not be negative")
+	}
+	p.offA, p.offB, p.offC = a.Offset, b.Offset, c.Offset
+	if a.Type != g.elem || b.Type != g.elem {
+		return shapeErr(name, "type", "a and b must hold "+g.elem.String()+" elements")
+	}
+	if c.Type != Float32 {
+		return shapeErr(name, "type", "c must hold float32 elements")
+	}
 	if p.M < 0 || p.N < 0 || p.K < 0 {
 		return shapeErr(name, "problem", "M, N and K must not be negative")
 	}
 	if p.Batch < 1 {
 		return shapeErr(name, "problem", "Batch must be at least 1")
 	}
-	if p.Lda < 0 || p.Ldb < 0 || p.Ldc < 0 || p.OffsetA < 0 || p.OffsetB < 0 || p.OffsetC < 0 || p.StrideA < 0 || p.StrideB < 0 || p.StrideC < 0 {
-		return shapeErr(name, "problem", "leading dimensions, offsets and strides must not be negative")
+	if p.Lda < 0 || p.Ldb < 0 || p.Ldc < 0 || p.StrideA < 0 || p.StrideB < 0 || p.StrideC < 0 {
+		return shapeErr(name, "problem", "leading dimensions and strides must not be negative")
 	}
 	lda, ldb, ldc := p.Lda, p.Ldb, p.Ldc
 	aRows, aCols := p.M, p.K
@@ -274,18 +293,18 @@ func (g *Gemm) Encode(enc *onegpu.Encoder, p GemmProblem, a, b, c *onegpu.Buffer
 		}
 		return Span{buf, t, off}, int(last) - off, nil
 	}
-	aSpan, aCount, err := check("a", a, g.elem, p.OffsetA, p.StrideA, matrixReach(aRows, aCols, lda))
+	aSpan, aCount, err := check("a", a.Buffer, g.elem, p.offA, p.StrideA, matrixReach(aRows, aCols, lda))
 	if err != nil {
 		return err
 	}
-	bSpan, bCount, err := check("b", b, g.elem, p.OffsetB, p.StrideB, matrixReach(bRows, bCols, ldb))
+	bSpan, bCount, err := check("b", b.Buffer, g.elem, p.offB, p.StrideB, matrixReach(bRows, bCols, ldb))
 	if err != nil {
 		return err
 	}
 	if p.Batch > 1 && p.StrideC < matrixReach(p.M, p.N, ldc) && p.M > 0 && p.N > 0 {
 		return shapeErr(name, "strideC", "the matrices of a batch of C overlap")
 	}
-	cSpan, cCount, err := check("c", c, Float32, p.OffsetC, p.StrideC, matrixReach(p.M, p.N, ldc))
+	cSpan, cCount, err := check("c", c.Buffer, Float32, p.offC, p.StrideC, matrixReach(p.M, p.N, ldc))
 	if err != nil {
 		return err
 	}
@@ -299,7 +318,7 @@ func (g *Gemm) Encode(enc *onegpu.Encoder, p GemmProblem, a, b, c *onegpu.Buffer
 	}
 	var biasBuf *onegpu.Buffer
 	biasOff := 0
-	if epi.Bias != nil {
+	if epi.Bias.Buffer != nil {
 		if epi.Bias.Type != Float32 {
 			return shapeErr(name, "epilogue", "the bias must hold float32 elements")
 		}
@@ -307,12 +326,12 @@ func (g *Gemm) Encode(enc *onegpu.Encoder, p GemmProblem, a, b, c *onegpu.Buffer
 		if epi.BiasAxis == BiasRow {
 			n = p.M
 		}
-		if err := g.e.span(name, "bias", *epi.Bias, n); err != nil {
+		if err := g.e.span(name, "bias", epi.Bias, n); err != nil {
 			return err
 		}
 		biasBuf, biasOff = epi.Bias.Buffer, epi.Bias.Offset
 	} else {
-		biasBuf = c
+		biasBuf = c.Buffer
 	}
 	if p.M == 0 || p.N == 0 {
 		return nil
@@ -327,7 +346,7 @@ func (g *Gemm) Encode(enc *onegpu.Encoder, p GemmProblem, a, b, c *onegpu.Buffer
 	}
 	var steps []step
 	for _, q := range pieces {
-		s, err := g.step(name, q, lda, ldb, ldc, a, b, c, biasBuf, biasOff, epi)
+		s, err := g.step(name, q, lda, ldb, ldc, a.Buffer, b.Buffer, c.Buffer, biasBuf, biasOff, epi)
 		if err != nil {
 			return err
 		}
@@ -346,9 +365,9 @@ func splitGemm(p GemmProblem, lda, ldc int, budget uint64) []GemmProblem {
 		for b0 := 0; b0 < p.Batch; b0 += per {
 			q := p
 			q.Batch = min(per, p.Batch-b0)
-			q.OffsetA += b0 * p.StrideA
-			q.OffsetB += b0 * p.StrideB
-			q.OffsetC += b0 * p.StrideC
+			q.offA += b0 * p.StrideA
+			q.offB += b0 * p.StrideB
+			q.offC += b0 * p.StrideC
 			out = append(out, q)
 		}
 		if perMatrix <= float64(budget) || p.M <= 64 {
@@ -364,11 +383,11 @@ func splitGemm(p GemmProblem, lda, ldc int, budget uint64) []GemmProblem {
 		q := p
 		q.M = min(rows, p.M-r0)
 		if p.TransposeA {
-			q.OffsetA += r0
+			q.offA += r0
 		} else {
-			q.OffsetA += r0 * lda
+			q.offA += r0 * lda
 		}
-		q.OffsetC += r0 * ldc
+		q.offC += r0 * ldc
 		q.rowBase = r0
 		out = append(out, q)
 	}
@@ -398,7 +417,7 @@ func (g *Gemm) step(name string, q GemmProblem, lda, ldb, ldc int, a, b, c, bias
 	}
 	hasBias, biasRow := uint32(0), uint32(0)
 	bo := biasOff
-	if epi.Bias != nil {
+	if epi.Bias.Buffer != nil {
 		hasBias = 1
 		if epi.BiasAxis == BiasRow {
 			biasRow = 1
@@ -418,7 +437,7 @@ func (g *Gemm) step(name string, q GemmProblem, lda, ldb, ldc int, a, b, c, bias
 	w.u32(uint32(g.elem), uint32(q.M), uint32(q.N), uint32(q.K), uint32(q.Batch), flags)
 	w.f32(q.Alpha)
 	w.f32(q.Beta)
-	w.u32(uint32(lda), uint32(ldb), uint32(ldc), uint32(q.OffsetA), uint32(q.OffsetB), uint32(q.OffsetC), uint32(q.StrideA), uint32(q.StrideB), uint32(q.StrideC), hasBias, uint32(bo), biasRow, act)
+	w.u32(uint32(lda), uint32(ldb), uint32(ldc), uint32(q.offA), uint32(q.offB), uint32(q.offC), uint32(q.StrideA), uint32(q.StrideB), uint32(q.StrideC), hasBias, uint32(bo), biasRow, act)
 	w.f32(0)
 	w.f32(0)
 	w.u32(gx, uint32(tilesM), uint32(tilesN), 0, 0)

@@ -54,7 +54,7 @@ func BenchmarkSpeedGemm(b *testing.B) {
 	} {
 		b.Run("f32-"+s.name, func(b *testing.B) {
 			d := benchDevice(b)
-			g, err := kernels.NewGemm(d, kernels.Float32, kernels.Fast)
+			g, err := kernels.NewGemm(d, kernels.Fast, kernels.Float32)
 			if err != nil {
 				b.Fatal(err)
 			}
@@ -62,7 +62,7 @@ func BenchmarkSpeedGemm(b *testing.B) {
 			a, w, c := noiseBuf(b, d, kernels.Float32, s.m*s.k, 1), noiseBuf(b, d, kernels.Float32, s.k*s.n, 2), zeroBuf(b, d, 4*s.m*s.n)
 			p := kernels.NewGemmProblem(s.m, s.n, s.k)
 			p.TransposeB = s.tb
-			timeRuns(b, d, p.Flops(), func(enc *onegpu.Encoder) error { return g.Encode(enc, p, a, w, c, kernels.GemmEpilogue{}) })
+			timeRuns(b, d, p.Flops(), func(enc *onegpu.Encoder) error { return g.Encode(enc, p, sp(a, kernels.Float32, 0), sp(w, kernels.Float32, 0), sp(c, kernels.Float32, 0), kernels.GemmEpilogue{}) })
 		})
 	}
 }
@@ -88,7 +88,7 @@ func BenchmarkSpeedAttention(b *testing.B) {
 					const h = 12
 					q, k := s.bt*h*s.q*s.d, s.bt*h*s.k*s.d
 					qb, kb, vb, ob := noiseBuf(b, d, elem, q, 1), noiseBuf(b, d, elem, k, 2), noiseBuf(b, d, elem, k, 3), zeroBuf(b, d, elem.Size()*q)
-					fam, err := kernels.NewAttention(d, kernels.WithAttentionVariant(forced))
+					fam, err := kernels.NewAttention(d, kernels.Fast, kernels.WithAttentionVariant(forced))
 					if err != nil {
 						b.Fatal(err)
 					}
@@ -97,7 +97,7 @@ func BenchmarkSpeedAttention(b *testing.B) {
 					b.Logf("variant %s / %s", fam.Variant(), fam.FloatVariant())
 					flops := 4 * float64(s.bt*h) * float64(s.q) * float64(s.k) * float64(s.d)
 					timeRuns(b, d, flops, func(enc *onegpu.Encoder) error {
-						return fam.Encode(enc, p, kernels.AttentionOperands{Type: elem, Q: qb, K: kb, V: vb, O: ob}, kernels.Fast)
+						return fam.Encode(enc, p, kernels.AttentionOperands{Type: elem, Q: qb, K: kb, V: vb, O: ob})
 					})
 				})
 			}
