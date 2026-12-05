@@ -92,7 +92,7 @@ kernel void AttnSmallQ(
     #pragma clang fp reassociate(off)
     #pragma clang fp contract(off)
     thread array<float, 80> kErfInv = array<float, 80>{};
-    threadgroup array<float, 512> Sc;
+    threadgroup array<float, 2048> Sc;
     threadgroup array<float, 128> Red;
     threadgroup array<float, 512> Part;
     threadgroup uint BadFlag;

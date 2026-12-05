@@ -325,38 +325,17 @@ func attnRanges(batch, heads, qlen, klen int) (ranges, rangeKeys int) {
 }
 
 // attnSmallMaxKeys is the most keys one range of the small-query kernel holds (its scores sit in workgroup memory).
-const attnSmallMaxKeys = 512
-
-// attnSmallRanges returns the key ranges of the small-query kernel: at least two, about 256 workgroups in all, no range
-// longer than attnSmallMaxKeys keys, ranges a multiple of 32 keys. ok is false when the problem does not fit that shape.
-func attnSmallRanges(batch, heads, qlen, klen int) (ranges, rangeKeys int, ok bool) {
-	blocks := batch * heads * qlen
-	if blocks == 0 || klen < 64 {
-		return 0, 0, false
-	}
-	r := max(2, (256+blocks-1)/blocks, (klen+attnSmallMaxKeys-1)/attnSmallMaxKeys)
-	r = min(r, klen/32, 255)
-	if r < 2 {
-		return 0, 0, false
-	}
-	rk := ((klen+r-1)/r + 31) / 32 * 32
-	r = (klen + rk - 1) / rk
-	if r < 2 || rk > attnSmallMaxKeys {
-		return 0, 0, false
-	}
-	return r, rk, true
-}
+const attnSmallMaxKeys = 2048
 
 // rangesFor returns the key ranges of a problem and whether the small-query kernel runs it: Apple GPUs with matrix
-// hardware allowed, at most four query rows, head dimension up to 128 and enough keys to split. That kernel puts the keys
-// across threads, where the scalar kernels give a row to one or two lanes.
+// hardware allowed, at most four query rows, head dimension up to 128 and a problem the key-range cut splits with ranges
+// that fit the kernel. That kernel puts the keys across threads, where the scalar kernels give a row to one or two lanes;
+// the cut, and so the scratch a problem needs, is the same for every kernel.
 func (a *Attention) rangesFor(p AttentionProblem) (ranges, rangeKeys int, small bool) {
-	if a.simd && p.QLen >= 1 && p.QLen <= 4 && p.HeadDim <= 128 && a.e.dev.Backend() == "metal" {
-		if r, rk, ok := attnSmallRanges(p.Batch, p.Heads, p.QLen, p.KLen); ok {
-			return r, rk, true
-		}
-	}
 	ranges, rangeKeys = attnRanges(p.Batch, p.Heads, p.QLen, p.KLen)
+	if a.simd && ranges >= 2 && rangeKeys <= attnSmallMaxKeys && p.QLen >= 1 && p.QLen <= 4 && p.HeadDim <= 128 && a.e.dev.Backend() == "metal" {
+		return ranges, rangeKeys, true
+	}
 	return ranges, rangeKeys, false
 }
 

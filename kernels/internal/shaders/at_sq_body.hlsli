@@ -14,7 +14,7 @@
 #define KPS (128 / LPK)
 #define DG (PD / 4)
 #define KS (128 / DG)
-#define MAXK 512
+#define MAXK 2048
 
 struct AttnParams {
     uint flags;      // bits 0-1 element type (0 f32, 1 f16, 2 bf16), 2 mask, 3 key lengths, 4 causal, 5 zero masked rows, 8-15 key ranges

@@ -10,7 +10,7 @@ var<private> kErfInv: array<f32, 80>;
 @group(0) @binding(4) var<storage, read_write> AM: array<u32>;
 @group(0) @binding(5) var<storage, read_write> AKL: array<u32>;
 @group(0) @binding(6) var<storage, read_write> AS: array<u32>;
-var<workgroup> Sc: array<f32, 512>;
+var<workgroup> Sc: array<f32, 2048>;
 var<workgroup> Red: array<f32, 128>;
 var<workgroup> Part: array<f32, 512>;
 var<workgroup> BadFlag: atomic<u32>;
