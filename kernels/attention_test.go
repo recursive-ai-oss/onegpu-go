@@ -302,6 +302,10 @@ func TestAttentionMatchesReference(t *testing.T) {
 				tol = 8e-3
 			}
 			eachDevice(t, func(t *testing.T, d *onegpu.Device) {
+				// The CPU backend interprets the kernels: a short run keeps its cheap cases only.
+				if testing.Short() && d.Backend() == "cpu" && int64(c.b)*int64(c.h)*int64(c.q)*int64(c.k)*int64(c.d) > 100000 {
+					return
+				}
 				t.Run(c.name+"/"+map[kernels.AttentionVariant]string{kernels.AttentionRows: "rows", kernels.AttentionPairs: "pairs", kernels.AttentionCooperative: "coop", kernels.AttentionAuto: "auto"}[variant], func(t *testing.T) {
 					for _, mode := range []kernels.Mode{kernels.Fast, kernels.Deterministic} {
 						got, want := runAttention(t, d, c, mode)
