@@ -36,7 +36,7 @@ const (
 	// hardware (two passes over the keys, 16 x 16 x 16 matrices; on Metal the shader compiler lowers each to 2 x 2
 	// simdgroup matrices); float32 and wider heads keep "rows". A device
 	// without 32-wide subgroups, full subgroups and 16-bit matrices refuses it with an [*onegpu.UnsupportedError].
-	// It takes outputs whose offset and strides are even, and at least 16 queries; others run on "rows". Unlike the scalar kernels it multiplies a hidden key's V by a zero weight, so NaN or infinity there reaches
+	// It takes outputs whose offset and strides are even, and at least 16 keys; others run on "rows". Unlike the scalar kernels it multiplies a hidden key's V by a zero weight, so NaN or infinity there reaches
 	// every row of its workgroup.
 	AttentionCooperative
 )
@@ -558,8 +558,8 @@ func (a *Attention) Encode(enc *onegpu.Encoder, p AttentionProblem, ops Attentio
 		(p.HeadDim == 32 || p.HeadDim == 64) && p.QLen >= 16 && p.KLen >= 16 && attnCoopDevice("metal", a.e.caps.Compute, driver.ScalarF32) &&
 		(ops.Type == Float32 || (lo.Offset|lo.BatchStride|lo.HeadStride|lo.RowStride)&1 == 0)
 	// The matrix kernels multiply a hidden key's V by a zero weight, so a NaN there reaches rows that cannot see that
-	// key; under one tile of rows the scalar kernels cost the same and keep hidden keys out of the product.
-	if simdOK || a.coop && p.QLen >= 16 && ops.Type != Float32 && p.HeadDim <= MaxAttentionMatrixHeadDim && (lo.Offset|lo.BatchStride|lo.HeadStride|lo.RowStride)&1 == 0 && attnCoopDevice(a.e.dev.Backend(), a.e.caps.Compute, scalarOf(ops.Type)) {
+	// key; under one tile of keys the scalar kernels cost the same and keep hidden keys out of the product.
+	if simdOK || a.coop && p.KLen >= 16 && ops.Type != Float32 && p.HeadDim <= MaxAttentionMatrixHeadDim && (lo.Offset|lo.BatchStride|lo.HeadStride|lo.RowStride)&1 == 0 && attnCoopDevice(a.e.dev.Backend(), a.e.caps.Compute, scalarOf(ops.Type)) {
 		// entry is the outer variable: a new one here would leave the pairs or rows kernel running with this block's grid.
 		var coopRows int64
 		entry, coopRows = attnCoop[ops.Type == BFloat16][min(pd, 2)], 64
