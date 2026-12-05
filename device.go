@@ -30,8 +30,9 @@ type Device struct {
 
 	mu       sync.Mutex
 	idle     sync.Cond // signalled when inflight reaches zero
-	closed   bool
-	inflight int // calls between enter and leave
+	closing  bool      // Close has begun: new calls fail
+	closed   bool      // Close has drained the running calls: the backend is gone
+	inflight int       // calls between enter and leave
 	lost     *DeviceLostError
 	done     chan struct{}
 	handlers []func(error)
@@ -121,7 +122,7 @@ func (d *Device) markLost(i driver.LostInfo, cause error) *DeviceLostError {
 func (d *Device) enter(op string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.closed {
+	if d.closing {
 		return &MisuseError{Op: op, Msg: "the device is closed"}
 	}
 	if d.lost != nil {
@@ -149,7 +150,8 @@ func (d *Device) leave() {
 	}
 }
 
-// hold begins a call that must also run on a lost device (closing an object); it fails only when the device is closed.
+// hold begins a call that must also run on a lost device and while the device is closing (closing an object); it fails
+// only once the device is closed and gone.
 func (d *Device) hold() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -247,14 +249,15 @@ func (d *Device) TakeValidationMessages() []string {
 // a program shuts down.
 func (d *Device) Close() error {
 	d.mu.Lock()
-	if d.closed {
+	if d.closing {
 		d.mu.Unlock()
 		return nil
 	}
-	d.closed = true
+	d.closing = true
 	for d.inflight > 0 {
 		d.idle.Wait()
 	}
+	d.closed = true
 	lost := d.lost != nil
 	d.mu.Unlock()
 	err := d.be.Close(lost)
