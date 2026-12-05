@@ -76,17 +76,18 @@ func NewPool(dev *onegpu.Device, opts ...Option) (*Pool, error) {
 }
 
 // Bindings returns the family's bind-group cache report.
-func (p *Pool) Bindings() Bindings { return p.e.bindings() }
+func (k *Pool) Bindings() Bindings { return k.e.bindings() }
 
 // ReleaseBindings drops the cached bind groups now; the pipelines stay.
-func (p *Pool) ReleaseBindings() { p.e.releaseBindings() }
+func (k *Pool) ReleaseBindings() { k.e.releaseBindings() }
 
 // Close releases the family's pipelines and bind groups. Close it after submitting the encoders that use it.
-func (p *Pool) Close() error { return p.e.close() }
+func (k *Pool) Close() error { return k.e.close() }
 
 // Encode records y = pool(x) for the problem into enc. x and y are float32 or float16 ranges of one type and must not
 // overlap.
 func (k *Pool) Encode(enc *onegpu.Encoder, kind PoolKind, p PoolProblem, x, y Span) error {
+	defer k.e.lock()()
 	const name = "Pool.Encode"
 	e := k.e
 	g, err := p.geometry(name)
@@ -130,12 +131,21 @@ func (k *Pool) Encode(enc *onegpu.Encoder, kind PoolKind, p PoolProblem, x, y Sp
 	return e.record(enc, step{entry: shaders.PlPoolPlPool, bufs: [8]*onegpu.Buffer{x.Buffer, y.Buffer}, push: w.b, gx: gx, gy: gy})
 }
 
+// GlobalPoolProblem describes [Pool.Global]: Planes planes of PlaneSize elements each, reduced by Kind ([PoolMax] or
+// [PoolAverage]).
+type GlobalPoolProblem struct {
+	Kind              PoolKind
+	Planes, PlaneSize int
+}
+
 // Global records y[plane] = max or mean of the planeSize elements of each of planes planes of x (kind [PoolMax] or
 // [PoolAverage]). Max ignores NaN and never goes below the lowest finite value of the type. x holds planes x planeSize
 // elements and y planes elements, both float32 or float16 of one type, not overlapping.
-func (k *Pool) Global(enc *onegpu.Encoder, kind PoolKind, planes, planeSize int, x, y Span) error {
+func (k *Pool) Global(enc *onegpu.Encoder, p GlobalPoolProblem, x, y Span) error {
 	const name = "Pool.Global"
 	e := k.e
+	defer e.lock()()
+	kind, planes, planeSize := p.Kind, p.Planes, p.PlaneSize
 	if kind > PoolAverage {
 		return shapeErr(name, "kind", "global pooling is max or average")
 	}

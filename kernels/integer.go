@@ -115,6 +115,7 @@ type pushArgs struct {
 // Binary records out = a op b with broadcasting for int32 or int64 tensors of one type (the output has it too). The
 // shapes merge to at most 6 dimensions.
 func (k *Integer) Binary(enc *onegpu.Encoder, op IntegerOp, a, b Tensor, out Span) error {
+	defer k.e.lock()()
 	const name = "Integer.Binary"
 	if op > IntMax {
 		return shapeErr(name, "op", "unknown operation")
@@ -132,6 +133,7 @@ func (k *Integer) Binary(enc *onegpu.Encoder, op IntegerOp, a, b Tensor, out Spa
 
 // Compare records out = a op b as a bool tensor, for int32, int64 or bool tensors of one type.
 func (k *Integer) Compare(enc *onegpu.Encoder, op CompareOp, a, b Tensor, out Span) error {
+	defer k.e.lock()()
 	const name = "Integer.Compare"
 	if op > CompareGreaterOrEqual {
 		return shapeErr(name, "op", "unknown comparison")
@@ -149,6 +151,7 @@ func (k *Integer) Compare(enc *onegpu.Encoder, op CompareOp, a, b Tensor, out Sp
 
 // Logic records out = a op b over bool tensors with broadcasting.
 func (k *Integer) Logic(enc *onegpu.Encoder, op LogicOp, a, b Tensor, out Span) error {
+	defer k.e.lock()()
 	const name = "Integer.Logic"
 	if op > LogicXor {
 		return shapeErr(name, "op", "unknown operation")
@@ -166,6 +169,7 @@ func (k *Integer) Logic(enc *onegpu.Encoder, op LogicOp, a, b Tensor, out Span) 
 
 // Unary records y[i] = op(x[i]) for count int32 or int64 elements.
 func (k *Integer) Unary(enc *onegpu.Encoder, op IntegerUnaryOp, x, y Span, count int) error {
+	defer k.e.lock()()
 	const name = "Integer.Unary"
 	if op > IntAbs {
 		return shapeErr(name, "op", "unknown operation")
@@ -191,6 +195,7 @@ func (k *Integer) Unary(enc *onegpu.Encoder, op IntegerUnaryOp, x, y Span, count
 
 // Not records y[i] = !x[i] for count bool elements.
 func (k *Integer) Not(enc *onegpu.Encoder, x, y Span, count int) error {
+	defer k.e.lock()()
 	const name = "Integer.Not"
 	if x.Type != Bool || y.Type != Bool {
 		return shapeErr(name, "type", "x and y must be bool tensors")
@@ -228,6 +233,7 @@ func (k *Integer) fill(enc *onegpu.Encoder, name string, out Span, count int, lo
 
 // FillInt records out[i] = value for count elements of an int32, uint32 or int64 range (value wraps to the type).
 func (k *Integer) FillInt(enc *onegpu.Encoder, out Span, count int, value int64) error {
+	defer k.e.lock()()
 	const name = "Integer.FillInt"
 	if out.Type != Int32 && out.Type != Uint32 && out.Type != Int64 {
 		return shapeErr(name, "output", "must hold int32, uint32 or int64 elements")
@@ -237,6 +243,7 @@ func (k *Integer) FillInt(enc *onegpu.Encoder, out Span, count int, value int64)
 
 // FillFloat records out[i] = value for count float32, float16 or bfloat16 elements, the value rounded to nearest even.
 func (k *Integer) FillFloat(enc *onegpu.Encoder, out Span, count int, value float32) error {
+	defer k.e.lock()()
 	const name = "Integer.FillFloat"
 	if !out.Type.isFloat() {
 		return shapeErr(name, "output", "must hold float32, float16 or bfloat16 elements")
@@ -246,6 +253,7 @@ func (k *Integer) FillFloat(enc *onegpu.Encoder, out Span, count int, value floa
 
 // FillBool records out[i] = value for count bool elements.
 func (k *Integer) FillBool(enc *onegpu.Encoder, out Span, count int, value bool) error {
+	defer k.e.lock()()
 	const name = "Integer.FillBool"
 	if out.Type != Bool {
 		return shapeErr(name, "output", "must be a bool tensor")
@@ -259,6 +267,7 @@ func (k *Integer) FillBool(enc *onegpu.Encoder, out Span, count int, value bool)
 
 // RangeInt records out[i] = start + i*delta for count int32, uint32 or int64 elements, wrapping.
 func (k *Integer) RangeInt(enc *onegpu.Encoder, out Span, count int, start, delta int64) error {
+	defer k.e.lock()()
 	const name = "Integer.RangeInt"
 	if out.Type != Int32 && out.Type != Uint32 && out.Type != Int64 {
 		return shapeErr(name, "output", "must hold int32, uint32 or int64 elements")
@@ -268,6 +277,7 @@ func (k *Integer) RangeInt(enc *onegpu.Encoder, out Span, count int, start, delt
 
 // RangeFloat records out[i] = start + i*delta for count float32 elements, as two separately rounded float32 operations.
 func (k *Integer) RangeFloat(enc *onegpu.Encoder, out Span, count int, start, delta float32) error {
+	defer k.e.lock()()
 	const name = "Integer.RangeFloat"
 	if out.Type != Float32 {
 		return shapeErr(name, "output", "must hold float32 elements")

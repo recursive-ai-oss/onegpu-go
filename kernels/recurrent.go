@@ -174,6 +174,8 @@ func NewRecurrent(dev *onegpu.Device, mode Mode, opts ...Option) (*Recurrent, er
 func (r *Recurrent) Mode() Mode { return r.mode }
 
 // ProjectionVariant names the [Gemm] variant the input projection used on the last call, or "" before the first.
+//
+// The text is a diagnostic, not an API: its wording may change.
 func (r *Recurrent) ProjectionVariant() string {
 	if r.last == nil {
 		return ""
@@ -196,6 +198,7 @@ func (r *Recurrent) Bindings() Bindings { return Bindings{r.e} }
 
 // BindGroupsCreated returns how many bind groups the family and its projections built.
 func (r *Recurrent) BindGroupsCreated() int {
+	defer r.e.lock()()
 	n := r.e.created
 	for _, g := range r.gemms {
 		n += g.Bindings().Created()
@@ -205,7 +208,8 @@ func (r *Recurrent) BindGroupsCreated() int {
 
 // ReleaseBindings drops the cached bind groups now (the projection's too); the pipelines stay.
 func (r *Recurrent) ReleaseBindings() {
-	r.e.releaseBindings()
+	defer r.e.lock()()
+	r.e.dropGroups()
 	for _, g := range r.gemms {
 		g.ReleaseBindings()
 	}
@@ -213,7 +217,8 @@ func (r *Recurrent) ReleaseBindings() {
 
 // Close releases the family's pipelines, bind groups and scratch buffers.
 func (r *Recurrent) Close() error {
-	err := r.e.close()
+	defer r.e.lock()()
+	err := r.e.closeLocked()
 	for _, g := range r.gemms {
 		_ = g.Close()
 	}
@@ -268,6 +273,7 @@ func packActivations(fwd, rev []RecurrentActivation) (kinds uint32, alpha, beta 
 // nothing except, for Seq 0, the writes of Y_h and Y_c (the initial states or zeros).
 func (r *Recurrent) Encode(enc *onegpu.Encoder, p RecurrentProblem, ops RecurrentOperands) error {
 	name := p.Cell.String()
+	defer r.e.lock()()
 	if p.Cell > CellLSTM {
 		return shapeErr("Recurrent", "Cell", "unknown cell")
 	}
@@ -452,7 +458,7 @@ func (r *Recurrent) Encode(enc *onegpu.Encoder, p RecurrentProblem, ops Recurren
 	if p.Seq > 0 {
 		gm, ok := r.gemms[et]
 		if !ok {
-			var opts []Option
+			var opts []GemmOption
 			if r.e.cfg.noMatrixHW {
 				opts = append(opts, WithoutMatrixHardware())
 			}
@@ -462,7 +468,7 @@ func (r *Recurrent) Encode(enc *onegpu.Encoder, p RecurrentProblem, ops Recurren
 				// portable tile; Metal's float32 matrix kernel sums in another order, so the projection skips it.
 				opts = append(opts, WithoutMatrixHardware())
 			}
-			if gm, err = NewGemm(r.e.dev, et, r.mode, opts...); err != nil {
+			if gm, err = NewGemm(r.e.dev, r.mode, et, opts...); err != nil {
 				return err
 			}
 			r.gemms[et] = gm
@@ -470,9 +476,8 @@ func (r *Recurrent) Encode(enc *onegpu.Encoder, p RecurrentProblem, ops Recurren
 		r.last = gm
 		m := p.Seq * p.Batch
 		gp := GemmProblem{M: m, N: g * hid, K: p.Input, Batch: dirs, TransposeB: true, Alpha: 1,
-			OffsetA: ops.X.Offset, OffsetB: ops.W.Offset, OffsetC: xw.Offset,
 			StrideA: 0, StrideB: g * hid * p.Input, StrideC: m * g * hid}
-		if err := gm.Encode(enc, gp, ops.X.Buffer, ops.W.Buffer, xw.Buffer, GemmEpilogue{}); err != nil {
+		if err := gm.Encode(enc, gp, ops.X, ops.W, xw, GemmEpilogue{}); err != nil {
 			return err
 		}
 	}
