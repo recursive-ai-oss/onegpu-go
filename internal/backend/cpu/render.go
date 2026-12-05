@@ -478,7 +478,7 @@ const maxDrawVertices = 1 << 20
 
 // maxPassVertices bounds the vertex shader invocations of a whole render pass (vertices times instances over all its draws, indirect
 // draws included). Counts and instance numbers read from an indirect buffer are unchecked, and the time of a draw grows with their product.
-const maxPassVertices = 1 << 24
+const maxPassVertices = 1 << 22
 
 func (d *device) drawDirect(pass *passState, dr *driver.Draw, pl *graphicsPipeline, job *irexec.Job, indexed bool, count, instances, first, firstInst uint32, baseVertex int32) error {
 	if count == 0 || instances == 0 {
