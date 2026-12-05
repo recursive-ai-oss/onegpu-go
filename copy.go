@@ -68,6 +68,9 @@ func (e *Encoder) recordable(op string) error {
 		return &MisuseError{Op: op, Msg: "a pass is open; end it first"}
 	}
 	_, err := e.dev.textureBackend(op)
+	if err == nil {
+		e.dev.leave()
+	}
 	return err
 }
 

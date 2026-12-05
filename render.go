@@ -147,13 +147,6 @@ type RenderPass struct {
 
 func (e *Encoder) passOpen() bool { return e.pass != nil || e.rpass != nil }
 
-// RenderPassCount returns how many render passes were begun on the encoder; DrawCount how many draws were recorded
-// (direct, indexed and indirect calls each count once, whatever their counts).
-func (e *Encoder) RenderPassCount() int { return e.rpasses }
-
-// DrawCount returns how many draw calls were recorded; see [Encoder.RenderPassCount].
-func (e *Encoder) DrawCount() int { return e.drawCalls }
-
 // BeginRenderPass opens a render pass. Only one pass is open at a time; end it with [RenderPass.End] before copies,
 // another pass or [Device.Submit].
 //
@@ -175,6 +168,7 @@ func (e *Encoder) BeginRenderPass(desc RenderPassDesc) (*RenderPass, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer d.leave()
 	_ = gd
 	if len(desc.Colors) == 0 && desc.Depth == nil {
 		return nil, &ShapeError{Op: op, Arg: "desc", Msg: "needs a color or a depth-stencil attachment"}

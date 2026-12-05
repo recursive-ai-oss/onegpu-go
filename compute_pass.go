@@ -14,6 +14,7 @@ type ComputePass struct {
 	groups   map[uint32]boundGroup
 	push     [MaxPushConstantBytes]byte
 	rec      []dispatchRec
+	ts       *PassTimestamps
 	ended    bool
 }
 
@@ -37,15 +38,29 @@ type boundRec struct {
 }
 
 type passCmd struct {
-	rec    []dispatchRec
-	timing *passTiming
-	slot   uint32
-	timed  bool
+	rec []dispatchRec
+	ts  *PassTimestamps // nil: not timed
+}
+
+// PassTimestamps asks for two timestamps around a pass: slot Begin of Set when the pass starts and slot End when it
+// ends, in nanoseconds once the submission has finished (see [Device.ReadTimestamps]). The slots must differ and lie
+// inside the set; every pass needs slots of its own.
+type PassTimestamps struct {
+	Set        *TimestampSet
+	Begin, End uint32
+}
+
+// ComputePassDesc describes a compute pass for [Encoder.BeginComputePass]. The zero value is an untimed pass.
+type ComputePassDesc struct {
+	// Timestamps, when not nil, times the pass. A device without timestamps ([Capabilities].Timestamps false) cannot
+	// make the [TimestampSet] it needs ([*UnsupportedError]).
+	Timestamps *PassTimestamps
 }
 
 // BeginComputePass opens a compute pass. Only one pass is open at a time; end it with [ComputePass.End] before copies,
-// another pass or [Device.Submit].
-func (e *Encoder) BeginComputePass() (*ComputePass, error) {
+// another pass or [Device.Submit]. A [ComputePassDesc] with Timestamps times the pass; a slot outside the set, equal
+// slots, a set of another device or a closed one are a [*ShapeError] or [*MisuseError].
+func (e *Encoder) BeginComputePass(desc ComputePassDesc) (*ComputePass, error) {
 	const op = "Encoder.BeginComputePass"
 	if e.submitted {
 		return nil, &MisuseError{Op: op, Msg: "the encoder was already submitted"}
@@ -56,21 +71,42 @@ func (e *Encoder) BeginComputePass() (*ComputePass, error) {
 	if err := e.dev.enter(op); err != nil {
 		return nil, err
 	}
+	defer e.dev.leave()
 	if _, ok := e.dev.be.(driver.ComputeDevice); !ok {
 		return nil, &UnsupportedError{Capability: CapabilityCompute, Detail: "expected compute passes; actual " + "backend " + e.dev.backend + " has none"}
 	}
-	p := &ComputePass{enc: e, groups: map[uint32]boundGroup{}}
+	var ts *PassTimestamps
+	if t := desc.Timestamps; t != nil {
+		if t.Set == nil || t.Set.dev != e.dev {
+			return nil, &ShapeError{Op: op, Arg: "timestamps", Msg: "the set is nil or belongs to another device"}
+		}
+		if t.Set.isClosed() {
+			return nil, &MisuseError{Op: op, Msg: "the timestamp set is closed"}
+		}
+		if t.Begin == t.End || t.Begin >= t.Set.count || t.End >= t.Set.count {
+			return nil, &ShapeError{Op: op, Arg: "timestamps", Msg: fmt.Sprintf("slots %d and %d must differ and lie inside the set of %d", t.Begin, t.End, t.Set.count)}
+		}
+		c := *t
+		ts = &c
+	}
+	p := &ComputePass{enc: e, groups: map[uint32]boundGroup{}, ts: ts}
 	e.pass = p
 	e.passes++
 	return p, nil
 }
 
-// ComputePassCount returns how many compute passes were begun on the encoder; DispatchCount how many dispatches
-// (direct and indirect, an empty grid included) were recorded. They count what the caller recorded on every backend.
-func (e *Encoder) ComputePassCount() int { return e.passes }
+// EncoderStats counts what was recorded on an [Encoder]: the same on every backend, whatever the backend does with it.
+type EncoderStats struct {
+	ComputePasses int // compute passes begun
+	Dispatches    int // dispatches recorded, direct and indirect, an empty grid included
+	RenderPasses  int // render passes begun
+	Draws         int // draw calls recorded, direct, indexed and indirect
+}
 
-// DispatchCount returns how many dispatches were recorded; see [Encoder.ComputePassCount].
-func (e *Encoder) DispatchCount() int { return e.dispatches }
+// Stats returns what was recorded so far. It works after Submit.
+func (e *Encoder) Stats() EncoderStats {
+	return EncoderStats{ComputePasses: e.passes, Dispatches: e.dispatches, RenderPasses: e.rpasses, Draws: e.drawCalls}
+}
 
 func (p *ComputePass) open(op string) error {
 	if p.ended || p.enc.pass != p {
@@ -268,11 +304,7 @@ func (p *ComputePass) End() error {
 	p.ended = true
 	e := p.enc
 	e.pass = nil
-	cmd := &passCmd{rec: p.rec}
-	if t := e.timing; t != nil && uint32(t.used) < t.max {
-		cmd.timing, cmd.slot, cmd.timed = t, t.first+2*uint32(t.used), true
-		t.used++
-	}
+	cmd := &passCmd{rec: p.rec, ts: p.ts}
 	e.cmds = append(e.cmds, cmd)
 	return nil
 }
@@ -315,11 +347,11 @@ func (c *passCmd) lower(op string) (driver.Command, error) {
 		}
 		out.Dispatches = append(out.Dispatches, d)
 	}
-	if c.timed {
-		if c.timing.set.isClosed() {
+	if c.ts != nil {
+		if c.ts.Set.isClosed() {
 			return nil, &MisuseError{Op: op, Msg: "the timestamp set was closed before the submission"}
 		}
-		out.Timing = &driver.PassTiming{Set: c.timing.set.be, Slot: c.slot}
+		out.Timing = &driver.PassTiming{Set: c.ts.Set.be, Begin: c.ts.Begin, End: c.ts.End}
 	}
 	return out, nil
 }

@@ -24,7 +24,8 @@ const (
 )
 
 // SurfaceSource says where a swapchain draws: a native window the platform layer created. Build one with the
-// SurfaceFrom functions of the window's system. It is a comparable value; the zero value names no window.
+// SurfaceFrom functions of the window's system. It is a comparable value; the zero value names no window. It holds
+// plain handles, not the window: see [X11Window] for what the library does and does not check about them.
 type SurfaceSource struct {
 	kind    SurfaceKind
 	display uintptr
@@ -35,11 +36,11 @@ type SurfaceSource struct {
 // Kind returns the window system.
 func (s SurfaceSource) Kind() SurfaceKind { return s.kind }
 
-// Display returns the first handle: the Display*, the wl_display*, the HINSTANCE, or for Android and Metal sources the
-// native pointer itself.
+// Display returns the first handle as given to the SurfaceFrom function: the Display*, the wl_display*, the HINSTANCE, or
+// for Android and Metal sources the native pointer itself. Platform layers use it to tell sources apart.
 func (s SurfaceSource) Display() uintptr { return s.display }
 
-// Window returns the second handle: the X11 window id, the wl_surface* or the HWND.
+// Window returns the second handle as given: the X11 window id, the wl_surface* or the HWND.
 func (s SurfaceSource) Window() uint64 { return s.window }
 
 // CanvasID returns the id of the canvas element of a [SurfaceCanvas] source.
@@ -118,6 +119,7 @@ func (d *Device) surfaceBackend(op string) (driver.SurfaceDevice, error) {
 	}
 	sd, ok := d.be.(driver.SurfaceDevice)
 	if !ok {
+		d.leave()
 		return nil, &UnsupportedError{Capability: CapabilitySurface, Detail: "expected presentation to a window; actual " + "backend " + d.backend + " has none"}
 	}
 	return sd, nil
@@ -158,6 +160,7 @@ func (d *Device) NewSwapchain(src SurfaceSource, desc SwapchainDesc) (*Swapchain
 	if err != nil {
 		return nil, err
 	}
+	defer d.leave()
 	shape := func(arg, msg string) error { return &ShapeError{Op: op, Arg: arg, Msg: msg} }
 	if desc.Width == 0 || desc.Height == 0 {
 		return nil, shape("desc", "the size must be at least 1x1")
@@ -227,6 +230,7 @@ func (s *Swapchain) Resize(width, height uint32) error {
 	if err := s.enter(op); err != nil {
 		return err
 	}
+	defer s.dev.leave()
 	if width == 0 || height == 0 {
 		return &ShapeError{Op: op, Arg: "size", Msg: "must be at least 1x1"}
 	}
@@ -275,6 +279,7 @@ func (s *Swapchain) acquire(op string, ctx context.Context) (*Texture, driver.Ac
 	if err := s.enter(op); err != nil {
 		return nil, 0, err
 	}
+	defer s.dev.leave()
 	s.mu.Lock()
 	if s.acquired {
 		s.mu.Unlock()
@@ -316,6 +321,7 @@ func (s *Swapchain) Present() error {
 	if err := s.enter(op); err != nil {
 		return err
 	}
+	defer s.dev.leave()
 	s.mu.Lock()
 	if !s.acquired {
 		s.mu.Unlock()

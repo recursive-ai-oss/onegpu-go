@@ -369,8 +369,8 @@ func TestAttentionScratchAndErrors(t *testing.T) {
 		if err := fam.Encode(enc, bad, ops); !asShape(err, &se) {
 			t.Fatalf("head dimension 258: %v", err)
 		}
-		if enc.ComputePassCount() != 0 {
-			t.Fatalf("a refused call recorded %d passes", enc.ComputePassCount())
+		if enc.Stats().ComputePasses != 0 {
+			t.Fatalf("a refused call recorded %d passes", enc.Stats().ComputePasses)
 		}
 		if err := fam.Encode(enc, kernels.AttentionProblem{Batch: 1, Heads: 1, QLen: 1, KLen: 1, HeadDim: 64, Q: kernels.AttentionLayout{Offset: 1 << 20, RowStride: 64}}, ops); !asShape(err, &se) {
 			t.Fatalf("offset past the buffer: %v", err)
