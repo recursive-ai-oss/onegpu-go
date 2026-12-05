@@ -127,14 +127,38 @@ func (s *Scatter) scatterCommon(name string, data Tensor, indices Tensor, update
 	return
 }
 
-// Elements records ONNX ScatterElements: out is data with out[.., indices[i0, .., ik], ..] (along axis) combined with
+// ScatterElementsProblem describes [Scatter.EncodeElements].
+type ScatterElementsProblem struct {
+	Data    Tensor
+	Axis    int
+	Indices Tensor
+	Updates Span
+	// Reduction says how an update combines with the element it addresses.
+	Reduction ScatterReduction
+	// Distinct promises that no two valid indices of one line (one position off the axis) are equal: the updates then
+	// run in parallel one per thread instead of one thread per line.
+	Distinct bool
+}
+
+// ScatterNDProblem describes [Scatter.EncodeND].
+type ScatterNDProblem struct {
+	Data    Tensor
+	Indices Tensor
+	Updates Span
+	// Reduction says how an update combines with the element it addresses.
+	Reduction ScatterReduction
+	// Distinct promises that no two valid tuples are equal: the updates then run in parallel one per thread.
+	Distinct bool
+}
+
+// EncodeElements records ONNX ScatterElements: out is data with out[.., indices[i0, .., ik], ..] (along axis) combined with
 // updates[i0, .., ik] for every position of the indices tensor, in row-major order. indices and updates have the data's
 // rank (at most 6) and agree with it off the axis, except that they may be smaller; updates is a flat range holding
-// the indices' number of elements. out has the data's shape and may be the data itself. Set indicesAreDistinct when no
-// two valid indices of one line (one position off the axis) are equal: the updates then run in parallel one per
-// thread instead of one thread per line.
-func (s *Scatter) Elements(enc *onegpu.Encoder, data Tensor, axis int, indices Tensor, updates Span, out Span, red ScatterReduction, indicesAreDistinct bool, status *IndexStatus) error {
+// the indices' number of elements. out has the data's shape and may be the data itself. See [ScatterElementsProblem.Distinct].
+func (s *Scatter) EncodeElements(enc *onegpu.Encoder, p ScatterElementsProblem, out Span, status *IndexStatus) error {
 	const name = "Scatter.Elements"
+	defer s.e.lock()()
+	data, axis, indices, updates, red, indicesAreDistinct := p.Data, p.Axis, p.Indices, p.Updates, p.Reduction, p.Distinct
 	rank := len(data.Shape)
 	ax, ok := normAxis(axis, rank)
 	if !ok {
@@ -174,13 +198,15 @@ func (s *Scatter) Elements(enc *onegpu.Encoder, data Tensor, axis int, indices T
 	return s.recordAll(enc, steps)
 }
 
-// ND records ONNX ScatterND: each tuple of k indices (k at most 6, the last dimension of indices) addresses a slice of
+// EncodeND records ONNX ScatterND: each tuple of k indices (k at most 6, the last dimension of indices) addresses a slice of
 // the data, and the matching slice of updates combines with it, tuple by tuple in order. updates is a flat range
 // holding tuples x slice elements. out has the data's shape and may be the data itself. Set indicesAreDistinct when
 // no two valid tuples are equal: the updates then run in parallel one per thread. An invalid tuple is skipped and the
 // element position of its first invalid component is recorded.
-func (s *Scatter) ND(enc *onegpu.Encoder, data Tensor, indices Tensor, updates Span, out Span, red ScatterReduction, indicesAreDistinct bool, status *IndexStatus) error {
+func (s *Scatter) EncodeND(enc *onegpu.Encoder, p ScatterNDProblem, out Span, status *IndexStatus) error {
 	const name = "Scatter.ND"
+	defer s.e.lock()()
+	data, indices, updates, red, indicesAreDistinct := p.Data, p.Indices, p.Updates, p.Reduction, p.Distinct
 	geo, err := ndShape(name, data.Shape, indices.Shape, 0)
 	if err != nil {
 		return err

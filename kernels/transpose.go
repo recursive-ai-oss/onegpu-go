@@ -28,6 +28,11 @@ func (k *Transpose) Close() error { return k.m.e.close() }
 // Permute records out = x with its dimensions permuted: output dimension i is input dimension perm[i]. perm must be a
 // permutation of 0..rank-1; the output is dense and holds x.Len() elements from out.Offset.
 func (k *Transpose) Permute(enc *onegpu.Encoder, x Tensor, perm []int, out Span) error {
+	defer k.m.e.lock()()
+	return k.permute(enc, x, perm, out)
+}
+
+func (k *Transpose) permute(enc *onegpu.Encoder, x Tensor, perm []int, out Span) error {
 	const name = "Transpose"
 	if len(perm) != len(x.Shape) {
 		return shapeErr(name, "perm", "has "+itoa(len(perm))+" entries for a tensor of rank "+itoa(len(x.Shape)))
@@ -52,32 +57,39 @@ func (k *Transpose) Permute(enc *onegpu.Encoder, x Tensor, perm []int, out Span)
 	return k.m.copyView(enc, name, x.Span(), view{shape: shape, strides: strides}, out)
 }
 
+// NCHW is the shape of a four-dimensional image tensor: batch, channels, height and width.
+type NCHW struct{ N, C, H, W int }
+
+// Heads is the shape of an attention projection: batch, sequence length, head count and head dimension.
+type Heads struct{ Batch, Sequence, Heads, HeadDim int }
+
 func (k *Transpose) permute4(enc *onegpu.Encoder, name string, x Span, d [4]int, perm [4]int, out Span) error {
 	for _, v := range d {
 		if v < 0 {
 			return shapeErr(name, "shape", "negative dimension")
 		}
 	}
-	return k.Permute(enc, Tensor{x.Buffer, x.Type, x.Offset, d[:]}, perm[:], out)
+	defer k.m.e.lock()()
+	return k.permute(enc, Tensor{x.Buffer, x.Type, x.Offset, d[:]}, perm[:], out)
 }
 
 // NCHWToNHWC records out[n][h][w][c] = x[n][c][h][w] for a dense (n, c, h, w) tensor.
-func (k *Transpose) NCHWToNHWC(enc *onegpu.Encoder, x Span, n, c, h, w int, out Span) error {
-	return k.permute4(enc, "NCHWToNHWC", x, [4]int{n, c, h, w}, [4]int{0, 2, 3, 1}, out)
+func (k *Transpose) NCHWToNHWC(enc *onegpu.Encoder, x Span, d NCHW, out Span) error {
+	return k.permute4(enc, "NCHWToNHWC", x, [4]int{d.N, d.C, d.H, d.W}, [4]int{0, 2, 3, 1}, out)
 }
 
 // NHWCToNCHW records out[n][c][h][w] = x[n][h][w][c] for a dense (n, h, w, c) tensor.
-func (k *Transpose) NHWCToNCHW(enc *onegpu.Encoder, x Span, n, c, h, w int, out Span) error {
-	return k.permute4(enc, "NHWCToNCHW", x, [4]int{n, h, w, c}, [4]int{0, 3, 1, 2}, out)
+func (k *Transpose) NHWCToNCHW(enc *onegpu.Encoder, x Span, d NCHW, out Span) error {
+	return k.permute4(enc, "NHWCToNCHW", x, [4]int{d.N, d.H, d.W, d.C}, [4]int{0, 3, 1, 2}, out)
 }
 
 // SplitHeads records out[b][h][s][d] = x[b][s][h][d]: the (batch, sequence, heads*headDim) layout of a projection to
 // the head-first layout attention reads.
-func (k *Transpose) SplitHeads(enc *onegpu.Encoder, x Span, batch, sequence, heads, headDim int, out Span) error {
-	return k.permute4(enc, "SplitHeads", x, [4]int{batch, sequence, heads, headDim}, [4]int{0, 2, 1, 3}, out)
+func (k *Transpose) SplitHeads(enc *onegpu.Encoder, x Span, d Heads, out Span) error {
+	return k.permute4(enc, "SplitHeads", x, [4]int{d.Batch, d.Sequence, d.Heads, d.HeadDim}, [4]int{0, 2, 1, 3}, out)
 }
 
 // MergeHeads records out[b][s][h][d] = x[b][h][s][d], the inverse of [Transpose.SplitHeads].
-func (k *Transpose) MergeHeads(enc *onegpu.Encoder, x Span, batch, sequence, heads, headDim int, out Span) error {
-	return k.permute4(enc, "MergeHeads", x, [4]int{batch, heads, sequence, headDim}, [4]int{0, 2, 1, 3}, out)
+func (k *Transpose) MergeHeads(enc *onegpu.Encoder, x Span, d Heads, out Span) error {
+	return k.permute4(enc, "MergeHeads", x, [4]int{d.Batch, d.Heads, d.Sequence, d.HeadDim}, [4]int{0, 2, 1, 3}, out)
 }

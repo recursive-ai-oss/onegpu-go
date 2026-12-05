@@ -5,7 +5,7 @@ import (
 	"recursiveai.org/go/onegpu/kernels/internal/shaders"
 )
 
-// ReduceOp is a reduction of [Reduce.Reduce].
+// ReduceOp is a reduction of [Reduce.Encode].
 type ReduceOp uint8
 
 // The reductions. Max and Min return one of the inputs and NaN when any input is NaN. L2 is sqrt of the sum of squares and
@@ -22,7 +22,7 @@ const (
 	ReduceLogSum
 )
 
-// ArgOp is an arg reduction of [Reduce.Arg].
+// ArgOp is an arg reduction of [Reduce.EncodeArg].
 type ArgOp uint8
 
 // ArgMax and ArgMin return the index of the extreme value along an axis: the lowest index among equal values, and the
@@ -40,20 +40,42 @@ const ScratchLength = 128 * 256
 // ArgMax and ArgMin. The order of every sum is fixed by the shape alone, and a fixed tree joins the threads, so two runs give
 // the same bits in both modes. Half and bfloat16 tensors need whole 32-bit words (see [PaddedLength]).
 type Reduce struct {
-	e   *engine
-	own *onegpu.Buffer
+	e    *engine
+	mode Mode
+	own  *onegpu.Buffer
 }
 
-// NewReduce creates the family for a device.
-func NewReduce(dev *onegpu.Device, opts ...Option) (*Reduce, error) {
+// ReduceProblem describes one reduction: Op over Axes of X into Out.
+type ReduceProblem struct {
+	Op ReduceOp
+	// Axes are in [-rank, rank), repeats are ignored, and none means every axis.
+	Axes []int
+	// X and Out are float32, float16 or bfloat16 of one type; Out holds the product of the kept dimensions.
+	X   Tensor
+	Out Span
+	// Scratch is optional float32 space for partial results ([ScratchLength] elements always suffice; a Span with no
+	// Buffer means the family keeps its own).
+	Scratch Span
+}
+
+// NewReduce creates the family for a device. Both modes give the same bits.
+func NewReduce(dev *onegpu.Device, mode Mode, opts ...Option) (*Reduce, error) {
+	if mode > Deterministic {
+		return nil, shapeErr("NewReduce", "mode", "unknown mode")
+	}
 	e, err := newEngine(dev, opts)
 	if err != nil {
 		return nil, err
 	}
-	return &Reduce{e: e}, nil
+	return &Reduce{e: e, mode: mode}, nil
 }
 
+// Mode returns the family's mode.
+func (k *Reduce) Mode() Mode { return k.mode }
+
 // Variant names the kernel variant in use: "shared", the workgroup-memory tree.
+//
+// The text is a diagnostic, not an API: its wording may change.
 func (k *Reduce) Variant() string { return "shared" }
 
 // Bindings returns the family's bind-group cache report.
@@ -64,11 +86,12 @@ func (k *Reduce) ReleaseBindings() { k.e.releaseBindings() }
 
 // Close releases the family's pipelines, bind groups and scratch buffer.
 func (k *Reduce) Close() error {
+	defer k.e.lock()()
 	if k.own != nil {
 		_ = k.own.Close()
 		k.own = nil
 	}
-	return k.e.close()
+	return k.e.closeLocked()
 }
 
 func (k *Reduce) scratch(n int) (*onegpu.Buffer, error) {
@@ -87,16 +110,15 @@ type run struct {
 	reduced     bool
 }
 
-// Reduce records out = op over axes of x. axes are in [-rank, rank), repeats are ignored, and none means every axis.
-// out has x's type and holds the product of the kept dimensions from out.Offset. scratch may be nil; with chunking it
-// holds float32 partial results (ScratchLength elements always suffice); mode is accepted and changes nothing.
-func (k *Reduce) Reduce(enc *onegpu.Encoder, op ReduceOp, x Tensor, axes []int, out Span, scratch *Span, mode Mode) error {
+// Encode records p.Out = p.Op over p.Axes of p.X. Out has X's type and holds the product of the kept dimensions from
+// Out.Offset.
+func (k *Reduce) Encode(enc *onegpu.Encoder, prob ReduceProblem) error {
 	const name = "Reduce"
+	defer k.e.lock()()
+	op, x, axes, out := prob.Op, prob.X, prob.Axes, prob.Out
+	scratch := prob.Scratch.ptr()
 	if op > ReduceLogSum {
 		return shapeErr(name, "op", "unknown reduction")
-	}
-	if mode > Deterministic {
-		return shapeErr(name, "mode", "unknown mode")
 	}
 	if !x.Type.isFloat() || out.Type != x.Type {
 		return shapeErr(name, "type", "x and the output must be float32, float16 or bfloat16 of one type")
@@ -237,15 +259,13 @@ func putU32(b []byte, at int, v uint32) {
 	b[at], b[at+1], b[at+2], b[at+3] = byte(v), byte(v>>8), byte(v>>16), byte(v>>24)
 }
 
-// Arg records out[i] = the index along axis of the extreme value of x (see [ArgOp]), as int64 elements: out holds
+// EncodeArg records out[i] = the index along axis of the extreme value of x (see [ArgOp]), as int64 elements: out holds
 // the product of the other dimensions from out.Offset. The axis may not be empty.
-func (k *Reduce) Arg(enc *onegpu.Encoder, op ArgOp, x Tensor, axis int, out Span, mode Mode) error {
+func (k *Reduce) EncodeArg(enc *onegpu.Encoder, op ArgOp, x Tensor, axis int, out Span) error {
 	const name = "ArgReduce"
+	defer k.e.lock()()
 	if op > ArgMin {
 		return shapeErr(name, "op", "unknown reduction")
-	}
-	if mode > Deterministic {
-		return shapeErr(name, "mode", "unknown mode")
 	}
 	if !x.Type.isFloat() || out.Type != Int64 {
 		return shapeErr(name, "type", "x must be float32, float16 or bfloat16 and the output int64")

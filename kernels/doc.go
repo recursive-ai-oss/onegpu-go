@@ -5,12 +5,29 @@
 //
 // # Shape shared by every family
 //
-// A family is made with a New function from a device and options: [WithMaxCachedBindGroups] and, where a family has
-// variants, its own options. It builds pipelines on first use and keeps them. Its Encode methods validate every
+// A family is made with a New function from a device, its [Mode] where its results can depend on one, and options:
+// the shared [Option] values ([WithMaxCachedBindGroups], [WithoutSubgroups], [WithoutMatrixHardware], [WithWorkBudget])
+// and, for [Gemm] and [Attention], their own option types ([GemmOption], [AttentionOption]). An option a family has no
+// use for is ignored. A family builds pipelines on first use and keeps them. Its Encode methods validate every
 // argument first and record one compute pass into the caller's [onegpu.Encoder]; a call that fails records nothing,
 // and the error is a [*onegpu.ShapeError] naming the operation and the argument (or a [*onegpu.UnsupportedError]
-// when the device cannot do it). Families are not safe for concurrent use. Close releases pipelines and bind groups;
+// when the device cannot do it). A call with many parameters takes a problem struct (the geometry and options) and
+// operand spans or tensors; an optional operand is a zero [Span] (no Buffer) rather than a pointer.
+//
+// A family is safe for concurrent use: its Encode methods may run on several goroutines at once, each recording into its
+// own encoder (one encoder is still used by one goroutine at a time). Calls on one family take turns, so they share its
+// pipelines, bind-group cache and scratch buffers without further locking. Close releases pipelines and bind groups;
 // the caller closes a family only after the encoders that use it were submitted.
+//
+// The strings returned by Variant and the other variant-describing methods are diagnostics for logs and tests: their
+// wording is not an API and may change.
+//
+// # ONNX semantics
+//
+// The kernels implement the operators of the ONNX operator set that inference needs, and the helpers beside them
+// ([BroadcastShape], [SliceGeometry], [RangeLengthFloat], [TransposeOutputExtent], [ValidateIndices], [AutoPad] and the
+// window and resize parameters) follow the operator definitions: broadcasting, negative axes, index and padding rules
+// are ONNX's, not another library's.
 //
 // Operands are a buffer, an element [Type], an element offset and, for tensors, a shape: see [Tensor] and [Span].
 // Tensors are dense and row-major. Sub-word elements (half, bfloat16, bool, 8-bit) live in 32-bit words, low element
@@ -20,8 +37,9 @@
 // # Modes
 //
 // [Fast] is the default. [Deterministic] fixes the order of every reduction (no float atomics, no subgroup float
-// arithmetic) so two runs on one device give the same bits. A family without an order to fix gives the same bits in
-// both modes; a family that has no deterministic variant refuses the mode with a [*onegpu.UnsupportedError].
+// arithmetic) so two runs on one device give the same bits. The mode is chosen when a family is made: [NewGemm],
+// [NewAttention], [NewRecurrent], [NewReduce], [NewSoftmax] and [NewNorm] take it. The other families have a single
+// variant whose bits do not depend on a mode, so they take none; a family whose mode changes nothing says so.
 //
 // # Bind groups
 //
