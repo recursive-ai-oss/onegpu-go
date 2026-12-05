@@ -83,9 +83,16 @@ func WithRequireValidation() Option {
 }
 
 // WithLostTimeout sets how long a wait may see no submission finish before the device is lost with [LostNoProgress].
-// Zero (like ONEGPU_DEVICE_LOST_TIMEOUT=0) and [InfiniteTimeout] mean never; a negative value makes Open fail with a
-// [*ShapeError]. Without the option ONEGPU_DEVICE_LOST_TIMEOUT is used, else 10 s on hardware adapters and no limit on
-// software adapters.
+// d must be positive, or [InfiniteTimeout]; zero and negative values make Open fail with a [*ShapeError], because a
+// zero timeout is more likely a forgotten setting than a request for no limit (use [WithoutLostTimeout] for that).
+// Without either option ONEGPU_DEVICE_LOST_TIMEOUT is used, else 10 s on hardware adapters and no limit on software
+// adapters.
 func WithLostTimeout(d time.Duration) Option {
 	return func(c *config) { c.lostTimeout, c.lostTimeoutSet = d, true }
+}
+
+// WithoutLostTimeout makes waits for the GPU wait for as long as it takes: the device is never declared lost for lack
+// of progress (a loss the platform reports still counts). It overrides ONEGPU_DEVICE_LOST_TIMEOUT.
+func WithoutLostTimeout() Option {
+	return func(c *config) { c.lostTimeout, c.lostTimeoutSet = InfiniteTimeout, true }
 }

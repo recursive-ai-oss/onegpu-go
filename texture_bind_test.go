@@ -31,7 +31,7 @@ func texRunPass(t testing.TB, d *onegpu.Device, k *onegpu.Kernel, g *onegpu.Bind
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := enc.BeginComputePass()
+	p, err := enc.BeginComputePass(onegpu.ComputePassDesc{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestSampleTextureInShader(t *testing.T) {
 	gone := texNew(t, d, onegpu.Texture2D(4, 1, onegpu.FormatRgba8Unorm, texCopyUsage))
 	g3, _ := k.NewBindGroup(0, onegpu.TextureEntry(0, gone), onegpu.SamplerEntry(1, smp), onegpu.BufferEntry(2, out))
 	enc, _ := d.NewEncoder()
-	p, _ := enc.BeginComputePass()
+	p, _ := enc.BeginComputePass(onegpu.ComputePassDesc{})
 	_ = p.SetPipeline(k.Pipeline())
 	_ = p.SetBindGroup(0, g3)
 	_ = p.Dispatch(1, 1, 1)
@@ -145,7 +145,7 @@ func TestSampleTextureInShader(t *testing.T) {
 	}
 	_ = smp.Close()
 	enc, _ = d.NewEncoder()
-	p, _ = enc.BeginComputePass()
+	p, _ = enc.BeginComputePass(onegpu.ComputePassDesc{})
 	_ = p.SetPipeline(k.Pipeline())
 	_ = p.SetBindGroup(0, g)
 	_ = p.Dispatch(1, 1, 1)

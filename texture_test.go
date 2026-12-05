@@ -503,3 +503,31 @@ func TestSamplerDesc(t *testing.T) {
 func rect(mip, layer, x, y, width, height uint32) onegpu.TextureRegion {
 	return onegpu.TextureRegion{Mip: mip, Layer: layer, X: x, Y: y, Width: width, Height: height, Depth: 1}
 }
+
+// ReadTextureRGBA gives an image of RGBA texels, swizzles BGRA and refuses other formats.
+func TestReadTextureRGBA(t *testing.T) {
+	ctx := context.Background()
+	d := openCPU(t)
+	px := []byte{1, 2, 3, 4, 5, 6, 7, 8}
+	for _, c := range []struct {
+		f    onegpu.Format
+		want []byte
+	}{{onegpu.FormatRgba8Unorm, px}, {onegpu.FormatBgra8Unorm, []byte{3, 2, 1, 4, 7, 6, 5, 8}}} {
+		tx := texNew(t, d, onegpu.Texture2D(2, 1, c.f, texCopyUsage))
+		if err := d.WriteTexture(ctx, tx, tx.Level(0, 0), px); err != nil {
+			t.Fatal(err)
+		}
+		img, err := d.ReadTextureRGBA(ctx, tx, tx.Level(0, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(img.Pix, c.want) || img.Bounds().Dx() != 2 || img.Bounds().Dy() != 1 || img.Stride != 8 {
+			t.Fatalf("%v: pix %v bounds %v", c.f, img.Pix, img.Bounds())
+		}
+	}
+	r := texNew(t, d, onegpu.Texture2D(2, 1, onegpu.FormatR32Float, texCopyUsage))
+	var se *onegpu.ShapeError
+	if _, err := d.ReadTextureRGBA(ctx, r, r.Level(0, 0)); !errors.As(err, &se) {
+		t.Fatalf("an R32Float texture: %v", err)
+	}
+}

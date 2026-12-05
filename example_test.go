@@ -19,7 +19,7 @@ func ExampleOpen() {
 	}
 	defer dev.Close()
 
-	buf, err := onegpu.NewTypedBufferFrom(dev, []float32{1, 2, 3, 4})
+	buf, err := onegpu.NewTypedBufferFrom(ctx, dev, []float32{1, 2, 3, 4})
 	if err != nil {
 		fmt.Println(err)
 		return
@@ -38,7 +38,7 @@ func ExampleEncoder_CopyBuffer() {
 	ctx := context.Background()
 	dev, _ := onegpu.Open(ctx, onegpu.WithBackend("cpu"))
 	defer dev.Close()
-	src, _ := onegpu.NewTypedBufferFrom(dev, []uint32{10, 20, 30, 40})
+	src, _ := onegpu.NewTypedBufferFrom(ctx, dev, []uint32{10, 20, 30, 40})
 	dst, _ := onegpu.NewTypedBuffer[uint32](dev, 4)
 
 	enc, _ := dev.NewEncoder()
@@ -92,18 +92,10 @@ func ExampleRenderPass() {
 	}
 	defer dev.Close()
 
-	// exampleShaders compiles the HLSL of the examples to the vertex and pixel entry points of a pipeline.
+	// exampleShaders compiles the HLSL of the examples to the vertex and pixel entry points of a pipeline. The pipeline
+	// reads its layout and its vertex layout (positions and colors) from their reflection and owns its shader modules.
 	vs, ps := exampleShaders()
-	layoutDesc, _ := onegpu.LayoutOf([]onegpu.Shader{vs, ps}, onegpu.LayoutOptions{})
-	layout, _ := dev.NewPipelineLayout(layoutDesc)
-	vm, _ := dev.NewShaderModule(vs)
-	pm, _ := dev.NewShaderModule(ps)
-	vertexLayout, _ := onegpu.VertexLayoutOf(vs) // positions and colors, read from the shader's reflection
-	pipeline, err := dev.NewGraphicsPipeline(onegpu.GraphicsPipelineDesc{
-		Layout: layout, Vertex: vm, Pixel: pm,
-		VertexBuffers: []onegpu.VertexBufferLayout{vertexLayout},
-		Colors:        []onegpu.ColorTarget{{Format: onegpu.FormatRgba8Unorm}},
-	})
+	pipeline, err := dev.NewRenderPipeline(vs, ps, []onegpu.ColorTarget{{Format: onegpu.FormatRgba8Unorm}})
 	if err != nil {
 		fmt.Println(err)
 		return
@@ -111,7 +103,7 @@ func ExampleRenderPass() {
 
 	// Three vertices (x, y, z, r, g, b, a): the lower-left half of the target, red.
 	vertices := []float32{-1, -1, 0, 1, 0, 0, 1, -1, 1, 0, 1, 0, 0, 1, 1, -1, 0, 1, 0, 0, 1}
-	vb, _ := onegpu.NewTypedBufferFrom(dev, vertices, onegpu.WithBufferUsage(onegpu.BufferVertex|onegpu.BufferCopyDst))
+	vb, _ := onegpu.NewTypedBufferFrom(ctx, dev, vertices, onegpu.WithBufferUsage(onegpu.BufferVertex|onegpu.BufferCopyDst))
 	target, _ := dev.NewTexture(onegpu.Texture2D(4, 4, onegpu.FormatRgba8Unorm, onegpu.TextureRenderTarget|onegpu.TextureCopySrc))
 
 	enc, _ := dev.NewEncoder()
@@ -134,14 +126,13 @@ func ExampleRenderPass() {
 		return
 	}
 
-	pixels := make([]byte, target.LevelBytes(0))
-	if err := dev.ReadTexture(ctx, target, target.Level(0, 0), pixels); err != nil {
+	img, err := dev.ReadTextureRGBA(ctx, target, target.Level(0, 0))
+	if err != nil {
 		fmt.Println(err)
 		return
 	}
-	at := func(x, y int) []byte { o := (y*4 + x) * 4; return pixels[o : o+4] }
-	fmt.Println("bottom-left:", at(0, 3), "top-right:", at(3, 0))
-	// Output: bottom-left: [255 0 0 255] top-right: [0 0 0 255]
+	fmt.Println("bottom-left:", img.RGBAAt(0, 3), "top-right:", img.RGBAAt(3, 0))
+	// Output: bottom-left: {255 0 0 255} top-right: {0 0 0 255}
 }
 
 // Writes and submissions refuse to start once the caller's context is done, so a cancelled

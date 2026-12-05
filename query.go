@@ -6,7 +6,7 @@ import (
 	"recursiveai.org/go/onegpu/driver"
 )
 
-// TimestampSet holds GPU timestamps written around timed compute passes. Devices that report no timestamps
+// TimestampSet holds GPU timestamps written around compute passes that name it in [ComputePassDesc.Timestamps]. Devices that report no timestamps
 // ([Capabilities].Timestamps false) refuse to make one.
 type TimestampSet struct {
 	dev   *Device
@@ -18,7 +18,8 @@ type TimestampSet struct {
 // Count returns the number of timestamp slots.
 func (s *TimestampSet) Count() uint32 { return s.count }
 
-// Close releases the set. Closing twice does nothing.
+// Close releases the set. Work already submitted that uses it still completes; an encoder that records it and has not been
+// submitted fails at [Device.Submit] with [ErrMisuse]. Closing twice, or after the device was lost or closed, does nothing and returns nil.
 func (s *TimestampSet) Close() error {
 	if s.markClosed() {
 		s.dev.release(s.be)
@@ -34,6 +35,7 @@ func (d *Device) NewTimestampSet(count uint32) (*TimestampSet, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer d.leave()
 	if !d.caps.Timestamps {
 		return nil, &UnsupportedError{Capability: CapabilityTimestamps, Detail: "expected timestamp queries; actual " + "the " + d.backend + " device reports none"}
 	}
@@ -47,14 +49,16 @@ func (d *Device) NewTimestampSet(count uint32) (*TimestampSet, error) {
 	return &TimestampSet{dev: d, be: be, count: count}, nil
 }
 
-// ReadTimestamps fills dst with the slots first.. of the set in nanoseconds. It reports false, leaving dst untouched,
-// when the submissions that write them have not finished or a slot was never written. A range outside the set is a [*ShapeError].
-func (d *Device) ReadTimestamps(s *TimestampSet, first uint32, dst []uint64) (bool, error) {
+// ReadTimestamps fills dst with the slots first.. of the set in nanoseconds. Like [Pending.Poll] it returns ready false
+// and a nil error, leaving dst untouched, while the submissions that write the slots have not finished or a slot was
+// never written; an error means the read itself failed. A range outside the set is a [*ShapeError].
+func (d *Device) ReadTimestamps(s *TimestampSet, first uint32, dst []uint64) (ready bool, err error) {
 	const op = "Device.ReadTimestamps"
 	cd, err := d.computeBackend(op)
 	if err != nil {
 		return false, err
 	}
+	defer d.leave()
 	if s == nil || s.dev != d {
 		return false, &ShapeError{Op: op, Arg: "set", Msg: "is nil or belongs to another device"}
 	}
@@ -66,47 +70,4 @@ func (d *Device) ReadTimestamps(s *TimestampSet, first uint32, dst []uint64) (bo
 	}
 	ok, err := cd.ReadQueries(s.be, first, dst)
 	return ok, d.wrapCompute(op, err)
-}
-
-// PassTiming asks an encoder to time the compute passes recorded after it: pass n uses slots First+2n (start) and
-// First+2n+1 (end), for at most MaxPasses passes; later passes are not timed.
-type PassTiming struct {
-	Set       *TimestampSet
-	First     uint32
-	MaxPasses uint32
-}
-
-type passTiming struct {
-	set        *TimestampSet
-	first, max uint32
-	used       int
-}
-
-// BeginPassTiming starts timing. The slots First..First+2*MaxPasses must lie inside the set. Only one timing is active.
-func (e *Encoder) BeginPassTiming(t PassTiming) error {
-	const op = "Encoder.BeginPassTiming"
-	if e.submitted {
-		return &MisuseError{Op: op, Msg: "the encoder was already submitted"}
-	}
-	if e.timing != nil {
-		return &MisuseError{Op: op, Msg: "a timing is already active"}
-	}
-	if t.Set == nil || t.Set.dev != e.dev {
-		return &ShapeError{Op: op, Arg: "set", Msg: "is nil or belongs to another device"}
-	}
-	if uint64(t.First)+2*uint64(t.MaxPasses) > uint64(t.Set.count) {
-		return &ShapeError{Op: op, Arg: "maxPasses", Msg: fmt.Sprintf("slots %d..%d are outside the set of %d", t.First, uint64(t.First)+2*uint64(t.MaxPasses), t.Set.count)}
-	}
-	e.timing = &passTiming{set: t.Set, first: t.First, max: t.MaxPasses}
-	return nil
-}
-
-// EndPassTiming stops timing and returns how many passes were timed.
-func (e *Encoder) EndPassTiming() (int, error) {
-	if e.timing == nil {
-		return 0, &MisuseError{Op: "Encoder.EndPassTiming", Msg: "no timing is active"}
-	}
-	n := e.timing.used
-	e.timing = nil
-	return n, nil
 }

@@ -60,8 +60,8 @@ func (b *Buffer) Label() string { return b.label }
 // Device returns the device that made the buffer.
 func (b *Buffer) Device() *Device { return b.dev }
 
-// Close releases the buffer; work already submitted that uses it still completes. Closing twice, or after the
-// device was lost or closed, does nothing and returns nil.
+// Close releases the buffer. Work already submitted that uses it still completes; an encoder that records it and has not been
+// submitted fails at [Device.Submit] with [ErrMisuse]. Closing twice, or after the device was lost or closed, does nothing and returns nil.
 func (b *Buffer) Close() error {
 	b.mu.Lock()
 	if b.closed {
@@ -70,13 +70,7 @@ func (b *Buffer) Close() error {
 	}
 	b.closed = true
 	b.mu.Unlock()
-	b.dev.mu.Lock()
-	skip := b.dev.closed
-	b.dev.mu.Unlock()
-	if skip {
-		return nil
-	}
-	_ = b.be.Close()
+	b.dev.release(b.be)
 	return nil
 }
 
@@ -95,6 +89,7 @@ func (d *Device) NewBuffer(desc BufferDesc) (*Buffer, error) {
 	if err := d.enter(op); err != nil {
 		return nil, err
 	}
+	defer d.leave()
 	if desc.Size == 0 {
 		return nil, &ShapeError{Op: op, Arg: "size", Msg: "must be positive"}
 	}
@@ -163,6 +158,7 @@ func (d *Device) writeBuffer(ctx context.Context, op string, b *Buffer, offset u
 	if err := d.enter(op); err != nil {
 		return err
 	}
+	defer d.leave()
 	if err := d.checkRange(op, b, offset, uint64(len(data)), BufferCopyDst, "buffer"); err != nil {
 		return err
 	}
@@ -182,6 +178,9 @@ type Pending struct {
 	finish func()         // decodes into a typed destination
 	once   sync.Once
 	err    error
+
+	doneOnce sync.Once
+	done     chan struct{}
 }
 
 func (p *Pending) complete() error {
@@ -194,6 +193,27 @@ func (p *Pending) complete() error {
 		}
 	})
 	return p.err
+}
+
+// Done returns a channel that is closed when the read has finished or the device is lost, so a read can be one case of
+// a select next to a context's Done or [Device.Done]. It says nothing of success: call [Pending.Poll] or [Pending.Wait]
+// afterwards for the error. The channel of an empty read is closed already.
+func (p *Pending) Done() <-chan struct{} {
+	p.doneOnce.Do(func() {
+		p.done = make(chan struct{})
+		if p.be == nil {
+			close(p.done)
+			return
+		}
+		go func() {
+			select {
+			case <-p.be.Done():
+			case <-p.dev.done:
+			}
+			close(p.done)
+		}()
+	})
+	return p.done
 }
 
 // Poll reports whether the read has finished and, when it has, its error.
@@ -245,6 +265,7 @@ func (d *Device) readAsync(op string, b *Buffer, offset uint64, dst []byte, fini
 	if err := d.enter(op); err != nil {
 		return nil, err
 	}
+	defer d.leave()
 	if err := d.checkRange(op, b, offset, uint64(len(dst)), BufferCopySrc, "buffer"); err != nil {
 		return nil, err
 	}
@@ -305,7 +326,6 @@ type Encoder struct {
 	rpasses    int
 	drawCalls  int
 	dispatches int
-	timing     *passTiming
 }
 
 // encCmd is one recorded command; lower turns it into the backend's command at submission.
@@ -335,6 +355,7 @@ func (d *Device) NewEncoder() (*Encoder, error) {
 	if err := d.enter("Device.NewEncoder"); err != nil {
 		return nil, err
 	}
+	defer d.leave()
 	return &Encoder{dev: d}, nil
 }
 
@@ -384,6 +405,7 @@ func (d *Device) Submit(ctx context.Context, e *Encoder) error {
 	if err := d.enter(op); err != nil {
 		return err
 	}
+	defer d.leave()
 	if e.submitted {
 		return &MisuseError{Op: op, Msg: "the encoder was already submitted"}
 	}

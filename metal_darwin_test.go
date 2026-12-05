@@ -135,7 +135,7 @@ func TestMetalDispatchPushIndirect(t *testing.T) {
 			add = 11
 		}
 		enc, _ := d.NewEncoder()
-		p, err := enc.BeginComputePass()
+		p, err := enc.BeginComputePass(onegpu.ComputePassDesc{})
 		must(t, err)
 		must(t, p.SetPipeline(k.Pipeline()))
 		must(t, p.SetBindGroup(0, g))
