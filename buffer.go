@@ -390,7 +390,11 @@ func (e *Encoder) CopyBuffer(src *Buffer, srcOffset uint64, dst *Buffer, dstOffs
 // Submit hands the recorded commands to the device. An encoder can be submitted once; an empty one is a valid
 // submission that does nothing. Buffers closed since recording make the submission fail with [ErrMisuse]. A ctx that
 // is already done is returned without submitting, and the encoder stays unsubmitted. Submit itself does not wait on
-// the GPU; ctx is not looked at again once the commands are handed over.
+// the GPU; ctx is not looked at again once the commands are handed over. The exception is the CPU backend, which has no
+// GPU to hand work to: its Submit runs the commands before it returns, and when ctx ends meanwhile the run stops at
+// its next check and Submit returns ctx.Err(); the commands that had not finished may have written part of their
+// output. On every backend a [Device.Close] or loss (including [Device.SimulateLoss]) during such a run ends it with
+// the [*DeviceLostError].
 func (d *Device) Submit(ctx context.Context, e *Encoder) error {
 	const op = "Device.Submit"
 	if err := ctx.Err(); err != nil {
@@ -421,5 +425,8 @@ func (d *Device) Submit(ctx context.Context, e *Encoder) error {
 		cmds = append(cmds, dc)
 	}
 	e.submitted = true
+	if cs, ok := d.be.(driver.ContextSubmitter); ok {
+		return d.wrapCtx(op, cs.SubmitContext(ctx, cmds), 0)
+	}
 	return d.wrap(op, d.be.Submit(cmds), 0)
 }

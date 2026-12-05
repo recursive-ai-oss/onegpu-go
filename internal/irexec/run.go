@@ -1,6 +1,7 @@
 package irexec
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"runtime"
@@ -39,7 +40,17 @@ type Job struct {
 	// MaxBranches bounds the branches one invocation may take; a shader that exceeds it fails the dispatch instead of
 	// spinning forever. 0 means no bound.
 	MaxBranches uint64
+	// Stop, when non-nil, ends the run with [ErrStopped] soon after it becomes true: it is read between workgroups and
+	// every 1024 branches of an invocation, so a shader that never finishes can be cut off from another goroutine.
+	Stop *atomic.Bool
 }
+
+var (
+	// ErrBudget is wrapped by the error of a run in which an invocation took more than Job.MaxBranches branches.
+	ErrBudget = errors.New("execution budget exceeded")
+	// ErrStopped is the error of a run that saw Job.Stop become true.
+	ErrStopped = errors.New("execution stopped")
+)
 
 const (
 	stRun uint8 = iota
@@ -96,6 +107,21 @@ type group struct {
 	S        int
 	ps       []*thread
 	maxSteps uint64
+	stop     *atomic.Bool
+}
+
+// over reports whether the invocation t must end now, and records why. The interpreter calls it only when t.steps
+// is a multiple of 1024 or over the budget, so the stop flag is read once per 1024 branches.
+func (g *group) over(t *thread, in *inst) bool {
+	if g.maxSteps != 0 && t.steps > g.maxSteps {
+		t.err = fmt.Errorf("irexec: %s: %w: more than %d branches in one invocation", in.pos, ErrBudget, g.maxSteps)
+		return true
+	}
+	if t.steps&0x3ff == 0 && g.stop != nil && g.stop.Load() {
+		t.err = ErrStopped
+		return true
+	}
+	return false
 }
 
 func newThread(p *Program) thread {
@@ -181,6 +207,11 @@ func (p *Program) Run(job *Job) error {
 		}()
 		g := p.newGroup(res, views, smps, job, S)
 		for firstErr.Load() == nil {
+			if job.Stop != nil && job.Stop.Load() {
+				err := error(ErrStopped)
+				firstErr.CompareAndSwap(nil, &err)
+				return
+			}
 			i := next.Add(1) - 1
 			if i >= total {
 				return
@@ -209,7 +240,7 @@ func (p *Program) Run(job *Job) error {
 }
 
 func (p *Program) newGroup(res []Resource, views []*texel.View, smps []*texel.Sampler, job *Job, S int) *group {
-	g := &group{p: p, res: res, views: views, smps: smps, push: job.Push, S: S, counts: job.Groups, maxSteps: job.MaxBranches}
+	g := &group{p: p, res: res, views: views, smps: smps, push: job.Push, S: S, counts: job.Groups, maxSteps: job.MaxBranches, stop: job.Stop}
 	for i := 0; i < 3; i++ {
 		g.wg[i] = int(p.wg[i])
 	}
@@ -230,6 +261,9 @@ func (g *group) schedule() error {
 	}
 	alive := len(ths)
 	for alive > 0 {
+		if g.stop != nil && g.stop.Load() {
+			return ErrStopped
+		}
 		for i := range ths {
 			t := &ths[i]
 			if t.status != stRun {
@@ -684,8 +718,7 @@ func (t *thread) run(g *group) uint8 {
 			t.pc, t.regs = pc, regs
 			t.take(in.e[0])
 			pc = t.pc
-			if g.maxSteps != 0 && t.steps > g.maxSteps {
-				t.fail(in, "more than %d branches in one invocation", g.maxSteps)
+			if (t.steps&0x3ff == 0 || (g.maxSteps != 0 && t.steps > g.maxSteps)) && g.over(t, in) {
 				return stDone
 			}
 			continue
@@ -697,8 +730,7 @@ func (t *thread) run(g *group) uint8 {
 			t.pc, t.regs = pc, regs
 			t.take(e)
 			pc = t.pc
-			if g.maxSteps != 0 && t.steps > g.maxSteps {
-				t.fail(in, "more than %d branches in one invocation", g.maxSteps)
+			if (t.steps&0x3ff == 0 || (g.maxSteps != 0 && t.steps > g.maxSteps)) && g.over(t, in) {
 				return stDone
 			}
 			continue
@@ -714,8 +746,7 @@ func (t *thread) run(g *group) uint8 {
 			t.pc, t.regs = pc, regs
 			t.take(e)
 			pc = t.pc
-			if g.maxSteps != 0 && t.steps > g.maxSteps {
-				t.fail(in, "more than %d branches in one invocation", g.maxSteps)
+			if (t.steps&0x3ff == 0 || (g.maxSteps != 0 && t.steps > g.maxSteps)) && g.over(t, in) {
 				return stDone
 			}
 			continue

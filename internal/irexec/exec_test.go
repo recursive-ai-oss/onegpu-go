@@ -5,7 +5,9 @@ import (
 	"errors"
 	"math"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"recursiveai.org/go/oneshader"
 	"recursiveai.org/go/oneshader/ir"
@@ -226,8 +228,37 @@ void main(uint3 id : SV_DispatchThreadID)
 }`, "main")
 	out := newBuf(4)
 	err := p.Run(&irexec.Job{Groups: [3]uint32{1, 1, 1}, MaxBranches: 1000, Workers: 1, Resource: func(set, binding, i uint32) (irexec.Resource, bool) { return out.res(), true }})
-	if err == nil || !strings.Contains(err.Error(), "branches") {
+	if err == nil || !strings.Contains(err.Error(), "branches") || !errors.Is(err, irexec.ErrBudget) {
 		t.Fatalf("err = %v, want the branch bound", err)
+	}
+}
+
+// A run with no budget ends when another goroutine sets Job.Stop.
+func TestStopEndsSpinningShader(t *testing.T) {
+	p := irCompile(t, `
+[[vk::binding(0, 0)]] RWStructuredBuffer<uint> Out;
+[numthreads(1, 1, 1)]
+void main(uint3 id : SV_DispatchThreadID)
+{
+    uint i = 0;
+    while (Out[0] == 0) { i++; }
+    Out[1] = i;
+}`, "main")
+	out := newBuf(4)
+	var stop atomic.Bool
+	done := make(chan error, 1)
+	go func() {
+		done <- p.Run(&irexec.Job{Groups: [3]uint32{4, 1, 1}, Workers: 2, Stop: &stop, Resource: func(set, binding, i uint32) (irexec.Resource, bool) { return out.res(), true }})
+	}()
+	time.Sleep(20 * time.Millisecond)
+	stop.Store(true)
+	select {
+	case err := <-done:
+		if !errors.Is(err, irexec.ErrStopped) {
+			t.Fatalf("err = %v, want ErrStopped", err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("the run did not stop")
 	}
 }
 

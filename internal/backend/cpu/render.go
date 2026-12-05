@@ -319,8 +319,8 @@ func (s *drawSetup) failed() bool {
 }
 
 // runRender executes a render pass: load operations, the draws in order, resolves. d.mu is held.
-func (d *device) runRender(rp driver.RenderPass) error {
-	ps := &passState{w: int(rp.Width), h: int(rp.Height), samples: int(max(rp.Samples, 1)), vertexBudget: maxPassVertices}
+func (d *device) runRender(rs *runState, rp driver.RenderPass) error {
+	ps := &passState{stop: &rs.flag, w: int(rp.Width), h: int(rp.Height), samples: int(max(rp.Samples, 1)), vertexBudget: maxPassVertices}
 	if _, ok := sampleLocations[ps.samples]; !ok {
 		return fmt.Errorf("%w: %d samples", driver.ErrCommandFailed, ps.samples)
 	}
@@ -372,7 +372,7 @@ func (d *device) runRender(rp driver.RenderPass) error {
 	}
 	for i := range rp.Draws {
 		if err := d.drawOne(ps, &rp.Draws[i]); err != nil {
-			return fmt.Errorf("%w: %v", driver.ErrCommandFailed, err)
+			return fmt.Errorf("%w: %w", driver.ErrCommandFailed, err)
 		}
 	}
 	for i, c := range rp.Colors {
@@ -428,7 +428,7 @@ func (d *device) drawOne(pass *passState, dr *driver.Draw) error {
 	if err := jt.checkImages(pl.vs.Resources()); err != nil {
 		return err
 	}
-	job := jt.job([3]uint32{1, 1, 1}, dr.Push)
+	job := jt.job([3]uint32{1, 1, 1}, dr.Push, pass.stop)
 
 	// Counts and indices of the draw.
 	count, instances, first, firstInst, baseVertex := dr.Count, dr.Instances, dr.First, dr.FirstInstance, dr.BaseVertex
@@ -588,6 +588,10 @@ func (d *device) drawInstance(pass *passState, dr *driver.Draw, pl *graphicsPipe
 			next += chunk
 			mu.Unlock()
 			if lo >= n {
+				return
+			}
+			if pass.stop.Load() {
+				setup.fail(irexec.ErrStopped)
 				return
 			}
 			for i := lo; i < min(lo+chunk, n); i++ {
@@ -812,6 +816,10 @@ func (d *device) rasterize(pass *passState, dr *driver.Draw, pl *graphicsPipelin
 			next++
 			mu.Unlock()
 			if i >= len(work) || setup.failed() {
+				return
+			}
+			if pass.stop.Load() {
+				setup.fail(irexec.ErrStopped)
 				return
 			}
 			k := work[i]
