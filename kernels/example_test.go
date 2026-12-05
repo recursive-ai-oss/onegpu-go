@@ -44,15 +44,15 @@ func ExampleGemm() {
 	c := storage(dev, make([]byte, 16))
 	bias := storage(dev, floatBytes(-5, 0))
 
-	g, err := kernels.NewGemm(dev, kernels.Float32, kernels.Fast)
+	g, err := kernels.NewGemm(dev, kernels.Fast, kernels.Float32)
 	if err != nil {
 		panic(err)
 	}
 	defer g.Close()
 
 	enc, _ := dev.NewEncoder()
-	err = g.Encode(enc, kernels.NewGemmProblem(2, 2, 3), a, b, c, kernels.GemmEpilogue{
-		Bias:       &kernels.Span{Buffer: bias, Type: kernels.Float32},
+	err = g.Encode(enc, kernels.NewGemmProblem(2, 2, 3), kernels.Span{Buffer: a, Type: kernels.Float32}, kernels.Span{Buffer: b, Type: kernels.Float32}, kernels.Span{Buffer: c, Type: kernels.Float32}, kernels.GemmEpilogue{
+		Bias:       kernels.Span{Buffer: bias, Type: kernels.Float32},
 		Activation: kernels.GemmRelu,
 	})
 	if err != nil {
@@ -80,17 +80,17 @@ func ExampleGemm_Encode_shapeError() {
 	}
 	defer dev.Close()
 	small := storage(dev, make([]byte, 16))
-	g, _ := kernels.NewGemm(dev, kernels.Float32, kernels.Fast)
+	g, _ := kernels.NewGemm(dev, kernels.Fast, kernels.Float32)
 	defer g.Close()
 	enc, _ := dev.NewEncoder()
-	err = g.Encode(enc, kernels.NewGemmProblem(16, 16, 16), small, small, small, kernels.GemmEpilogue{})
+	err = g.Encode(enc, kernels.NewGemmProblem(16, 16, 16), kernels.Span{Buffer: small, Type: kernels.Float32}, kernels.Span{Buffer: small, Type: kernels.Float32}, kernels.Span{Buffer: small, Type: kernels.Float32}, kernels.GemmEpilogue{})
 	var se *onegpu.ShapeError
 	fmt.Println(errors.As(err, &se), se.Op, enc.ComputePassCount())
 	// Output: true Gemm 0
 }
 
 // Gather rows of a table by index; an index outside the table gives a zero row and is reported by the status.
-func ExampleGather_Axis() {
+func ExampleGather_EncodeAxis() {
 	ctx := context.Background()
 	dev, err := onegpu.Open(ctx, onegpu.WithBackend("cpu"))
 	if err != nil {
@@ -107,8 +107,8 @@ func ExampleGather_Axis() {
 
 	enc, _ := dev.NewEncoder()
 	_ = st.Reset(enc)
-	err = g.Axis(enc, kernels.Tensor{Buffer: table, Type: kernels.Float32, Shape: []int{3, 2}}, 0,
-		kernels.Span{Buffer: indices, Type: kernels.Int32}, 3, kernels.Span{Buffer: out, Type: kernels.Float32}, st)
+	err = g.EncodeAxis(enc, kernels.GatherProblem{Data: kernels.Tensor{Buffer: table, Type: kernels.Float32, Shape: []int{3, 2}},
+		Indices: kernels.Span{Buffer: indices, Type: kernels.Int32}, Count: 3}, kernels.Span{Buffer: out, Type: kernels.Float32}, st)
 	if err != nil {
 		panic(err)
 	}
@@ -150,7 +150,7 @@ func ExampleConv_Encode() {
 	b := kernels.Span{Buffer: bias, Type: kernels.Float32}
 	enc, _ := dev.NewEncoder()
 	if err := c.Encode(enc, p, kernels.ConvArgs{X: kernels.Span{Buffer: x, Type: kernels.Float32}, W: kernels.Span{Buffer: w, Type: kernels.Float32},
-		Y: kernels.Span{Buffer: y, Type: kernels.Float32}, Bias: &b}); err != nil {
+		Y: kernels.Span{Buffer: y, Type: kernels.Float32}, Bias: b}); err != nil {
 		panic(err)
 	}
 	_ = dev.Submit(context.Background(), enc)
@@ -189,14 +189,14 @@ func ExampleAttention() {
 	k := storage(dev, floatBytes(1, 0, 0, 1, 1, 1))
 	v := storage(dev, floatBytes(1, 2, 3, 4, 5, 6))
 	o := storage(dev, make([]byte, 16))
-	att, err := kernels.NewAttention(dev)
+	att, err := kernels.NewAttention(dev, kernels.Fast)
 	if err != nil {
 		panic(err)
 	}
 	defer att.Close()
 	enc, _ := dev.NewEncoder()
-	p := kernels.AttentionProblem{Batch: 1, Heads: 1, QLen: 2, KLen: 3, HeadDim: 2, Causal: true, CausalOffset: kernels.CausalFrom(0), Scale: kernels.AttentionScale(1)}
-	if err := att.Encode(enc, p, kernels.AttentionOperands{Type: kernels.Float32, Q: q, K: k, V: v, O: o}, kernels.Fast); err != nil {
+	p := kernels.AttentionProblem{Batch: 1, Heads: 1, QLen: 2, KLen: 3, HeadDim: 2, Causal: true, HasCausalOffset: true, Scale: 1, HasScale: true}
+	if err := att.Encode(enc, p, kernels.AttentionOperands{Type: kernels.Float32, Q: q, K: k, V: v, O: o}); err != nil {
 		panic(err)
 	}
 	if err := dev.Submit(context.Background(), enc); err != nil {

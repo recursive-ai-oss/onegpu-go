@@ -63,7 +63,8 @@ const (
 )
 
 // Activation is a unary function fused after a binary operation: the result is rounded to the element type, then the
-// function is applied. P0 and P1 are the function's parameters (see [UnaryOp]).
+// function is applied. P0 and P1 are the function's parameters (see [UnaryOp]). The zero value is [UnaryIdentity], no
+// activation.
 type Activation struct {
 	Op     UnaryOp
 	P0, P1 float32
@@ -137,11 +138,34 @@ func (k *Elementwise) checkOut(op string, out Span, n int, ins ...Tensor) error 
 	return nil
 }
 
-// Binary records out = act(a op b) with ONNX broadcasting. a and b are float32, float16 or bfloat16 tensors of one
-// type, which out has too. out holds the broadcast shape's elements from Offset; act may be nil. Inputs have rank up to
-// 8 and must merge to at most 6 dimensions.
-func (k *Elementwise) Binary(enc *onegpu.Encoder, op BinaryOp, a, b Tensor, out Span, act *Activation) error {
+// BinaryProblem describes one [Elementwise.Binary] call: Out = Activation(A Op B) with ONNX broadcasting. A and B are
+// float32, float16 or bfloat16 tensors of one type, which Out has too. Out holds the broadcast shape's elements from
+// its offset. Inputs have rank up to 8 and must merge to at most 6 dimensions.
+type BinaryProblem struct {
+	Op         BinaryOp
+	A, B       Tensor
+	Out        Span
+	Activation Activation
+}
+
+// UnaryProblem describes one [Elementwise.Unary] call: Y[i] = Op(X[i]) for Count elements. X and Y are float32, float16
+// or bfloat16 of one type; they may be the same range. P0 and P1 are the function's parameters (see [UnaryOp]).
+type UnaryProblem struct {
+	Op     UnaryOp
+	X, Y   Span
+	Count  int
+	P0, P1 float32
+}
+
+// Binary records the call described by p.
+func (k *Elementwise) Binary(enc *onegpu.Encoder, p BinaryProblem) error {
 	const name = "Elementwise.Binary"
+	defer k.e.lock()()
+	op, a, b, out := p.Op, p.A, p.B, p.Out
+	var act *Activation
+	if p.Activation.Op != UnaryIdentity {
+		act = &p.Activation
+	}
 	if op > BinaryMax {
 		return shapeErr(name, "op", "unknown operation")
 	}
@@ -197,10 +221,11 @@ func wordThreads(out Span, n int) int {
 	return (out.Offset+n-1)/lanes - out.Offset/lanes + 1
 }
 
-// Unary records y[i] = op(x[i]) for count elements. x and y are float32, float16 or bfloat16 of one type; they may be the
-// same range. p0 and p1 are the function's parameters (see [UnaryOp]).
-func (k *Elementwise) Unary(enc *onegpu.Encoder, op UnaryOp, x, y Span, count int, p0, p1 float32) error {
+// Unary records the call described by p.
+func (k *Elementwise) Unary(enc *onegpu.Encoder, p UnaryProblem) error {
 	const name = "Elementwise.Unary"
+	defer k.e.lock()()
+	op, x, y, count, p0, p1 := p.Op, p.X, p.Y, p.Count, p.P0, p.P1
 	if op >= numUnary {
 		return shapeErr(name, "op", "unknown function")
 	}
@@ -239,6 +264,7 @@ func outOverlapIdentity(op string, out Span, n int, in Span) error {
 // bfloat16 of one type; out is [Bool] and holds the broadcast shape's elements.
 func (k *Elementwise) Compare(enc *onegpu.Encoder, op CompareOp, a, b Tensor, out Span) error {
 	const name = "Elementwise.Compare"
+	defer k.e.lock()()
 	if op > CompareGreaterOrEqual {
 		return shapeErr(name, "op", "unknown comparison")
 	}
@@ -279,6 +305,7 @@ func (k *Elementwise) Compare(enc *onegpu.Encoder, op CompareOp, a, b Tensor, ou
 // Where records out = cond ? a : b with broadcasting over the three shapes. cond is a bool tensor; a, b and out hold
 // elements of one two-, four- or eight-byte type. The shapes merge to at most 5 dimensions.
 func (k *Elementwise) Where(enc *onegpu.Encoder, cond, a, b Tensor, out Span) error {
+	defer k.e.lock()()
 	const name = "Elementwise.Where"
 	if cond.Type != Bool {
 		return shapeErr(name, "cond", "must be a bool tensor")
@@ -324,6 +351,7 @@ func (k *Elementwise) Where(enc *onegpu.Encoder, cond, a, b Tensor, out Span) er
 // int64 and bool. Floats round to nearest even; float to integer truncates toward zero, saturates and sends NaN to 0;
 // anything to bool is "not equal to zero" (NaN counts, negative zero does not); bool to a number is 0 or 1.
 func (k *Elementwise) Cast(enc *onegpu.Encoder, src, dst Span, count int) error {
+	defer k.e.lock()()
 	const name = "Elementwise.Cast"
 	ok := func(t Type) bool { return t.isFloat() || t == Int32 || t == Int64 || t == Bool }
 	if !ok(src.Type) || !ok(dst.Type) {
