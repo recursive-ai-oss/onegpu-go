@@ -32,11 +32,21 @@ var gemmSmallCases = []gemmCase{
 	{m: 2, n: 2000, k: 300, batch: 2, alpha: 1, bias: true}, // 16-column groups
 }
 
+// skipOnCPU reports whether a short run leaves the case out on the CPU backend, which interprets every kernel: the
+// shapes that choose the Vulkan variants cost far more there than the code they exercise is worth. The CPU backend runs
+// one tile kernel whatever the shape, so the cheap cases keep covering its ragged, batched, transposed and epilogue edges.
+func skipOnCPU(d *onegpu.Device, c gemmCase) bool {
+	return testing.Short() && d.Backend() == "cpu" && int64(c.m)*int64(c.n)*int64(c.k)*int64(c.batch) > 1<<19
+}
+
 func TestGemmSmallProducts(t *testing.T) {
 	tol := map[kernels.Type]float64{kernels.Float32: 1e-5, kernels.Float16: 2e-3, kernels.BFloat16: 8e-3}
 	eachDevice(t, func(t *testing.T, d *onegpu.Device) {
 		for _, elem := range []kernels.Type{kernels.Float32, kernels.Float16, kernels.BFloat16} {
 			for i, c := range gemmSmallCases {
+				if skipOnCPU(d, c) {
+					continue
+				}
 				for _, mode := range []kernels.Mode{kernels.Fast, kernels.Deterministic} {
 					got, want, variant := runGemm(t, d, elem, mode, c)
 					if e := scaledErr(got, want); e > tol[elem] {
@@ -60,6 +70,9 @@ func TestGemmSmallProductsRepeat(t *testing.T) {
 	}
 	eachDevice(t, func(t *testing.T, d *onegpu.Device) {
 		for i, c := range gemmSmallCases {
+			if skipOnCPU(d, c) {
+				continue
+			}
 			a, _, _ := runGemm(t, d, kernels.Float32, kernels.Deterministic, c)
 			b, _, _ := runGemm(t, d, kernels.Float32, kernels.Deterministic, c)
 			f, _, _ := runGemm(t, d, kernels.Float32, kernels.Fast, c)
