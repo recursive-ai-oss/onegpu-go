@@ -42,7 +42,7 @@ func (g *bindGroup) Close() error { return nil }
 
 // maxBranches bounds the branches one invocation takes (about a minute of looping); a shader that spins ends the
 // submission with a command failure instead of hanging it.
-const maxBranches = 1 << 31
+var maxBranches uint64 = 1 << 31
 
 // irLimits bound the module a pipeline decodes: a shader is untrusted input.
 var irLimits = ir.Limits{}
