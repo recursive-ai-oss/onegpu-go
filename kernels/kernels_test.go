@@ -786,8 +786,8 @@ func TestBadCallsRecordNothing(t *testing.T) {
 			if !errors.As(err, &se) || se.Op != c.op || !errors.Is(err, onegpu.ErrGPU) {
 				t.Errorf("%s: got %v", c.op, err)
 			}
-			if enc.ComputePassCount() != 0 {
-				t.Errorf("%s recorded %d passes", c.op, enc.ComputePassCount())
+			if enc.Stats().ComputePasses != 0 {
+				t.Errorf("%s recorded %d passes", c.op, enc.Stats().ComputePasses)
 			}
 		}
 	})

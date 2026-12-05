@@ -160,7 +160,7 @@ func (d *device) encodeCompute(f *frame, cp driver.ComputePass) error {
 	timed := cp.Timing != nil
 	if timed {
 		q := cp.Timing.Set.(*querySet)
-		d.timestamp(f, q, cp.Timing.Slot)
+		d.timestamp(f, q, cp.Timing.Begin)
 	}
 	var lastPipe *pipeline
 	for _, dp := range cp.Dispatches {
@@ -194,7 +194,7 @@ func (d *device) encodeCompute(f *frame, cp driver.ComputePass) error {
 	}
 	if timed {
 		q := cp.Timing.Set.(*querySet)
-		d.timestamp(f, q, cp.Timing.Slot+1)
+		d.timestamp(f, q, cp.Timing.End)
 	}
 	return nil
 }

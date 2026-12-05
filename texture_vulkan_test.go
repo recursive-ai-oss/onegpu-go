@@ -258,7 +258,7 @@ func TestVulkanSampleTexture(t *testing.T) {
 		}
 		defer g.Close()
 		enc, _ := d.NewEncoder()
-		p, _ := enc.BeginComputePass()
+		p, _ := enc.BeginComputePass(onegpu.ComputePassDesc{})
 		_ = p.SetPipeline(k.Pipeline())
 		_ = p.SetBindGroup(0, g)
 		_ = p.Dispatch(1, 1, 1)

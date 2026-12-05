@@ -85,7 +85,7 @@ func ExampleGemm_Encode_shapeError() {
 	enc, _ := dev.NewEncoder()
 	err = g.Encode(enc, kernels.NewGemmProblem(16, 16, 16), kernels.Span{Buffer: small, Type: kernels.Float32}, kernels.Span{Buffer: small, Type: kernels.Float32}, kernels.Span{Buffer: small, Type: kernels.Float32}, kernels.GemmEpilogue{})
 	var se *onegpu.ShapeError
-	fmt.Println(errors.As(err, &se), se.Op, enc.ComputePassCount())
+	fmt.Println(errors.As(err, &se), se.Op, enc.Stats().ComputePasses)
 	// Output: true Gemm 0
 }
 
@@ -102,7 +102,7 @@ func ExampleGather_EncodeAxis() {
 	out := storage(dev, make([]byte, 3*2*4))
 	g, _ := kernels.NewGather(dev)
 	defer g.Close()
-	st, _ := kernels.NewIndexStatus(dev)
+	st, _ := kernels.NewIndexStatus(context.Background(), dev)
 	defer st.Close()
 
 	enc, _ := dev.NewEncoder()

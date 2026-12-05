@@ -73,7 +73,7 @@ func TestVulkanDispatchPushIndirect(t *testing.T) {
 	must(t, err)
 	for _, indirect := range []bool{false, true} {
 		enc, _ := d.NewEncoder()
-		p, err := enc.BeginComputePass()
+		p, err := enc.BeginComputePass(onegpu.ComputePassDesc{})
 		must(t, err)
 		must(t, p.SetPipeline(k.Pipeline()))
 		must(t, p.SetBindGroup(0, g))
@@ -121,7 +121,7 @@ void main(uint3 id : SV_DispatchThreadID) { Out[id.x] = In[id.x] * 2; }`, "main"
 	g, err := k.NewBindGroup(0, onegpu.BufferRangeEntry(0, in, 0, 256), onegpu.BufferEntry(1, out))
 	must(t, err)
 	enc, _ := d.NewEncoder()
-	p, _ := enc.BeginComputePass()
+	p, _ := enc.BeginComputePass(onegpu.ComputePassDesc{})
 	must(t, p.SetPipeline(k.Pipeline()))
 	must(t, p.SetBindGroup(0, g, uint32(align)))
 	must(t, p.Dispatch(1, 1, 1))
@@ -147,7 +147,7 @@ func TestVulkanPassOrder(t *testing.T) {
 	ba, err := k.NewBindGroup(0, onegpu.BufferEntry(0, b), onegpu.BufferEntry(1, a))
 	must(t, err)
 	enc, _ := d.NewEncoder()
-	p, _ := enc.BeginComputePass()
+	p, _ := enc.BeginComputePass(onegpu.ComputePassDesc{})
 	must(t, p.SetPipeline(k.Pipeline()))
 	const rounds = 50
 	for i := 0; i < rounds; i++ {
@@ -187,17 +187,14 @@ func TestVulkanTimestamps(t *testing.T) {
 		t.Fatalf("slots never written read as ready: %v %v", ok, err)
 	}
 	enc, _ := d.NewEncoder()
-	must(t, enc.BeginPassTiming(onegpu.PassTiming{Set: set, First: 0, MaxPasses: 2}))
-	for i := 0; i < 2; i++ {
-		p, _ := enc.BeginComputePass()
+	for i := uint32(0); i < 2; i++ {
+		p, err := enc.BeginComputePass(onegpu.ComputePassDesc{Timestamps: &onegpu.PassTimestamps{Set: set, Begin: 2 * i, End: 2*i + 1}})
+		must(t, err)
 		must(t, p.SetPipeline(k.Pipeline()))
 		must(t, p.SetBindGroup(0, g))
 		must(t, p.SetPushConstants(0, cvPush(64, 1)))
 		must(t, p.Dispatch(1, 1, 1))
 		must(t, p.End())
-	}
-	if n, err := enc.EndPassTiming(); err != nil || n != 2 {
-		t.Fatalf("timed %d passes: %v", n, err)
 	}
 	must(t, d.Submit(context.Background(), enc))
 	must(t, d.WaitIdle(context.Background()))
@@ -261,7 +258,7 @@ func TestVulkanLifetimes(t *testing.T) {
 		g, err := k.NewBindGroup(0, onegpu.BufferEntry(0, buf), onegpu.BufferEntry(1, buf))
 		must(t, err)
 		enc, _ := d.NewEncoder()
-		p, _ := enc.BeginComputePass()
+		p, _ := enc.BeginComputePass(onegpu.ComputePassDesc{})
 		must(t, p.SetPipeline(k.Pipeline()))
 		must(t, p.SetBindGroup(0, g))
 		must(t, p.SetPushConstants(0, cvPush(64, 1)))
@@ -333,5 +330,37 @@ func TestVulkanCooperativeShapeRefused(t *testing.T) {
 	}
 	if d.Capabilities().Compute.CooperativeMatrix && ue.Capability != "CooperativeMatrixShape" {
 		t.Fatalf("the device has cooperative matrices, yet the refusal names %q", ue.Capability)
+	}
+}
+
+// A pass names its two slots: equal slots, a slot outside the set, a set of another device and a closed set are refused
+// before anything is recorded, and passes with slots of their own in one set are timed independently.
+func TestVulkanPassTimestampValidation(t *testing.T) {
+	d := cvOpen(t)
+	if !d.Capabilities().Timestamps {
+		t.Skip("the device has no timestamps")
+	}
+	set, err := d.NewTimestampSet(4)
+	must(t, err)
+	defer set.Close()
+	enc, _ := d.NewEncoder()
+	var se *onegpu.ShapeError
+	for name, ts := range map[string]*onegpu.PassTimestamps{
+		"equal slots":  {Set: set, Begin: 1, End: 1},
+		"past the set": {Set: set, Begin: 3, End: 4},
+		"nil set":      {Begin: 0, End: 1},
+	} {
+		if _, err := enc.BeginComputePass(onegpu.ComputePassDesc{Timestamps: ts}); !errors.As(err, &se) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if enc.Stats().ComputePasses != 0 {
+		t.Fatal("a refused pass was counted")
+	}
+	closed, err := d.NewTimestampSet(2)
+	must(t, err)
+	must(t, closed.Close())
+	if _, err := enc.BeginComputePass(onegpu.ComputePassDesc{Timestamps: &onegpu.PassTimestamps{Set: closed, Begin: 0, End: 1}}); !errors.Is(err, onegpu.ErrMisuse) {
+		t.Errorf("closed set: %v", err)
 	}
 }
