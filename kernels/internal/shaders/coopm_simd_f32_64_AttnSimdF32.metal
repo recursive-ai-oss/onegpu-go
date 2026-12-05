@@ -824,15 +824,9 @@ kernel void AttnSimdF32(
                     }
                     v_171 = pass == 1u;
                     if (v_171) {
-                        while (true) {
-                            break;
-                        }
                         v_172 = v_39 * 24u;
                         v_173 = v_172 + j;
                         Ps[v_173] = p_3;
-                        while (true) {
-                            break;
-                        }
                         v_174 = lsum_2 + p_3;
                         lsum_3 = v_174;
                     } else {

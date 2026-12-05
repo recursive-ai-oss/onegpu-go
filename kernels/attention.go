@@ -324,13 +324,28 @@ func attnRanges(batch, heads, qlen, klen int) (ranges, rangeKeys int) {
 	return r, rk
 }
 
+// attnSmallMaxKeys is the most keys one range of the small-query kernel holds (its scores sit in workgroup memory).
+const attnSmallMaxKeys = 2048
+
+// rangesFor returns the key ranges of a problem and whether the small-query kernel runs it: Apple GPUs with matrix
+// hardware allowed, at most four query rows, head dimension up to 128 and a problem the key-range cut splits with ranges
+// that fit the kernel. That kernel puts the keys across threads, where the scalar kernels give a row to one or two lanes;
+// the cut, and so the scratch a problem needs, is the same for every kernel.
+func (a *Attention) rangesFor(p AttentionProblem) (ranges, rangeKeys int, small bool) {
+	ranges, rangeKeys = attnRanges(p.Batch, p.Heads, p.QLen, p.KLen)
+	if a.simd && ranges >= 2 && rangeKeys <= attnSmallMaxKeys && p.QLen >= 1 && p.QLen <= 4 && p.HeadDim <= 128 && a.e.dev.Backend() == "metal" {
+		return ranges, rangeKeys, true
+	}
+	return ranges, rangeKeys, false
+}
+
 // ScratchLength returns the number of float32 elements the key-range split of p needs: 0 when p is not split, else
 // whole records of HeadDim + 2 floats per query row and key range. Invalid problems answer 0.
 func (a *Attention) ScratchLength(p AttentionProblem) int {
 	if p.Batch < 1 || p.Heads < 1 || p.QLen < 1 || p.KLen < 1 || p.HeadDim < 1 {
 		return 0
 	}
-	r, _ := attnRanges(p.Batch, p.Heads, p.QLen, p.KLen)
+	r, _, _ := a.rangesFor(p)
 	if r < 2 {
 		return 0
 	}
@@ -461,9 +476,9 @@ func (a *Attention) Encode(enc *onegpu.Encoder, p AttentionProblem, ops Attentio
 			return err
 		}
 	}
-	ranges, rangeKeys := 1, p.KLen
+	ranges, rangeKeys, small := 1, p.KLen, false
 	if !empty && p.KLen > 0 {
-		ranges, rangeKeys = attnRanges(p.Batch, p.Heads, p.QLen, p.KLen)
+		ranges, rangeKeys, small = a.rangesFor(p)
 	}
 	need := 0
 	if ranges > 1 {
@@ -535,6 +550,9 @@ func (a *Attention) Encode(enc *onegpu.Encoder, p AttentionProblem, ops Attentio
 	if a.pairs {
 		rowsPer = 32
 	}
+	if small {
+		rowsPer = 1
+	}
 	groups := int64(ranges) * int64(p.Batch) * int64(p.Heads) * int64((p.QLen+rowsPer-1)/rowsPer)
 	if groups > math.MaxInt32 {
 		return shapeErr(name, "problem", "too many workgroups")
@@ -564,6 +582,9 @@ func (a *Attention) Encode(enc *onegpu.Encoder, p AttentionProblem, ops Attentio
 	if a.pairs {
 		entry = attnPairs[pd]
 	}
+	if small {
+		entry = attnSmall[min(pd, 2)]
+	}
 	rowsPer = 64
 	// Apple GPUs run float32 and float16 tensors on the direct-load matrix kernel when every fragment can be read in bounds.
 	simdOK := a.e.dev.Backend() == "metal" && a.simd && (ops.Type == Float32 || ops.Type == Float16) &&
@@ -571,7 +592,7 @@ func (a *Attention) Encode(enc *onegpu.Encoder, p AttentionProblem, ops Attentio
 		(ops.Type == Float32 || (lo.Offset|lo.BatchStride|lo.HeadStride|lo.RowStride)&1 == 0)
 	// The matrix kernels multiply a hidden key's V by a zero weight, so a NaN there reaches rows that cannot see that
 	// key; under one tile of keys the scalar kernels cost the same and keep hidden keys out of the product.
-	if simdOK || a.coop && p.KLen >= 16 && ops.Type != Float32 && p.HeadDim <= MaxAttentionMatrixHeadDim && (lo.Offset|lo.BatchStride|lo.HeadStride|lo.RowStride)&1 == 0 && attnCoopDevice(a.e.dev.Backend(), a.e.caps.Compute, scalarOf(ops.Type)) {
+	if !small && (simdOK || a.coop && p.KLen >= 16 && ops.Type != Float32 && p.HeadDim <= MaxAttentionMatrixHeadDim && (lo.Offset|lo.BatchStride|lo.HeadStride|lo.RowStride)&1 == 0 && attnCoopDevice(a.e.dev.Backend(), a.e.caps.Compute, scalarOf(ops.Type))) {
 		// entry is the outer variable: a new one here would leave the pairs or rows kernel running with this block's grid.
 		var coopRows int64
 		entry, coopRows = attnCoop[ops.Type == BFloat16][min(pd, 2)], 64
@@ -658,5 +679,8 @@ var attnSimd = map[bool][2]*shader.Entry{
 	false: {shaders.CoopmSimdF3232AttnSimdF32, shaders.CoopmSimdF3264AttnSimdF32},
 	true:  {shaders.CoopmSimdF1632AttnSimdF16, shaders.CoopmSimdF1664AttnSimdF16},
 }
+
+// attnSmall holds the small-query kernels by padded head dimension (32, 64, 128).
+var attnSmall = [3]*shader.Entry{shaders.AtSq32AttnSmallQ, shaders.AtSq64AttnSmallQ, shaders.AtSq128AttnSmallQ}
 
 var attnPairs = [4]*shader.Entry{shaders.AtPairs32AttnMain, shaders.AtPairs64AttnMain, shaders.AtPairs128AttnMain, shaders.AtPairs256AttnMain}

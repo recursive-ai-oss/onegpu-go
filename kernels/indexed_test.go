@@ -597,3 +597,70 @@ func TestConvMatrixKernelMatchesReference(t *testing.T) {
 		}
 	})
 }
+
+// A half convolution on shapes that reach each Metal kernel (the stem-like element-numbered tile, a 1x1 layer of 16
+// channels, an even and an odd output plane for the paired half stores, groups) must match the float64 reference on
+// the half-rounded operands, with and without matrix hardware, and repeat bit for bit.
+func TestConvHalfShapesMatchReference(t *testing.T) {
+	type shape struct {
+		n, c, h, w, m, k, s, pad, groups int
+	}
+	eachDevice(t, func(t *testing.T, d *onegpu.Device) {
+		for _, s := range []shape{
+			{1, 3, 20, 20, 32, 7, 2, 3, 1},
+			{1, 16, 9, 9, 64, 1, 1, 0, 1},
+			{2, 24, 8, 8, 72, 1, 1, 0, 1},
+			{1, 32, 7, 7, 48, 3, 1, 1, 1},
+			{1, 32, 10, 12, 64, 3, 2, 1, 2},
+			{1, 40, 6, 6, 24, 1, 1, 0, 1},
+		} {
+			p := kernels.NewConvProblem(s.n, s.c, s.h, s.w, s.m, s.k, s.k)
+			p.StrideH, p.StrideW = s.s, s.s
+			p.PadTop, p.PadLeft, p.PadBottom, p.PadRight = s.pad, s.pad, s.pad, s.pad
+			p.Groups = s.groups
+			g, err := p.Geometry()
+			if err != nil {
+				t.Fatal(err)
+			}
+			x := randFloats(21, s.n*s.c*s.h*s.w, 1)
+			w := randFloats(22, s.m*s.c/s.groups*s.k*s.k, 0.2)
+			bias := randFloats(23, s.m, 1)
+			xb, xs := encode(x, kernels.Float16)
+			wb, ws := encode(w, kernels.Float16)
+			bb, bs := encode(bias, kernels.Float16)
+			xf, wf := make([]float32, len(xs)), make([]float32, len(ws))
+			for i := range xs {
+				xf[i] = float32(xs[i])
+			}
+			for i := range ws {
+				wf[i] = float32(ws[i])
+			}
+			want := refConv(xf, wf, s.n, s.c, s.h, s.w, s.m, s.k, s.k, s.s, s.s, 1, 1, s.pad, s.pad, s.groups, g.OutHeight, g.OutWidth)
+			for i := range want {
+				want[i] += bs[i/(g.OutHeight*g.OutWidth)%s.m]
+			}
+			for _, opts := range [][]kernels.Option{nil, {kernels.WithoutMatrixHardware()}} {
+				c, err := kernels.NewConv(d, opts...)
+				if err != nil {
+					t.Fatal(err)
+				}
+				by := zeroBuf(t, d, 2*(len(want)+len(want)%2))
+				args := kernels.ConvArgs{X: sp(newBuf(t, d, xb), kernels.Float16, 0), W: sp(newBuf(t, d, wb), kernels.Float16, 0), Y: sp(by, kernels.Float16, 0), Bias: sp(newBuf(t, d, bb), kernels.Float16, 0)}
+				run(t, d, func(enc *onegpu.Encoder) error { return c.Encode(enc, p, args) })
+				raw := readBytes(t, d, by)
+				got := make([]float32, len(want))
+				for i := range got {
+					got[i] = f16val(binary.LittleEndian.Uint16(raw[2*i:]))
+				}
+				if e := scaledErr(got, want); e > 3e-3 {
+					t.Errorf("%+v options %d: scaled error %g", s, len(opts), e)
+				}
+				run(t, d, func(enc *onegpu.Encoder) error { return c.Encode(enc, p, args) })
+				if string(raw) != string(readBytes(t, d, by)) {
+					t.Errorf("%+v: two runs differ", s)
+				}
+				c.Close()
+			}
+		}
+	})
+}

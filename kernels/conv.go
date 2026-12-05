@@ -198,7 +198,12 @@ func (c *Conv) coopConv(t Type, o convOperands) *shader.Entry {
 		return nil
 	}
 	cg := o.cin / o.groups
-	if o.cout/o.groups < 16 || cg*o.kh*o.kw < 32 {
+	if o.cout/o.groups < 16 {
+		return nil
+	}
+	// Groups of eight or more channels take the tap kernel, whatever k is (a 1x1 layer of 16 channels is one step); narrower
+	// groups need enough terms that the element-numbered tile is not mostly padding.
+	if cg < 8 && cg*o.kh*o.kw < 16 {
 		return nil
 	}
 	var entry *shader.Entry
@@ -209,6 +214,8 @@ func (c *Conv) coopConv(t Type, o convOperands) *shader.Entry {
 		entry = shaders.CoopmConvtapF16ConvTap
 	case t == Float32:
 		entry = shaders.CoopmConvF32ConvCoopF32
+	case t == Float16 && cg > 1:
+		entry = shaders.CoopmConvF16ConvCoopF16
 	default:
 		return nil
 	}
