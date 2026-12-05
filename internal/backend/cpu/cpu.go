@@ -1,6 +1,8 @@
 // Package cpu is the pure-Go backend: a device whose "GPU" is the host, behind the same [driver] interface as the
 // hardware backends. It is always available, has one adapter of kind software, and runs every submission to
-// completion before returning, so its results are the same on every platform.
+// completion before returning, so its results are the same on every platform. A shader that never finishes does not
+// hold the caller for ever: the submission's context, a loss or close of the device, and an execution budget (an
+// invocation may take at most 2^31 branches, 2^26 in a vertex or pixel shader) each end it; see stop.go.
 //
 // The package registers itself under the name "cpu"; the root package onegpu imports it. It imports no unsafe.
 package cpu
@@ -9,6 +11,7 @@ import (
 	"context"
 	"encoding/binary"
 	"sync"
+	"sync/atomic"
 
 	"recursiveai.org/go/onegpu/driver"
 )
@@ -87,10 +90,13 @@ const (
 
 type device struct {
 	adapter driver.AdapterInfo
-	mu      sync.Mutex
-	used    uint64
-	allocs  uint64
-	closed  bool
+	// run is the stop signal of the submission in progress; see stop.go.
+	run    atomic.Pointer[runState]
+	dead   atomic.Pointer[driver.LostInfo] // set once the device is lost or closing: no further work runs
+	mu     sync.Mutex
+	used   uint64
+	allocs uint64
+	closed bool
 }
 
 // buffer holds its bytes as little-endian 32-bit words so shaders can use atomics on them; size is the byte size.
@@ -150,8 +156,11 @@ func (d *device) Read(src driver.Buffer, offset uint64, into []byte) (driver.Pen
 }
 
 func (d *device) Submit(cmds []driver.Command) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
+	return d.SubmitContext(context.Background(), cmds)
+}
+
+// submit runs the commands; d.mu is held.
+func (d *device) submit(rs *runState, cmds []driver.Command) error {
 	for _, c := range cmds {
 		switch c := c.(type) {
 		case driver.CopyBuffer:
@@ -160,11 +169,11 @@ func (d *device) Submit(cmds []driver.Command) error {
 			getBytes(c.Src.(*buffer).words, c.SrcOffset, tmp)
 			putBytes(c.Dst.(*buffer).words, c.DstOffset, tmp)
 		case driver.ComputePass:
-			if err := d.runPass(c); err != nil {
+			if err := d.runPass(rs, c); err != nil {
 				return err
 			}
 		case driver.RenderPass:
-			if err := d.runRender(c); err != nil {
+			if err := d.runRender(rs, c); err != nil {
 				return err
 			}
 		default:
