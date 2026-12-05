@@ -270,11 +270,25 @@ func TestAttentionMatchesReference(t *testing.T) {
 		{name: "f16-head128-causal", b: 1, h: 2, q: 20, k: 50, d: 128, elem: kernels.Float16, causal: true},
 		{name: "f16-grouped", b: 1, h: 4, kvh: 2, q: 9, k: 33, d: 16, elem: kernels.Float16, positions: true},
 		{name: "f16-masked", b: 1, h: 1, q: 5, k: 40, d: 32, elem: kernels.Float16, lens: []int32{0}, zeroRows: true},
+		{name: "few-queries-mask-lens", b: 2, h: 3, q: 1, k: 300, d: 80, mask: true, lens: []int32{300, 77}},
+		{name: "few-queries-split", b: 1, h: 12, q: 1, k: 1500, d: 64},
+		{name: "few-queries-split-f16", b: 1, h: 12, q: 1, k: 1500, d: 64, elem: kernels.Float16, mask: true},
+		{name: "few-queries-split-causal-lens", b: 2, h: 2, q: 4, k: 700, d: 128, causal: true, lens: []int32{650, 300}},
+		{name: "few-queries-split-head80", b: 1, h: 4, kvh: 2, q: 2, k: 600, d: 80, positions: true},
+		{name: "few-queries-causal", b: 1, h: 2, q: 4, k: 200, d: 128, causal: true},
+		{name: "few-queries-grouped", b: 1, h: 4, kvh: 2, q: 2, k: 150, d: 32, positions: true},
+		{name: "few-queries-neginf", b: 1, h: 2, q: 2, k: 100, d: 16, mask: true, special: "neginf-mask"},
+		{name: "few-queries-nan-score", b: 1, h: 1, q: 1, k: 100, d: 8, special: "nan-score"},
+		{name: "few-queries-masked-zero", b: 1, h: 1, q: 1, k: 100, d: 8, lens: []int32{0}, zeroRows: true},
+		{name: "few-queries-masked-nan", b: 1, h: 1, q: 2, k: 100, d: 8, lens: []int32{0}},
+		{name: "few-queries-f16", b: 2, h: 3, q: 1, k: 448, d: 64, elem: kernels.Float16, causal: true, lens: []int32{448, 100}},
+		{name: "few-queries-f16-head32", b: 1, h: 2, q: 3, k: 90, d: 32, elem: kernels.Float16, mask: true},
+		{name: "few-queries-bf16", b: 1, h: 2, q: 1, k: 130, d: 64, elem: kernels.BFloat16},
 		{name: "bf16", b: 1, h: 2, q: 33, k: 70, d: 32, elem: kernels.BFloat16, causal: true},
 		{name: "bf16-split", b: 1, h: 1, q: 2, k: 1100, d: 64, elem: kernels.BFloat16},
 	}
 	for _, c := range cases {
-		variants := []kernels.AttentionVariant{kernels.AttentionRows, kernels.AttentionPairs}
+		variants := []kernels.AttentionVariant{kernels.AttentionRows, kernels.AttentionPairs, kernels.AttentionAuto}
 		if c.elem != kernels.Float32 {
 			variants = append(variants, kernels.AttentionCooperative)
 		}
@@ -288,7 +302,7 @@ func TestAttentionMatchesReference(t *testing.T) {
 				tol = 8e-3
 			}
 			eachDevice(t, func(t *testing.T, d *onegpu.Device) {
-				t.Run(c.name+"/"+map[kernels.AttentionVariant]string{kernels.AttentionRows: "rows", kernels.AttentionPairs: "pairs", kernels.AttentionCooperative: "coop"}[variant], func(t *testing.T) {
+				t.Run(c.name+"/"+map[kernels.AttentionVariant]string{kernels.AttentionRows: "rows", kernels.AttentionPairs: "pairs", kernels.AttentionCooperative: "coop", kernels.AttentionAuto: "auto"}[variant], func(t *testing.T) {
 					for _, mode := range []kernels.Mode{kernels.Fast, kernels.Deterministic} {
 						got, want := runAttention(t, d, c, mode)
 						if c.special == "" && !c.zeroRows && c.lens == nil && peakAbs(want) < 1e-3 {

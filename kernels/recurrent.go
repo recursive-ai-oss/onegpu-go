@@ -17,6 +17,7 @@ const (
 	CellLSTM
 )
 
+// String returns the ONNX operator name of the cell: "RNN", "GRU" or "LSTM".
 func (c RecurrentCell) String() string {
 	switch c {
 	case CellRNN:
