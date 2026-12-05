@@ -223,3 +223,40 @@ func BenchmarkSpeedConv(b *testing.B) {
 		}
 	}
 }
+
+// BenchmarkSpeedConvLayer times every layer of a model alone, to see where a model's time goes. Each layer is its own
+// sub-benchmark named by its index and shape; compare against BenchmarkSpeedConv for the sum.
+func BenchmarkSpeedConvLayer(b *testing.B) {
+	for _, m := range []struct {
+		name   string
+		layers func(int) []speedLayer
+	}{{"ResNet-50", resnet50Layers}, {"MobileNetV3-large", mobilenetV3Layers}} {
+		for _, batch := range []int{1, 8} {
+			for _, elem := range []kernels.Type{kernels.Float32, kernels.Float16} {
+				for i, l := range m.layers(batch) {
+					p := l.p
+					g, err := p.Geometry()
+					if err != nil {
+						b.Fatal(err)
+					}
+					name := fmt.Sprintf("%s-b%d-%v/L%02d-c%dx%d-k%d-o%d-s%d-g%d", m.name, batch, elem, i, p.InChannels, p.Height, p.KernelHeight, p.OutChannels, p.StrideH, p.Groups)
+					b.Run(name, func(b *testing.B) {
+						d := benchDevice(b)
+						nx := p.Batch * p.InChannels * p.Height * p.Width
+						nw := p.OutChannels * p.InChannels / p.Groups * p.KernelHeight * p.KernelWidth
+						ny := p.Batch * p.OutChannels * g.OutHeight * g.OutWidth
+						x, w, y := noiseBuf(b, d, elem, nx, 1), noiseBuf(b, d, elem, nw, 2), zeroBuf(b, d, elem.Size()*(ny+ny%2))
+						c, err := kernels.NewConv(d)
+						if err != nil {
+							b.Fatal(err)
+						}
+						defer c.Close()
+						timeRuns(b, d, g.Flops, func(enc *onegpu.Encoder) error {
+							return c.Encode(enc, p, kernels.ConvArgs{X: sp(x, elem, 0), W: sp(w, elem, 0), Y: sp(y, elem, 0)})
+						})
+					})
+				}
+			}
+		}
+	}
+}
