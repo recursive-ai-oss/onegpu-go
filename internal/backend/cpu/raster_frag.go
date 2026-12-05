@@ -37,6 +37,8 @@ type passState struct {
 	samples int
 	colors  []colorTarget
 	depth   *depthTarget
+	// vertexBudget is what is left of the pass's vertex shader invocations (see maxPassVertices).
+	vertexBudget uint64
 }
 
 // fragWorker shades and merges the fragments of the tiles one goroutine processes.
