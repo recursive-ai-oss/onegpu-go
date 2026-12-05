@@ -320,7 +320,7 @@ func (s *drawSetup) failed() bool {
 
 // runRender executes a render pass: load operations, the draws in order, resolves. d.mu is held.
 func (d *device) runRender(rp driver.RenderPass) error {
-	ps := &passState{w: int(rp.Width), h: int(rp.Height), samples: int(max(rp.Samples, 1))}
+	ps := &passState{w: int(rp.Width), h: int(rp.Height), samples: int(max(rp.Samples, 1)), vertexBudget: maxPassVertices}
 	if _, ok := sampleLocations[ps.samples]; !ok {
 		return fmt.Errorf("%w: %d samples", driver.ErrCommandFailed, ps.samples)
 	}
@@ -476,6 +476,10 @@ func (d *device) drawIndirect(pass *passState, dr *driver.Draw, pl *graphicsPipe
 // otherwise ask for gigabytes. A draw over the bound ends the submission with a command failure.
 const maxDrawVertices = 1 << 20
 
+// maxPassVertices bounds the vertex shader invocations of a whole render pass (vertices times instances over all its draws, indirect
+// draws included). Counts and instance numbers read from an indirect buffer are unchecked, and the time of a draw grows with their product.
+const maxPassVertices = 1 << 22
+
 func (d *device) drawDirect(pass *passState, dr *driver.Draw, pl *graphicsPipeline, job *irexec.Job, indexed bool, count, instances, first, firstInst uint32, baseVertex int32) error {
 	if count == 0 || instances == 0 {
 		return nil
@@ -483,6 +487,11 @@ func (d *device) drawDirect(pass *passState, dr *driver.Draw, pl *graphicsPipeli
 	if count > maxDrawVertices {
 		return fmt.Errorf("a draw of %d vertices is over the CPU backend's limit of %d", count, maxDrawVertices)
 	}
+	n := uint64(count) * uint64(instances)
+	if n > pass.vertexBudget {
+		return fmt.Errorf("the pass shades more than the CPU backend's limit of %d vertices", maxPassVertices)
+	}
+	pass.vertexBudget -= n
 	// Viewport and scissor limit the pixels a draw may touch.
 	vp := dr.Viewport
 	setup := &drawSetup{

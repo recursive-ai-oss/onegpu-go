@@ -54,6 +54,9 @@ func (p ConvProblem) geometry(name string) (ConvGeometry, error) {
 	if p.Batch < 1 || p.InChannels < 1 || p.OutChannels < 1 || p.Height < 1 || p.Width < 1 || p.KernelHeight < 1 || p.KernelWidth < 1 || p.StrideH < 1 || p.StrideW < 1 || p.DilationH < 1 || p.DilationW < 1 || p.Groups < 1 {
 		return g, shapeErr(name, "problem", "batch, channels, sizes, kernel, stride, dilation and groups must be positive")
 	}
+	if windowTooLarge(p.KernelHeight, p.KernelWidth, p.DilationH, p.DilationW) {
+		return g, shapeErr(name, "problem", windowTooLargeMsg)
+	}
 	if p.InChannels%p.Groups != 0 || p.OutChannels%p.Groups != 0 {
 		return g, shapeErr(name, "problem", "groups "+itoa(p.Groups)+" must divide the input channels "+itoa(p.InChannels)+" and the output channels "+itoa(p.OutChannels))
 	}
@@ -101,6 +104,9 @@ func (p ConvTransposeProblem) geometry(name string) (ConvGeometry, error) {
 	var g ConvGeometry
 	if p.Batch < 1 || p.InChannels < 1 || p.OutChannels < 1 || p.Height < 1 || p.Width < 1 || p.KernelHeight < 1 || p.KernelWidth < 1 || p.StrideH < 1 || p.StrideW < 1 || p.DilationH < 1 || p.DilationW < 1 || p.Groups < 1 {
 		return g, shapeErr(name, "problem", "batch, channels, sizes, kernel, stride, dilation and groups must be positive")
+	}
+	if windowTooLarge(p.KernelHeight, p.KernelWidth, p.DilationH, p.DilationW) {
+		return g, shapeErr(name, "problem", windowTooLargeMsg)
 	}
 	if p.InChannels%p.Groups != 0 || p.OutChannels%p.Groups != 0 {
 		return g, shapeErr(name, "problem", "groups "+itoa(p.Groups)+" must divide the input channels "+itoa(p.InChannels)+" and the output channels "+itoa(p.OutChannels))
@@ -166,11 +172,18 @@ type ScratchNeed struct {
 }
 
 // Conv is the convolution family: [Conv.Encode] and [Conv.EncodeTranspose] over float32 and float16 NCHW tensors, with
-// fused bias, residual and activation. Half operands are widened exactly, sums run in float32 in blocks of 32 terms
-// added in order, and the result is rounded once. Both modes give the same bits.
+// fused bias, residual and activation. Half operands are widened exactly, sums run in float32 and the result is rounded
+// once. Both modes give the same bits on one device. On Vulkan, convolutions with more than one input channel per group
+// run as an implicit matrix product, each output a chain in increasing k (cut into at most 16 ranges, added in range
+// order, where that is what fills the device); elsewhere sums run in blocks of 32 terms added in order.
 type Conv struct {
 	e      *engine
 	coopOK map[*shader.Entry]bool // the simdgroup-matrix kernels' probes
+
+	scratch     *onegpu.Buffer // partial sums of split-k convolutions on Vulkan
+	scratchSize int
+	scratchEnc  *onegpu.Encoder
+	old         []retiredBuffer
 }
 
 // coopConv returns the simdgroup-matrix kernel a convolution runs as an implicit GEMM, or nil for the direct kernel: Metal
@@ -249,7 +262,18 @@ func (c *Conv) Bindings() Bindings { return c.e.bindings() }
 func (c *Conv) ReleaseBindings() { c.e.releaseBindings() }
 
 // Close releases the family's pipelines and bind groups. Close it after submitting the encoders that use it.
-func (c *Conv) Close() error { return c.e.close() }
+func (c *Conv) Close() error {
+	defer c.e.lock()()
+	for _, r := range c.old {
+		_ = r.buf.Close()
+	}
+	c.old = nil
+	if c.scratch != nil {
+		_ = c.scratch.Close()
+		c.scratch = nil
+	}
+	return c.e.closeLocked()
+}
 
 // ChooseVariant returns the class of a problem: depthwise when each group has one input channel, a matrix product for a
 // 1x1 kernel with unit stride and no padding, otherwise unfolded.
@@ -280,14 +304,20 @@ func (c *Conv) DescribeVariant(p ConvProblem, elem Type) (string, error) {
 		return "", err
 	}
 	typ := elem.String()
+	if c.e.dev.Backend() == "vulkan" && p.InChannels/p.Groups > 1 {
+		return "implicit-GEMM " + typ + " kernel with float32 sums, tiled by output channels and pixels, k split where the grid is small (" + v.String() + " problem)", nil
+	}
 	return "direct " + typ + " kernel with float32 block sums, one output element per thread (" + v.String() + " problem)", nil
 }
 
-// GemmVariant describes the matrix-product kernel the family's unfolded and 1x1 classes would use; this package has
-// none, so the text says so.
+// GemmVariant describes the matrix-product kernel the family's unfolded and 1x1 classes would use: the implicit-GEMM
+// kernel on Vulkan, none elsewhere.
 //
 // The text is a diagnostic, not an API: its wording may change.
 func (c *Conv) GemmVariant(elem Type) string {
+	if c.e.dev.Backend() == "vulkan" {
+		return "implicit-GEMM " + elem.String() + " kernel, float32 sums"
+	}
 	return "none: " + elem.String() + " convolutions run the direct kernel"
 }
 
@@ -457,6 +487,9 @@ func (c *Conv) run(enc *onegpu.Encoder, o convOperands, a ConvArgs) error {
 		return err
 	}
 	act := uint32(o.act.Op)
+	if o.mode == 0 && e.dev.Backend() == "vulkan" && o.cin/o.groups > 1 {
+		return c.runVulkan(enc, o, a, bias, res, act, flags)
+	}
 	var w pushWriter
 	w.u32(uint32(yCount), uint32(t), o.mode, gx)
 	w.u32(uint32(o.cin), uint32(o.h), uint32(o.w), uint32(o.cout))
@@ -495,4 +528,147 @@ func (c *Conv) run(enc *onegpu.Encoder, o convOperands, a ConvArgs) error {
 		return e.record(enc, step{entry: coopEntry, bufs: [8]*onegpu.Buffer{a.X.Buffer, a.W.Buffer, bias.Buffer, res.Buffer, a.Y.Buffer}, push: cw.b, gx: cx, gy: cy})
 	}
 	return e.record(enc, step{entry: shaders.NnConvCvDirect, bufs: [8]*onegpu.Buffer{a.X.Buffer, a.W.Buffer, bias.Buffer, res.Buffer, a.Y.Buffer}, push: w.b, gx: gx, gy: gy})
+}
+
+// vkTile is one tile shape of the implicit-GEMM convolution: BM output channels by BN output pixels.
+type vkTile struct {
+	bm, bn int
+	entry  *shader.Entry
+}
+
+var vkTiles = [...]vkTile{
+	{64, 64, shaders.CvkConv64x64ConvVk},
+	{64, 32, shaders.CvkConv64x32ConvVk},
+	{32, 64, shaders.CvkConv32x64ConvVk},
+	{32, 32, shaders.CvkConv32x32ConvVk},
+}
+
+// The implicit-GEMM convolution fills the device in two ways: a smaller tile, or a split of k into ranges whose float32
+// partial sums a second kernel adds in range order. The choice depends on the shape only, so one problem always runs
+// the same kernels; every tile shape sums each output in the same order, and the split changes the grouping of terms
+// the same way on every run.
+var (
+	vkFillGroups = 192      // workgroups below which the device is considered idle
+	vkMaxSplit   = 16       // most k ranges
+	vkMinRange   = 128      // fewest taps in a k range
+	vkScratchCap = 64 << 20 // bytes of partial sums
+)
+
+// vkPlan picks the tile and the number of k ranges for a problem: the first tile (largest first) that fills the device,
+// splitting k where that is what fills it, else the smallest tile with the split it can use.
+func vkPlan(images int64, mg, npix, k int) (tile vkTile, tilesM, tilesP, groups int64, nsplit, kper int) {
+	for i, tl := range vkTiles {
+		tilesM, tilesP = int64((mg+tl.bm-1)/tl.bm), int64((npix+tl.bn-1)/tl.bn)
+		groups = images * tilesM * tilesP
+		ns := 1
+		if groups < int64(vkFillGroups) {
+			ns = int(min(int64(vkMaxSplit), (int64(vkFillGroups)+groups-1)/groups, int64(k/vkMinRange)))
+			ns = int(min(int64(ns), int64(vkScratchCap)/(4*images*int64(mg)*int64(npix))))
+			ns = max(ns, 1)
+		}
+		kper = k
+		if ns > 1 {
+			kper = (k + ns - 1) / ns
+			kper = (kper + 15) &^ 15
+			ns = (k + kper - 1) / kper
+		}
+		tile, nsplit = tl, ns
+		if groups*int64(ns) >= int64(vkFillGroups) || i == len(vkTiles)-1 {
+			return
+		}
+	}
+	return
+}
+
+// vkScratch returns a buffer of at least n bytes for partial sums, kept for the family's later calls. A buffer that is
+// outgrown is closed once the encoder that last recorded it has been submitted.
+func (c *Conv) vkScratch(enc *onegpu.Encoder, n int) (*onegpu.Buffer, error) {
+	if c.scratch == nil || c.scratchSize < n {
+		size := max(n, 2*c.scratchSize, 1<<20)
+		b, err := c.e.dev.NewBuffer(onegpu.BufferDesc{Size: uint64(size), Usage: onegpu.DefaultComputeUsage, Label: "kernels.conv partial sums"})
+		if err != nil {
+			return nil, err
+		}
+		if c.scratch != nil {
+			c.old = append(c.old, retiredBuffer{c.scratch, c.scratchEnc})
+		}
+		c.scratch, c.scratchSize = b, size
+	}
+	c.scratchEnc = enc
+	keep := c.old[:0]
+	for _, r := range c.old {
+		if r.enc == nil || r.enc.Submitted() {
+			_ = r.buf.Close()
+		} else {
+			keep = append(keep, r)
+		}
+	}
+	c.old = keep
+	return c.scratch, nil
+}
+
+type retiredBuffer struct {
+	buf *onegpu.Buffer
+	enc *onegpu.Encoder
+}
+
+// runVulkan records the implicit-GEMM convolution: each output element is a float32 sum in increasing k of the products
+// of the window and the weights (in ranges added in order when k is split), then bias, residual and activation.
+func (c *Conv) runVulkan(enc *onegpu.Encoder, o convOperands, a ConvArgs, bias, res Span, act uint32, flags uint32) error {
+	e, name := c.e, o.name
+	mg := o.cout / o.groups
+	npix := o.oh * o.ow
+	k := o.cin / o.groups * o.kh * o.kw
+	images := int64(o.batch) * int64(o.groups)
+	tile, tilesM, tilesP, total, nsplit, kper := vkPlan(images, mg, npix, k)
+	total *= int64(nsplit)
+	if total > 1<<31-1 {
+		return shapeErr(name, "problem", "too many workgroups")
+	}
+	gx, gy, err := e.gridGroups(name, int(total))
+	if err != nil {
+		return err
+	}
+	out := a.Y.Buffer
+	outOff := a.Y.Offset
+	var part *onegpu.Buffer
+	if nsplit > 1 {
+		part, err = c.vkScratch(enc, 4*nsplit*o.batch*o.cout*npix)
+		if err != nil {
+			return err
+		}
+		out, outOff = part, 0
+	}
+	var w pushWriter
+	w.u32(uint32(a.X.Type), uint32(mg), uint32(npix), uint32(k))
+	w.u32(uint32(tilesM), uint32(tilesP), uint32(o.groups), uint32(o.batch))
+	w.u32(uint32(o.cin), uint32(o.h), uint32(o.w), uint32(o.kh))
+	w.u32(uint32(o.kw), uint32(o.sh), uint32(o.sw), uint32(o.dh))
+	w.u32(uint32(o.dw), uint32(o.pt), uint32(o.pl), uint32(o.ow))
+	w.u32(uint32(a.X.Offset), uint32(a.W.Offset), uint32(bias.Offset), uint32(res.Offset))
+	w.u32(uint32(outOff), act)
+	w.f32(o.act.P0)
+	w.f32(o.act.P1)
+	w.u32(flags, gx, uint32(kper), uint32(nsplit))
+	main := step{entry: tile.entry, bufs: [8]*onegpu.Buffer{a.X.Buffer, a.W.Buffer, bias.Buffer, res.Buffer, out}, push: w.b, gx: gx, gy: gy}
+	if nsplit == 1 {
+		return e.record(enc, main)
+	}
+	n := o.batch * o.cout * npix
+	threads := n
+	if a.X.Type == Float16 {
+		threads = wordThreads(a.Y, n)
+	}
+	rx, ry, err := e.grid(name, threads)
+	if err != nil {
+		return err
+	}
+	var r pushWriter
+	r.u32(uint32(a.X.Type), uint32(n), uint32(nsplit), uint32(npix))
+	r.u32(uint32(o.cout), flags, uint32(bias.Offset), uint32(res.Offset))
+	r.u32(uint32(a.Y.Offset), act)
+	r.f32(o.act.P0)
+	r.f32(o.act.P1)
+	r.u32(rx)
+	return e.record(enc, main, step{entry: shaders.CvkConvReduceConvReduce, bufs: [8]*onegpu.Buffer{part, nil, bias.Buffer, res.Buffer, a.Y.Buffer}, push: r.b, gx: rx, gy: ry})
 }
