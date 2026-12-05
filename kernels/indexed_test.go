@@ -51,7 +51,7 @@ func TestGatherIndexStatus(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer g.Close()
-		st, err := kernels.NewIndexStatus(d)
+		st, err := kernels.NewIndexStatus(context.Background(), d)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -138,7 +138,7 @@ func TestScatterReductionOrder(t *testing.T) {
 			upd := newBuf(t, d, floatBytes(updV...))
 			out := zeroBuf(t, d, 32)
 			s, _ := kernels.NewScatter(d)
-			st, _ := kernels.NewIndexStatus(d)
+			st, _ := kernels.NewIndexStatus(context.Background(), d)
 			run(t, d, func(enc *onegpu.Encoder) error {
 				return s.Elements(enc, kernels.Tensor{Buffer: data, Type: kernels.Float32, Shape: []int{8}}, 0,
 					kernels.Tensor{Buffer: idx, Type: kernels.Int32, Shape: []int{n}}, sp(upd, kernels.Float32, 0), sp(out, kernels.Float32, 0), red, false, st)
@@ -510,8 +510,8 @@ func TestBadIndexedCallsRecordNothing(t *testing.T) {
 			if !errors.As(err, &se) || se.Op != op || !errors.Is(err, onegpu.ErrGPU) {
 				t.Errorf("%s: got %v", op, err)
 			}
-			if enc.ComputePassCount() != 0 {
-				t.Errorf("%s recorded %d passes", op, enc.ComputePassCount())
+			if enc.Stats().ComputePasses != 0 {
+				t.Errorf("%s recorded %d passes", op, enc.Stats().ComputePasses)
 			}
 		}
 	})

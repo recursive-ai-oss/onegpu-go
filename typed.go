@@ -160,8 +160,9 @@ func NewTypedBuffer[T Element](d *Device, length int, opts ...BufferOption) (*Ty
 }
 
 // NewTypedBufferFrom creates a typed buffer holding data and writes it, so the buffer needs copy-destination usage
-// (the default has it; with [WithBufferUsage] add [BufferCopyDst], else a [*ShapeError]). data must not be empty.
-func NewTypedBufferFrom[T Element](d *Device, data []T, opts ...BufferOption) (*TypedBuffer[T], error) {
+// (the default has it; with [WithBufferUsage] add [BufferCopyDst], else a [*ShapeError]). data must not be empty. ctx
+// bounds the write as for [Device.WriteBuffer]; when it ends the buffer is closed again.
+func NewTypedBufferFrom[T Element](ctx context.Context, d *Device, data []T, opts ...BufferOption) (*TypedBuffer[T], error) {
 	o := bufferOpts{usage: DefaultComputeUsage}
 	for _, f := range opts {
 		f(&o)
@@ -173,7 +174,7 @@ func NewTypedBufferFrom[T Element](d *Device, data []T, opts ...BufferOption) (*
 	if err != nil {
 		return nil, err
 	}
-	if err := t.Write(context.Background(), 0, data); err != nil {
+	if err := t.Write(ctx, 0, data); err != nil {
 		_ = t.Close()
 		return nil, err
 	}
@@ -217,4 +218,29 @@ func (t *TypedBuffer[T]) ReadAsync(elemOffset int, dst []T) (*Pending, error) {
 	}
 	raw := make([]byte, n)
 	return t.dev.readAsync("TypedBuffer.ReadAsync", t.Buffer, off, raw, func() { decodeElems(dst, raw) })
+}
+
+// ReadAs reads n elements of T from b starting at byte offset, after all submitted work has finished, and returns them.
+// It is [Device.ReadBuffer] with the decoding done: b needs [BufferCopySrc]; the range, n elements from offset, must lie
+// inside the buffer, else a [*ShapeError]. A zero n returns an empty slice. ctx ends the wait as for [Device.ReadBuffer]:
+// the returned slice is then nil.
+func ReadAs[T Element](ctx context.Context, b *Buffer, offset uint64, n int) ([]T, error) {
+	const op = "ReadAs"
+	if b == nil {
+		return nil, &ShapeError{Op: op, Arg: "buffer", Msg: "is nil"}
+	}
+	if n < 0 {
+		return nil, &ShapeError{Op: op, Arg: "n", Msg: "must not be negative"}
+	}
+	es := uint64(elemSize[T]())
+	if uint64(n) > b.size/es { // also keeps the allocation below the buffer's size
+		return nil, &ShapeError{Op: op, Arg: "n", Msg: "is more elements than the buffer holds"}
+	}
+	raw := make([]byte, uint64(n)*es)
+	if err := b.dev.ReadBuffer(ctx, b, offset, raw); err != nil {
+		return nil, err
+	}
+	out := make([]T, n)
+	decodeElems(out, raw)
+	return out, nil
 }

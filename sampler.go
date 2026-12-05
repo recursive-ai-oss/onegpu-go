@@ -84,7 +84,8 @@ func (s *Sampler) Desc() SamplerDesc { return s.desc }
 // Device returns the device that made the sampler.
 func (s *Sampler) Device() *Device { return s.dev }
 
-// Close releases the sampler. Closing twice does nothing.
+// Close releases the sampler. Work already submitted that uses it still completes; an encoder that records it and has not been
+// submitted fails at [Device.Submit] with [ErrMisuse]. Closing twice, or after the device was lost or closed, does nothing and returns nil.
 func (s *Sampler) Close() error {
 	if s.markClosed() {
 		s.dev.release(s.be)
@@ -102,6 +103,7 @@ func (d *Device) NewSampler(desc SamplerDesc) (*Sampler, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer d.leave()
 	shape := func(arg, msg string) error { return &ShapeError{Op: op, Arg: arg, Msg: msg} }
 	if desc.Mag > FilterLinear || desc.Min > FilterLinear || desc.Mip > FilterLinear {
 		return nil, shape("filter", "is not a filter mode")

@@ -31,8 +31,8 @@ type IndexStatus struct {
 	buf *onegpu.Buffer
 }
 
-// NewIndexStatus creates a clear status on a device.
-func NewIndexStatus(dev *onegpu.Device, opts ...Option) (*IndexStatus, error) {
+// NewIndexStatus creates a clear status on a device. ctx bounds the write that clears it.
+func NewIndexStatus(ctx context.Context, dev *onegpu.Device, opts ...Option) (*IndexStatus, error) {
 	e, err := newEngine(dev, opts)
 	if err != nil {
 		return nil, err
@@ -43,7 +43,7 @@ func NewIndexStatus(dev *onegpu.Device, opts ...Option) (*IndexStatus, error) {
 	}
 	init := binary.LittleEndian.AppendUint32(nil, 0xFFFFFFFF)
 	init = binary.LittleEndian.AppendUint32(init, 0)
-	if err := dev.WriteBuffer(context.Background(), buf, 0, init); err != nil {
+	if err := dev.WriteBuffer(ctx, buf, 0, init); err != nil {
 		_ = buf.Close()
 		return nil, err
 	}

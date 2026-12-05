@@ -3,8 +3,15 @@ package onegpu
 // This file holds the window handles a program passes to present: one small value type per window system. The windowing
 // library that created the window fills them in; onegpu imports no windowing library. Pointers are given as uintptr so
 // the types stay free of unsafe and comparable.
+//
+// The handles are not checked beyond being nonzero: a handle that is nonzero but names no live window or display goes to
+// the driver as it is, and what happens then is up to the driver (the process may crash). The library never owns,
+// creates, resizes or destroys a window; the window and its display connection must stay alive until the swapchain made
+// from them is closed.
 
-// X11Window names an X11 window: the Display* of the connection and the window id (an XID).
+// X11Window names an X11 window: the Display* of the connection and the window id (an XID). An XID is 32 bits wide; Window
+// is a uint64 because every window system's second handle (a wl_surface*, an HWND) travels in the same field of a
+// [SurfaceSource].
 type X11Window struct {
 	Display uintptr
 	Window  uint64

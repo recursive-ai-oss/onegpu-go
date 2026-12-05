@@ -18,8 +18,9 @@ type ComputeCapabilities = driver.ComputeCapabilities
 // MemoryStats are a device's memory counters; see [Device.MemoryStats].
 type MemoryStats = driver.MemoryStats
 
-// Device is an open device on one adapter of one backend. Its methods are safe for concurrent use, except that
-// [Device.Close] must not run at the same time as another call on the device or its buffers.
+// Device is an open device on one adapter of one backend. Its methods are safe for concurrent use, [Device.Close]
+// included: Close waits for the calls running on the device and its objects, and calls that start after it began fail
+// with [ErrMisuse].
 type Device struct {
 	backend     string
 	adapter     AdapterInfo
@@ -28,10 +29,13 @@ type Device struct {
 	lostTimeout time.Duration
 
 	mu       sync.Mutex
+	idle     sync.Cond // signalled when inflight reaches zero
 	closed   bool
+	inflight int // calls between enter and leave
 	lost     *DeviceLostError
 	done     chan struct{}
 	handlers []func(error)
+	deferred []func(error) // handlers waiting for the running calls to finish
 }
 
 // Backend returns the name of the backend the device runs on: "cpu", "vulkan", "metal", "d3d12" or "webgpu".
@@ -59,9 +63,10 @@ func (d *Device) Err() error {
 // Done returns a channel that is closed when the device is lost.
 func (d *Device) Done() <-chan struct{} { return d.done }
 
-// OnLost registers fn to be called once with the [*DeviceLostError] when the device is lost, on the goroutine that
-// found the loss (the one inside the failing call, or the backend's own). Err already reports the loss when fn runs.
-// A handler added after the loss is called at once, on the caller's goroutine. A panic in fn is recovered and
+// OnLost registers fn to be called once with the [*DeviceLostError] when the device is lost. Err already reports the
+// loss when fn runs. fn runs on a goroutine that found the loss or that was inside a call on the device at the time,
+// after the calls running then have returned, so fn may call [Device.Close]. A handler added after the loss is called
+// at once, on the caller's goroutine. A panic in fn is recovered and
 // dropped, so a handler cannot replace the error of the call that found the loss; fn may call [Device.Close].
 func (d *Device) OnLost(fn func(error)) {
 	d.mu.Lock()
@@ -99,6 +104,12 @@ func (d *Device) markLost(i driver.LostInfo, cause error) *DeviceLostError {
 	hs := d.handlers
 	d.handlers = nil
 	close(d.done)
+	if d.inflight > 0 {
+		// A handler may close the device, which waits for running calls, one of which may be this one.
+		d.deferred = append(d.deferred, hs...)
+		d.mu.Unlock()
+		return e
+	}
 	d.mu.Unlock()
 	for _, h := range hs {
 		callHandler(h, e)
@@ -116,7 +127,37 @@ func (d *Device) enter(op string) error {
 	if d.lost != nil {
 		return d.lost
 	}
+	d.inflight++
 	return nil
+}
+
+// leave ends a call that enter began. The last call out runs the loss handlers that waited for it.
+func (d *Device) leave() {
+	d.mu.Lock()
+	d.inflight--
+	if d.inflight > 0 {
+		d.mu.Unlock()
+		return
+	}
+	hs := d.deferred
+	d.deferred = nil
+	d.idle.Broadcast()
+	e := d.lost
+	d.mu.Unlock()
+	for _, h := range hs {
+		callHandler(h, e)
+	}
+}
+
+// hold begins a call that must also run on a lost device (closing an object); it fails only when the device is closed.
+func (d *Device) hold() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.closed {
+		return false
+	}
+	d.inflight++
+	return true
 }
 
 // wrap turns a backend error into the library's error values; a loss marks the device lost.
@@ -172,6 +213,7 @@ func (d *Device) WaitIdle(ctx context.Context) error {
 	if err := d.enter("Device.WaitIdle"); err != nil {
 		return err
 	}
+	defer d.leave()
 	err := d.be.WaitIdle(ctx)
 	if err != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
 		return err
@@ -197,8 +239,12 @@ func (d *Device) TakeValidationMessages() []string {
 	return d.be.TakeValidationMessages()
 }
 
-// Close finishes pending readbacks, then destroys the device and every object made from it. Closing a lost device
-// does not fail because of the loss and waits at most the no-progress limit. Closing twice is fine.
+// Close waits for the calls running on the device and its objects, finishes pending readbacks, then destroys the
+// device and every object made from it. Calls that start once Close has begun fail with [ErrMisuse]. Closing a lost
+// device does not fail because of the loss and waits at most the no-progress limit. Closing twice, or from several
+// goroutines, is fine: only the first call closes, the others return nil at once. A call that waits (for the GPU, or
+// [Swapchain.Acquire] up to its timeout) delays Close until it returns, so end such waits with their context first when
+// a program shuts down.
 func (d *Device) Close() error {
 	d.mu.Lock()
 	if d.closed {
@@ -206,6 +252,9 @@ func (d *Device) Close() error {
 		return nil
 	}
 	d.closed = true
+	for d.inflight > 0 {
+		d.idle.Wait()
+	}
 	lost := d.lost != nil
 	d.mu.Unlock()
 	err := d.be.Close(lost)

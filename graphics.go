@@ -375,8 +375,11 @@ func VertexStreamsOf(sh Shader, streams ...VertexStream) ([]VertexBufferLayout, 
 
 // GraphicsPipelineDesc describes a graphics pipeline.
 //
-// Layout must declare every resource of both shaders; use [LayoutOf] on the two entry points to derive it. Pixel may be nil
-// for a pipeline that only writes depth. Colors lists the color targets of the passes the pipeline draws in (none for
+// A nil Layout is derived from the two shaders with [LayoutOf] (no dynamic bindings, no widened stages); the pipeline owns
+// that layout and closes it with itself, and [GraphicsPipeline.Layout] returns it for making bind groups. A given Layout must
+// declare every resource of both shaders and stays the caller's. A nil VertexBuffers is one buffer derived from the vertex
+// shader's inputs with [VertexLayoutOf] (none when the shader reads no vertex inputs); a shader that takes its inputs from
+// several buffers needs [VertexStreamsOf]. Pixel may be nil for a pipeline that only writes depth. Colors lists the color targets of the passes the pipeline draws in (none for
 // a depth-only pass); DepthStencil is nil when those passes have no depth-stencil attachment. SampleCount is 1, or 2, 4, 8
 // up to the device's MaxSampleCount, and equals the attachments' ([0 means 1]).
 type GraphicsPipelineDesc struct {
@@ -406,7 +409,7 @@ type GraphicsPipelineDesc struct {
 	AlphaToCoverage bool
 }
 
-// GraphicsPipeline is a compiled graphics pipeline. Close it when no recorded pass uses it any more.
+// GraphicsPipeline is a compiled graphics pipeline. It is safe for concurrent use; see the package documentation for its lifetime.
 type GraphicsPipeline struct {
 	dev    *Device
 	be     driver.GraphicsPipeline
@@ -415,6 +418,7 @@ type GraphicsPipeline struct {
 	// vertexSlots is the number of vertex buffer slots the pipeline reads.
 	vertexSlots int
 	samples     uint32
+	owned       []interface{ Close() error } // objects made for the pipeline, closed after it
 	closeOnce
 }
 
@@ -424,10 +428,14 @@ func (p *GraphicsPipeline) Layout() *PipelineLayout { return p.layout }
 // Label returns the label the pipeline was made with.
 func (p *GraphicsPipeline) Label() string { return p.desc.Label }
 
-// Close releases the pipeline. Closing twice does nothing.
+// Close releases the pipeline, and the layout and shader modules it made for itself. Work already submitted that uses it still completes; an encoder that records it and has not been
+// submitted fails at [Device.Submit] with [ErrMisuse]. Closing twice, or after the device was lost or closed, does nothing and returns nil.
 func (p *GraphicsPipeline) Close() error {
 	if p.markClosed() {
 		p.dev.release(p.be)
+		for _, o := range p.owned {
+			_ = o.Close()
+		}
 	}
 	return nil
 }
@@ -438,6 +446,7 @@ func (d *Device) graphicsBackend(op string) (driver.GraphicsDevice, error) {
 	}
 	gd, ok := d.be.(driver.GraphicsDevice)
 	if !ok {
+		d.leave()
 		return nil, &UnsupportedError{Capability: CapabilityGraphics, Detail: "expected graphics pipelines; actual " + "backend " + d.backend + " has none"}
 	}
 	return gd, nil
@@ -470,18 +479,53 @@ func (d *Device) NewGraphicsPipeline(desc GraphicsPipelineDesc) (*GraphicsPipeli
 	if err != nil {
 		return nil, err
 	}
+	defer d.leave()
 	if _, err := d.computeBackend(op); err != nil {
 		return nil, err
 	}
+	defer d.leave()
 	l, vm, pm := desc.Layout, desc.Vertex, desc.Pixel
-	if l == nil || vm == nil {
-		return nil, &ShapeError{Op: op, Arg: "desc", Msg: "needs a layout and a vertex shader module"}
+	if vm == nil {
+		return nil, &ShapeError{Op: op, Arg: "desc", Msg: "needs a vertex shader module"}
 	}
-	if l.dev != d || vm.dev != d || (pm != nil && pm.dev != d) {
+	if (l != nil && l.dev != d) || vm.dev != d || (pm != nil && pm.dev != d) {
 		return nil, &ShapeError{Op: op, Arg: "desc", Msg: "holds an object of another device"}
 	}
-	if l.isClosed() || vm.isClosed() || (pm != nil && pm.isClosed()) {
+	if (l != nil && l.isClosed()) || vm.isClosed() || (pm != nil && pm.isClosed()) {
 		return nil, &MisuseError{Op: op, Msg: "the layout or a shader module is closed"}
+	}
+	var owned []interface{ Close() error }
+	built := false
+	defer func() {
+		if !built {
+			for _, o := range owned {
+				_ = o.Close()
+			}
+		}
+	}()
+	if l == nil {
+		shaders := []Shader{vm.sh}
+		if pm != nil {
+			shaders = append(shaders, pm.sh)
+		}
+		ld, err := LayoutOf(shaders, LayoutOptions{})
+		if err != nil {
+			return nil, err
+		}
+		ld.Label = desc.Label
+		if l, err = d.NewPipelineLayout(ld); err != nil {
+			return nil, err
+		}
+		owned = append(owned, l)
+	}
+	if desc.VertexBuffers == nil {
+		if _, attrs := vm.sh.VertexLayout(); len(attrs) > 0 {
+			vl, err := VertexLayoutOf(vm.sh)
+			if err != nil {
+				return nil, err
+			}
+			desc.VertexBuffers = []VertexBufferLayout{vl}
+		}
 	}
 	if vm.sh.ShaderStage() != shader.Vertex {
 		return nil, &ShapeError{Op: op, Arg: "vertex", Msg: "is a " + vm.sh.ShaderStage().String() + " entry point; it must be a vertex one"}
@@ -592,7 +636,97 @@ func (d *Device) NewGraphicsPipeline(desc GraphicsPipelineDesc) (*GraphicsPipeli
 	if err != nil {
 		return nil, d.wrapCompute(op, err)
 	}
-	return &GraphicsPipeline{dev: d, be: be, layout: l, desc: desc, vertexSlots: len(desc.VertexBuffers), samples: samples}, nil
+	built = true
+	return &GraphicsPipeline{dev: d, be: be, layout: l, desc: desc, vertexSlots: len(desc.VertexBuffers), samples: samples, owned: owned}, nil
+}
+
+// PipelineOption tunes a pipeline made by [Device.NewRenderPipeline].
+type PipelineOption func(*GraphicsPipelineDesc)
+
+// WithPipelineLabel sets the pipeline's label.
+func WithPipelineLabel(label string) PipelineOption {
+	return func(d *GraphicsPipelineDesc) { d.Label = label }
+}
+
+// WithTopology sets how vertices form primitives; the default is [PrimitiveTriangleList].
+func WithTopology(t Topology) PipelineOption { return func(d *GraphicsPipelineDesc) { d.Topology = t } }
+
+// WithCullMode sets which faces are culled and which winding is front; the defaults are no culling and [FrontCCW].
+func WithCullMode(c CullMode, front FrontFace) PipelineOption {
+	return func(d *GraphicsPipelineDesc) { d.Cull, d.FrontFace = c, front }
+}
+
+// WithDepthStencil turns the depth-stencil state on for passes that have a depth-stencil attachment.
+func WithDepthStencil(s DepthStencilState) PipelineOption {
+	return func(d *GraphicsPipelineDesc) { d.DepthStencil = &s }
+}
+
+// WithSampleCount sets the sample count of the passes the pipeline draws in; the default is 1.
+func WithSampleCount(n uint32) PipelineOption {
+	return func(d *GraphicsPipelineDesc) { d.SampleCount = n }
+}
+
+// WithVertexBuffers replaces the vertex layout derived from the vertex shader (see [VertexLayoutOf], [VertexStreamsOf]).
+func WithVertexBuffers(vbs ...VertexBufferLayout) PipelineOption {
+	return func(d *GraphicsPipelineDesc) { d.VertexBuffers = append([]VertexBufferLayout{}, vbs...) }
+}
+
+// WithPipelineLayout uses a layout the caller made and keeps, in place of the one derived from the shaders.
+func WithPipelineLayout(l *PipelineLayout) PipelineOption {
+	return func(d *GraphicsPipelineDesc) { d.Layout = l }
+}
+
+// WithPipelineDesc applies fn to the description before the pipeline is made, for the settings that have no option of
+// their own (depth bias, polygon mode, alpha to coverage, primitive restart).
+func WithPipelineDesc(fn func(*GraphicsPipelineDesc)) PipelineOption {
+	return func(d *GraphicsPipelineDesc) {
+		if fn != nil {
+			fn(d)
+		}
+	}
+}
+
+// NewRenderPipeline makes a graphics pipeline from a vertex and a pixel entry point, the short form of
+// [Device.NewShaderModule] twice, [LayoutOf], [Device.NewPipelineLayout], [VertexLayoutOf] and [Device.NewGraphicsPipeline].
+// ps may be nil for a pipeline that only writes depth. colors lists the color targets of the passes it draws in. The pipeline
+// owns the shader modules and the layout it made and closes them with itself; [GraphicsPipeline.Layout] returns the layout
+// for [Device.NewBindGroup]. Errors are those of the calls it replaces.
+func (d *Device) NewRenderPipeline(vs, ps Shader, colors []ColorTarget, opts ...PipelineOption) (*GraphicsPipeline, error) {
+	const op = "Device.NewRenderPipeline"
+	if vs == nil {
+		return nil, &ShapeError{Op: op, Arg: "vs", Msg: "is nil"}
+	}
+	desc := GraphicsPipelineDesc{Colors: colors}
+	for _, o := range opts {
+		o(&desc)
+	}
+	var owned []interface{ Close() error }
+	fail := func(err error) (*GraphicsPipeline, error) {
+		for _, o := range owned {
+			_ = o.Close()
+		}
+		return nil, err
+	}
+	vm, err := d.NewShaderModule(vs)
+	if err != nil {
+		return fail(err)
+	}
+	owned = append(owned, vm)
+	desc.Vertex = vm
+	if ps != nil {
+		pm, err := d.NewShaderModule(ps)
+		if err != nil {
+			return fail(err)
+		}
+		owned = append(owned, pm)
+		desc.Pixel = pm
+	}
+	p, err := d.NewGraphicsPipeline(desc)
+	if err != nil {
+		return fail(err)
+	}
+	p.owned = append(p.owned, owned...)
+	return p, nil
 }
 
 // checkVertexBuffers validates the vertex buffer layouts against the limits and the vertex shader's inputs.

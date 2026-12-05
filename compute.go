@@ -68,8 +68,8 @@ type PipelineLayoutDesc struct {
 	Label string
 }
 
-// PipelineLayout is the set of bindings and the push range that pipelines and bind groups share. Close it when no
-// pipeline or bind group made with it is used any more.
+// PipelineLayout is the set of bindings and the push range that pipelines and bind groups share. It may be closed once
+// the pipelines and bind groups made with it are made: they keep what they need.
 type PipelineLayout struct {
 	dev      *Device
 	be       driver.PipelineLayout
@@ -110,7 +110,8 @@ func (l *PipelineLayout) Push() PushRange { return l.push }
 // SetCount is one more than the highest set index that has a binding, 0 for a layout with none.
 func (l *PipelineLayout) SetCount() uint32 { return l.sets }
 
-// Close releases the layout. Closing twice does nothing.
+// Close releases the layout. Work already submitted that uses it still completes; an encoder that records it and has not been
+// submitted fails at [Device.Submit] with [ErrMisuse]. Closing twice, or after the device was lost or closed, does nothing and returns nil.
 func (l *PipelineLayout) Close() error {
 	if l.markClosed() {
 		l.dev.release(l.be)
@@ -118,14 +119,14 @@ func (l *PipelineLayout) Close() error {
 	return nil
 }
 
-// release closes a backend object unless the device is already closed (its own Close destroys everything).
+// release closes a backend object unless the device is already closed (its own Close destroys everything). The
+// device's Close waits for it.
 func (d *Device) release(c interface{ Close() error }) {
-	d.mu.Lock()
-	skip := d.closed
-	d.mu.Unlock()
-	if !skip && c != nil {
-		_ = c.Close()
+	if c == nil || !d.hold() {
+		return
 	}
+	defer d.leave()
+	_ = c.Close()
 }
 
 // computeBackend returns the backend's compute interface or the error that says it has none.
@@ -135,6 +136,7 @@ func (d *Device) computeBackend(op string) (driver.ComputeDevice, error) {
 	}
 	cd, ok := d.be.(driver.ComputeDevice)
 	if !ok {
+		d.leave()
 		return nil, &UnsupportedError{Capability: CapabilityCompute, Detail: "expected compute pipelines; actual " + "backend " + d.backend + " has none"}
 	}
 	return cd, nil
@@ -166,6 +168,7 @@ func (d *Device) NewPipelineLayout(desc PipelineLayoutDesc) (*PipelineLayout, er
 	if err != nil {
 		return nil, err
 	}
+	defer d.leave()
 	bs := normalise(desc.Bindings)
 	sort.SliceStable(bs, func(i, j int) bool {
 		if bs[i].Set != bs[j].Set {
@@ -332,8 +335,8 @@ func StageNames(s Stages) []string {
 }
 
 // ShaderModule is a shader the device has checked and accepted: its stage and entry point exist, the backend takes
-// its code, and its declared needs fit the device. Pipelines are made from modules. Close it when no pipeline made
-// from it is needed any more; pipelines keep working.
+// its code, and its declared needs fit the device. Pipelines are made from modules. It may be closed once the pipelines are made;
+// they keep working.
 type ShaderModule struct {
 	dev *Device
 	sh  Shader
@@ -349,7 +352,8 @@ func (m *ShaderModule) Stage() Stages { return Stages(1) << m.sh.ShaderStage() }
 // EntryName returns the entry point's name.
 func (m *ShaderModule) EntryName() string { return m.sh.EntryName() }
 
-// Close releases the module. Closing twice does nothing.
+// Close releases the module. Work already submitted that uses it still completes; an encoder that records it and has not been
+// submitted fails at [Device.Submit] with [ErrMisuse]. Closing twice, or after the device was lost or closed, does nothing and returns nil.
 func (m *ShaderModule) Close() error { m.markClosed(); return nil }
 
 // The shader.Features bits, in the order of the compiler's reflection.
@@ -532,6 +536,7 @@ func (d *Device) NewShaderModule(sh Shader) (*ShaderModule, error) {
 	if _, err := d.computeBackend(op); err != nil {
 		return nil, err
 	}
+	defer d.leave()
 	if err := d.checkShader(op, sh, 0); err != nil {
 		return nil, err
 	}
@@ -569,10 +574,12 @@ func (p *ComputePipeline) Workgroup() [3]uint32 { return p.wg }
 // Label returns the label the pipeline was made with.
 func (p *ComputePipeline) Label() string { return p.label }
 
-// ReportedWorkgroupMemoryBytes is the workgroup memory the compiled pipeline reports; 0 on backends that do not report it.
-func (p *ComputePipeline) ReportedWorkgroupMemoryBytes() uint32 { return p.reported }
+// WorkgroupMemoryBytes is the workgroup memory the compiled pipeline reports, in bytes; 0 on backends that report none
+// (only Metal does).
+func (p *ComputePipeline) WorkgroupMemoryBytes() uint32 { return p.reported }
 
-// Close releases the pipeline. Closing twice does nothing; recorded passes that use it must not be submitted afterwards.
+// Close releases the pipeline. Work already submitted that uses it still completes; an encoder that records it and has not been
+// submitted fails at [Device.Submit] with [ErrMisuse]. Closing twice, or after the device was lost or closed, does nothing and returns nil.
 func (p *ComputePipeline) Close() error {
 	if p.markClosed() {
 		p.dev.release(p.be)
@@ -624,6 +631,7 @@ func (d *Device) NewComputePipeline(desc ComputePipelineDesc) (*ComputePipeline,
 	if err != nil {
 		return nil, err
 	}
+	defer d.leave()
 	l, m := desc.Layout, desc.Shader
 	if l == nil || m == nil {
 		return nil, &ShapeError{Op: op, Arg: "desc", Msg: "needs a layout and a shader module"}
@@ -714,6 +722,7 @@ func (d *Device) NewKernel(sh Shader, opts ...KernelOption) (*Kernel, error) {
 	if _, err := d.computeBackend(op); err != nil {
 		return nil, err
 	}
+	defer d.leave()
 	var cfg kernelConfig
 	for _, o := range opts {
 		o(&cfg)
@@ -776,7 +785,7 @@ func (k *Kernel) NewBindGroup(set uint32, entries ...BindEntry) (*BindGroup, err
 	return k.pipeline.dev.NewBindGroup(k.pipeline.layout, set, entries...)
 }
 
-// Close releases the kernel's pipeline, layout and module.
+// Close releases the kernel's pipeline, layout and module, with the rules of each.
 func (k *Kernel) Close() error {
 	_ = k.pipeline.Close()
 	_ = k.pipeline.layout.Close()

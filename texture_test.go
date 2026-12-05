@@ -54,10 +54,6 @@ func TestNewTextureRules(t *testing.T) {
 		{"unknown usage", mod(func(c *onegpu.TextureDesc) { c.Usage |= 1 << 20 })},
 		{"zero width", mod(func(c *onegpu.TextureDesc) { c.Width = 0 })},
 		{"zero height", mod(func(c *onegpu.TextureDesc) { c.Height = 0 })},
-		{"zero depth", mod(func(c *onegpu.TextureDesc) { c.Depth = 0 })},
-		{"zero layers", mod(func(c *onegpu.TextureDesc) { c.Layers = 0 })},
-		{"zero mips", mod(func(c *onegpu.TextureDesc) { c.Mips = 0 })},
-		{"zero samples", mod(func(c *onegpu.TextureDesc) { c.SampleCount = 0 })},
 		{"too many mips", mod(func(c *onegpu.TextureDesc) { c.Mips = 4 })},
 		{"2-D with depth", mod(func(c *onegpu.TextureDesc) { c.Depth = 2 })},
 		{"1-D with height", mod(func(c *onegpu.TextureDesc) { c.Dimension = onegpu.Dimension1D })},
@@ -502,4 +498,45 @@ func TestSamplerDesc(t *testing.T) {
 // rect is the region of a 2-D subresource from (x, y), width by height texels.
 func rect(mip, layer, x, y, width, height uint32) onegpu.TextureRegion {
 	return onegpu.TextureRegion{Mip: mip, Layer: layer, X: x, Y: y, Width: width, Height: height, Depth: 1}
+}
+
+// Zero Depth, Layers, Mips and SampleCount mean 1, and the texture reports the counts it got.
+func TestTextureDescZeroCountsMeanOne(t *testing.T) {
+	d := openCPU(t)
+	tx := texNew(t, d, onegpu.TextureDesc{Width: 4, Height: 2, Format: onegpu.FormatRgba8Unorm, Usage: texCopyUsage})
+	if tx.Depth() != 1 || tx.Layers() != 1 || tx.Mips() != 1 || tx.SampleCount() != 1 {
+		t.Fatalf("counts %d %d %d %d, want all 1", tx.Depth(), tx.Layers(), tx.Mips(), tx.SampleCount())
+	}
+	vol := texNew(t, d, onegpu.TextureDesc{Width: 2, Height: 2, Format: onegpu.FormatRgba8Unorm, Usage: texCopyUsage, Dimension: onegpu.Dimension3D})
+	if vol.Depth() != 1 {
+		t.Fatalf("a 3-D texture with Depth 0 has depth %d", vol.Depth())
+	}
+}
+
+// ReadTextureRGBA gives an image of RGBA texels, swizzles BGRA and refuses other formats.
+func TestReadTextureRGBA(t *testing.T) {
+	ctx := context.Background()
+	d := openCPU(t)
+	px := []byte{1, 2, 3, 4, 5, 6, 7, 8}
+	for _, c := range []struct {
+		f    onegpu.Format
+		want []byte
+	}{{onegpu.FormatRgba8Unorm, px}, {onegpu.FormatBgra8Unorm, []byte{3, 2, 1, 4, 7, 6, 5, 8}}} {
+		tx := texNew(t, d, onegpu.Texture2D(2, 1, c.f, texCopyUsage))
+		if err := d.WriteTexture(ctx, tx, tx.Level(0, 0), px); err != nil {
+			t.Fatal(err)
+		}
+		img, err := d.ReadTextureRGBA(ctx, tx, tx.Level(0, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(img.Pix, c.want) || img.Bounds().Dx() != 2 || img.Bounds().Dy() != 1 || img.Stride != 8 {
+			t.Fatalf("%v: pix %v bounds %v", c.f, img.Pix, img.Bounds())
+		}
+	}
+	r := texNew(t, d, onegpu.Texture2D(2, 1, onegpu.FormatR32Float, texCopyUsage))
+	var se *onegpu.ShapeError
+	if _, err := d.ReadTextureRGBA(ctx, r, r.Level(0, 0)); !errors.As(err, &se) {
+		t.Fatalf("an R32Float texture: %v", err)
+	}
 }
