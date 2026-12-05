@@ -46,16 +46,16 @@ type CvsRowsPushConstants struct {
 const CvsRowsPushConstantsSize = 112
 
 // CvsRowsGABinding says where the StorageBuffer GA binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
-var CvsRowsGABinding = shader.Resource{Name: "GA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}}}
+var CvsRowsGABinding = shader.Resource{Name: "GA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}}}
 
 // CvsRowsGBBinding says where the StorageBuffer GB binds on each selected target (Vulkan set 0 binding 1). Treat it as read-only.
-var CvsRowsGBBinding = shader.Resource{Name: "GB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}}}
+var CvsRowsGBBinding = shader.Resource{Name: "GB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}}}
 
 // CvsRowsGCBinding says where the StorageBuffer GC binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
-var CvsRowsGCBinding = shader.Resource{Name: "GC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}}}
+var CvsRowsGCBinding = shader.Resource{Name: "GC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}}}
 
 // CvsRowsGBiasBinding says where the StorageBuffer GBias binds on each selected target (Vulkan set 0 binding 3). Treat it as read-only.
-var CvsRowsGBiasBinding = shader.Resource{Name: "GBias", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}}}
+var CvsRowsGBiasBinding = shader.Resource{Name: "GBias", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}}}
 
 // CvsRowsBindings lists every resource of the shader in declaration order, with the stages that use each.
 var CvsRowsBindings = []shader.Resource{
@@ -69,36 +69,38 @@ var CvsRowsBindings = []shader.Resource{
 var CvsRowsReflectionJSON = genCvsRowsBlob0
 
 // CvsRowsPushConstantsBlock says how the push-constant block gp is delivered on each target.
-var CvsRowsPushConstantsBlock = shader.PushBlock{Name: "gp", Size: 112, Stages: shader.StagesCompute}
+var CvsRowsPushConstantsBlock = shader.PushBlock{Name: "gp", Size: 112, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.MSL: {Valid: true, Set: 0, Binding: 0}}}
 
 // CvsRowsGemmRowsKN is the compute entry point GemmRowsKN with its compiled code and interface.
 var CvsRowsGemmRowsKN = &shader.Entry{
-	Name:      "GemmRowsKN",
-	Stage:     shader.Compute,
-	Blobs:     [shader.NumTargets][]byte{shader.SPIRV: genCvsRowsBlob1},
-	Workgroup: [3]uint32{256, 1, 1},
+	Name:        "GemmRowsKN",
+	Stage:       shader.Compute,
+	Blobs:       [shader.NumTargets][]byte{shader.SPIRV: genCvsRowsBlob1, shader.MSL: genCvsRowsBlob2},
+	MSLFunction: "GemmRowsKN",
+	Workgroup:   [3]uint32{256, 1, 1},
 	Used: []shader.Resource{
-		{Name: "GA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}}},
-		{Name: "GB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}}},
-		{Name: "GC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}}},
-		{Name: "GBias", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}}},
+		{Name: "GA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}}},
+		{Name: "GB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}}},
+		{Name: "GC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}}},
+		{Name: "GBias", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}}},
 	},
-	Push: &shader.PushBlock{Name: "gp", Size: 112, Stages: shader.StagesCompute},
+	Push: &shader.PushBlock{Name: "gp", Size: 112, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.MSL: {Valid: true, Set: 0, Binding: 0}}},
 }
 
 // CvsRowsGemmRowsNK is the compute entry point GemmRowsNK with its compiled code and interface.
 var CvsRowsGemmRowsNK = &shader.Entry{
-	Name:      "GemmRowsNK",
-	Stage:     shader.Compute,
-	Blobs:     [shader.NumTargets][]byte{shader.SPIRV: genCvsRowsBlob2},
-	Workgroup: [3]uint32{256, 1, 1},
+	Name:        "GemmRowsNK",
+	Stage:       shader.Compute,
+	Blobs:       [shader.NumTargets][]byte{shader.SPIRV: genCvsRowsBlob3, shader.MSL: genCvsRowsBlob4},
+	MSLFunction: "GemmRowsNK",
+	Workgroup:   [3]uint32{256, 1, 1},
 	Used: []shader.Resource{
-		{Name: "GA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}}},
-		{Name: "GB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}}},
-		{Name: "GC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}}},
-		{Name: "GBias", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}}},
+		{Name: "GA", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}}},
+		{Name: "GB", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 1}, shader.MSL: {Valid: true, Set: 0, Binding: 2}}},
+		{Name: "GC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 3}}},
+		{Name: "GBias", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 4}}},
 	},
-	Push: &shader.PushBlock{Name: "gp", Size: 112, Stages: shader.StagesCompute},
+	Push: &shader.PushBlock{Name: "gp", Size: 112, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.MSL: {Valid: true, Set: 0, Binding: 0}}},
 }
 
 // CvsRowsGemmRowsKNLayout describes the resources, push constants, vertex input and specialization constants of GemmRowsKN for pipeline layouts.
@@ -106,12 +108,12 @@ var CvsRowsGemmRowsKNLayout = &pipeline.EntryLayout{
 	Name:  "GemmRowsKN",
 	Stage: shader.Compute,
 	Resources: []pipeline.Resource{
-		{Name: "GA", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, MetalIndex: pipeline.NoIndex},
-		{Name: "GB", Kind: shader.StorageBuffer, Set: 0, Binding: 1, Count: 1, Stages: shader.StagesCompute, MetalIndex: pipeline.NoIndex},
-		{Name: "GC", Kind: shader.StorageBuffer, Set: 0, Binding: 2, Count: 1, Stages: shader.StagesCompute, MetalIndex: pipeline.NoIndex},
-		{Name: "GBias", Kind: shader.StorageBuffer, Set: 0, Binding: 3, Count: 1, Stages: shader.StagesCompute, MetalIndex: pipeline.NoIndex},
+		{Name: "GA", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, MetalIndex: 1},
+		{Name: "GB", Kind: shader.StorageBuffer, Set: 0, Binding: 1, Count: 1, Stages: shader.StagesCompute, MetalIndex: 2},
+		{Name: "GC", Kind: shader.StorageBuffer, Set: 0, Binding: 2, Count: 1, Stages: shader.StagesCompute, MetalIndex: 3},
+		{Name: "GBias", Kind: shader.StorageBuffer, Set: 0, Binding: 3, Count: 1, Stages: shader.StagesCompute, MetalIndex: 4},
 	},
-	Push:      &pipeline.PushBlock{Name: "gp", Size: 112, Stages: shader.StagesCompute, MetalIndex: pipeline.NoIndex, Members: []pipeline.PushMember{{Offset: 0, Size: 4, Type: "UInt"}, {Offset: 4, Size: 4, Type: "UInt"}, {Offset: 8, Size: 4, Type: "UInt"}, {Offset: 12, Size: 4, Type: "UInt"}, {Offset: 16, Size: 4, Type: "UInt"}, {Offset: 20, Size: 4, Type: "UInt"}, {Offset: 24, Size: 4, Type: "Float"}, {Offset: 28, Size: 4, Type: "Float"}, {Offset: 32, Size: 4, Type: "UInt"}, {Offset: 36, Size: 4, Type: "UInt"}, {Offset: 40, Size: 4, Type: "UInt"}, {Offset: 44, Size: 4, Type: "UInt"}, {Offset: 48, Size: 4, Type: "UInt"}, {Offset: 52, Size: 4, Type: "UInt"}, {Offset: 56, Size: 4, Type: "UInt"}, {Offset: 60, Size: 4, Type: "UInt"}, {Offset: 64, Size: 4, Type: "UInt"}, {Offset: 68, Size: 4, Type: "UInt"}, {Offset: 72, Size: 4, Type: "UInt"}, {Offset: 76, Size: 4, Type: "UInt"}, {Offset: 80, Size: 4, Type: "UInt"}, {Offset: 84, Size: 4, Type: "Float"}, {Offset: 88, Size: 4, Type: "Float"}, {Offset: 92, Size: 4, Type: "UInt"}, {Offset: 96, Size: 4, Type: "UInt"}, {Offset: 100, Size: 4, Type: "UInt"}, {Offset: 104, Size: 4, Type: "UInt"}, {Offset: 108, Size: 4, Type: "UInt"}}},
+	Push:      &pipeline.PushBlock{Name: "gp", Size: 112, Stages: shader.StagesCompute, MetalIndex: 0, Members: []pipeline.PushMember{{Offset: 0, Size: 4, Type: "UInt"}, {Offset: 4, Size: 4, Type: "UInt"}, {Offset: 8, Size: 4, Type: "UInt"}, {Offset: 12, Size: 4, Type: "UInt"}, {Offset: 16, Size: 4, Type: "UInt"}, {Offset: 20, Size: 4, Type: "UInt"}, {Offset: 24, Size: 4, Type: "Float"}, {Offset: 28, Size: 4, Type: "Float"}, {Offset: 32, Size: 4, Type: "UInt"}, {Offset: 36, Size: 4, Type: "UInt"}, {Offset: 40, Size: 4, Type: "UInt"}, {Offset: 44, Size: 4, Type: "UInt"}, {Offset: 48, Size: 4, Type: "UInt"}, {Offset: 52, Size: 4, Type: "UInt"}, {Offset: 56, Size: 4, Type: "UInt"}, {Offset: 60, Size: 4, Type: "UInt"}, {Offset: 64, Size: 4, Type: "UInt"}, {Offset: 68, Size: 4, Type: "UInt"}, {Offset: 72, Size: 4, Type: "UInt"}, {Offset: 76, Size: 4, Type: "UInt"}, {Offset: 80, Size: 4, Type: "UInt"}, {Offset: 84, Size: 4, Type: "Float"}, {Offset: 88, Size: 4, Type: "Float"}, {Offset: 92, Size: 4, Type: "UInt"}, {Offset: 96, Size: 4, Type: "UInt"}, {Offset: 100, Size: 4, Type: "UInt"}, {Offset: 104, Size: 4, Type: "UInt"}, {Offset: 108, Size: 4, Type: "UInt"}}},
 	Workgroup: [3]uint32{256, 1, 1},
 }
 
@@ -120,12 +122,12 @@ var CvsRowsGemmRowsNKLayout = &pipeline.EntryLayout{
 	Name:  "GemmRowsNK",
 	Stage: shader.Compute,
 	Resources: []pipeline.Resource{
-		{Name: "GA", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, MetalIndex: pipeline.NoIndex},
-		{Name: "GB", Kind: shader.StorageBuffer, Set: 0, Binding: 1, Count: 1, Stages: shader.StagesCompute, MetalIndex: pipeline.NoIndex},
-		{Name: "GC", Kind: shader.StorageBuffer, Set: 0, Binding: 2, Count: 1, Stages: shader.StagesCompute, MetalIndex: pipeline.NoIndex},
-		{Name: "GBias", Kind: shader.StorageBuffer, Set: 0, Binding: 3, Count: 1, Stages: shader.StagesCompute, MetalIndex: pipeline.NoIndex},
+		{Name: "GA", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, MetalIndex: 1},
+		{Name: "GB", Kind: shader.StorageBuffer, Set: 0, Binding: 1, Count: 1, Stages: shader.StagesCompute, MetalIndex: 2},
+		{Name: "GC", Kind: shader.StorageBuffer, Set: 0, Binding: 2, Count: 1, Stages: shader.StagesCompute, MetalIndex: 3},
+		{Name: "GBias", Kind: shader.StorageBuffer, Set: 0, Binding: 3, Count: 1, Stages: shader.StagesCompute, MetalIndex: 4},
 	},
-	Push:      &pipeline.PushBlock{Name: "gp", Size: 112, Stages: shader.StagesCompute, MetalIndex: pipeline.NoIndex, Members: []pipeline.PushMember{{Offset: 0, Size: 4, Type: "UInt"}, {Offset: 4, Size: 4, Type: "UInt"}, {Offset: 8, Size: 4, Type: "UInt"}, {Offset: 12, Size: 4, Type: "UInt"}, {Offset: 16, Size: 4, Type: "UInt"}, {Offset: 20, Size: 4, Type: "UInt"}, {Offset: 24, Size: 4, Type: "Float"}, {Offset: 28, Size: 4, Type: "Float"}, {Offset: 32, Size: 4, Type: "UInt"}, {Offset: 36, Size: 4, Type: "UInt"}, {Offset: 40, Size: 4, Type: "UInt"}, {Offset: 44, Size: 4, Type: "UInt"}, {Offset: 48, Size: 4, Type: "UInt"}, {Offset: 52, Size: 4, Type: "UInt"}, {Offset: 56, Size: 4, Type: "UInt"}, {Offset: 60, Size: 4, Type: "UInt"}, {Offset: 64, Size: 4, Type: "UInt"}, {Offset: 68, Size: 4, Type: "UInt"}, {Offset: 72, Size: 4, Type: "UInt"}, {Offset: 76, Size: 4, Type: "UInt"}, {Offset: 80, Size: 4, Type: "UInt"}, {Offset: 84, Size: 4, Type: "Float"}, {Offset: 88, Size: 4, Type: "Float"}, {Offset: 92, Size: 4, Type: "UInt"}, {Offset: 96, Size: 4, Type: "UInt"}, {Offset: 100, Size: 4, Type: "UInt"}, {Offset: 104, Size: 4, Type: "UInt"}, {Offset: 108, Size: 4, Type: "UInt"}}},
+	Push:      &pipeline.PushBlock{Name: "gp", Size: 112, Stages: shader.StagesCompute, MetalIndex: 0, Members: []pipeline.PushMember{{Offset: 0, Size: 4, Type: "UInt"}, {Offset: 4, Size: 4, Type: "UInt"}, {Offset: 8, Size: 4, Type: "UInt"}, {Offset: 12, Size: 4, Type: "UInt"}, {Offset: 16, Size: 4, Type: "UInt"}, {Offset: 20, Size: 4, Type: "UInt"}, {Offset: 24, Size: 4, Type: "Float"}, {Offset: 28, Size: 4, Type: "Float"}, {Offset: 32, Size: 4, Type: "UInt"}, {Offset: 36, Size: 4, Type: "UInt"}, {Offset: 40, Size: 4, Type: "UInt"}, {Offset: 44, Size: 4, Type: "UInt"}, {Offset: 48, Size: 4, Type: "UInt"}, {Offset: 52, Size: 4, Type: "UInt"}, {Offset: 56, Size: 4, Type: "UInt"}, {Offset: 60, Size: 4, Type: "UInt"}, {Offset: 64, Size: 4, Type: "UInt"}, {Offset: 68, Size: 4, Type: "UInt"}, {Offset: 72, Size: 4, Type: "UInt"}, {Offset: 76, Size: 4, Type: "UInt"}, {Offset: 80, Size: 4, Type: "UInt"}, {Offset: 84, Size: 4, Type: "Float"}, {Offset: 88, Size: 4, Type: "Float"}, {Offset: 92, Size: 4, Type: "UInt"}, {Offset: 96, Size: 4, Type: "UInt"}, {Offset: 100, Size: 4, Type: "UInt"}, {Offset: 104, Size: 4, Type: "UInt"}, {Offset: 108, Size: 4, Type: "UInt"}}},
 	Workgroup: [3]uint32{256, 1, 1},
 }
 
@@ -135,5 +137,11 @@ var genCvsRowsBlob0 []byte
 //go:embed cvs_rows_GemmRowsKN.spv
 var genCvsRowsBlob1 []byte
 
-//go:embed cvs_rows_GemmRowsNK.spv
+//go:embed cvs_rows_GemmRowsKN.metal
 var genCvsRowsBlob2 []byte
+
+//go:embed cvs_rows_GemmRowsNK.spv
+var genCvsRowsBlob3 []byte
+
+//go:embed cvs_rows_GemmRowsNK.metal
+var genCvsRowsBlob4 []byte

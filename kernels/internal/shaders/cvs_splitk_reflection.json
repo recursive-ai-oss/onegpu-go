@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "source": "cvs_splitk.hlsl",
-  "targets": ["SpirV"],
+  "targets": ["SpirV", "Msl"],
   "resources": [
     {
       "name": "GA",
@@ -15,6 +15,11 @@
           "target": "SpirV",
           "set": 0,
           "binding": 0
+        },
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 1
         }
       ]
     },
@@ -30,6 +35,11 @@
           "target": "SpirV",
           "set": 0,
           "binding": 1
+        },
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 2
         }
       ]
     },
@@ -45,6 +55,11 @@
           "target": "SpirV",
           "set": 0,
           "binding": 2
+        },
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 3
         }
       ]
     }
@@ -53,7 +68,13 @@
     {
       "name": "gp",
       "stages": ["Compute"],
-      "slots": [],
+      "slots": [
+        {
+          "target": "Msl",
+          "set": 0,
+          "binding": 0
+        }
+      ],
       "layout": {
         "kind": "Struct",
         "size": 112,

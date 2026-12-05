@@ -46,13 +46,13 @@ type CvsSplitsumPushConstants struct {
 const CvsSplitsumPushConstantsSize = 112
 
 // CvsSplitsumGSBinding says where the StorageBuffer GS binds on each selected target (Vulkan set 0 binding 0). Treat it as read-only.
-var CvsSplitsumGSBinding = shader.Resource{Name: "GS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}}}
+var CvsSplitsumGSBinding = shader.Resource{Name: "GS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}}}
 
 // CvsSplitsumGCBinding says where the StorageBuffer GC binds on each selected target (Vulkan set 0 binding 2). Treat it as read-only.
-var CvsSplitsumGCBinding = shader.Resource{Name: "GC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}}}
+var CvsSplitsumGCBinding = shader.Resource{Name: "GC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 2}}}
 
 // CvsSplitsumGBiasBinding says where the StorageBuffer GBias binds on each selected target (Vulkan set 0 binding 3). Treat it as read-only.
-var CvsSplitsumGBiasBinding = shader.Resource{Name: "GBias", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}}}
+var CvsSplitsumGBiasBinding = shader.Resource{Name: "GBias", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 3}}}
 
 // CvsSplitsumBindings lists every resource of the shader in declaration order, with the stages that use each.
 var CvsSplitsumBindings = []shader.Resource{
@@ -65,20 +65,21 @@ var CvsSplitsumBindings = []shader.Resource{
 var CvsSplitsumReflectionJSON = genCvsSplitsumBlob0
 
 // CvsSplitsumPushConstantsBlock says how the push-constant block gp is delivered on each target.
-var CvsSplitsumPushConstantsBlock = shader.PushBlock{Name: "gp", Size: 112, Stages: shader.StagesCompute}
+var CvsSplitsumPushConstantsBlock = shader.PushBlock{Name: "gp", Size: 112, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.MSL: {Valid: true, Set: 0, Binding: 0}}}
 
 // CvsSplitsumGemmSplitSum is the compute entry point GemmSplitSum with its compiled code and interface.
 var CvsSplitsumGemmSplitSum = &shader.Entry{
-	Name:      "GemmSplitSum",
-	Stage:     shader.Compute,
-	Blobs:     [shader.NumTargets][]byte{shader.SPIRV: genCvsSplitsumBlob1},
-	Workgroup: [3]uint32{256, 1, 1},
+	Name:        "GemmSplitSum",
+	Stage:       shader.Compute,
+	Blobs:       [shader.NumTargets][]byte{shader.SPIRV: genCvsSplitsumBlob1, shader.MSL: genCvsSplitsumBlob2},
+	MSLFunction: "GemmSplitSum",
+	Workgroup:   [3]uint32{256, 1, 1},
 	Used: []shader.Resource{
-		{Name: "GS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}}},
-		{Name: "GC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}}},
-		{Name: "GBias", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}}},
+		{Name: "GS", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 0}, shader.MSL: {Valid: true, Set: 0, Binding: 1}}},
+		{Name: "GC", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 2}, shader.MSL: {Valid: true, Set: 0, Binding: 2}}},
+		{Name: "GBias", Kind: shader.StorageBuffer, Count: 1, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.SPIRV: {Valid: true, Set: 0, Binding: 3}, shader.MSL: {Valid: true, Set: 0, Binding: 3}}},
 	},
-	Push: &shader.PushBlock{Name: "gp", Size: 112, Stages: shader.StagesCompute},
+	Push: &shader.PushBlock{Name: "gp", Size: 112, Stages: shader.StagesCompute, Slots: [shader.NumTargets]shader.Slot{shader.MSL: {Valid: true, Set: 0, Binding: 0}}},
 }
 
 // CvsSplitsumGemmSplitSumLayout describes the resources, push constants, vertex input and specialization constants of GemmSplitSum for pipeline layouts.
@@ -86,11 +87,11 @@ var CvsSplitsumGemmSplitSumLayout = &pipeline.EntryLayout{
 	Name:  "GemmSplitSum",
 	Stage: shader.Compute,
 	Resources: []pipeline.Resource{
-		{Name: "GS", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, MetalIndex: pipeline.NoIndex},
-		{Name: "GC", Kind: shader.StorageBuffer, Set: 0, Binding: 2, Count: 1, Stages: shader.StagesCompute, MetalIndex: pipeline.NoIndex},
-		{Name: "GBias", Kind: shader.StorageBuffer, Set: 0, Binding: 3, Count: 1, Stages: shader.StagesCompute, MetalIndex: pipeline.NoIndex},
+		{Name: "GS", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, MetalIndex: 1},
+		{Name: "GC", Kind: shader.StorageBuffer, Set: 0, Binding: 2, Count: 1, Stages: shader.StagesCompute, MetalIndex: 2},
+		{Name: "GBias", Kind: shader.StorageBuffer, Set: 0, Binding: 3, Count: 1, Stages: shader.StagesCompute, MetalIndex: 3},
 	},
-	Push:      &pipeline.PushBlock{Name: "gp", Size: 112, Stages: shader.StagesCompute, MetalIndex: pipeline.NoIndex, Members: []pipeline.PushMember{{Offset: 0, Size: 4, Type: "UInt"}, {Offset: 4, Size: 4, Type: "UInt"}, {Offset: 8, Size: 4, Type: "UInt"}, {Offset: 12, Size: 4, Type: "UInt"}, {Offset: 16, Size: 4, Type: "UInt"}, {Offset: 20, Size: 4, Type: "UInt"}, {Offset: 24, Size: 4, Type: "Float"}, {Offset: 28, Size: 4, Type: "Float"}, {Offset: 32, Size: 4, Type: "UInt"}, {Offset: 36, Size: 4, Type: "UInt"}, {Offset: 40, Size: 4, Type: "UInt"}, {Offset: 44, Size: 4, Type: "UInt"}, {Offset: 48, Size: 4, Type: "UInt"}, {Offset: 52, Size: 4, Type: "UInt"}, {Offset: 56, Size: 4, Type: "UInt"}, {Offset: 60, Size: 4, Type: "UInt"}, {Offset: 64, Size: 4, Type: "UInt"}, {Offset: 68, Size: 4, Type: "UInt"}, {Offset: 72, Size: 4, Type: "UInt"}, {Offset: 76, Size: 4, Type: "UInt"}, {Offset: 80, Size: 4, Type: "UInt"}, {Offset: 84, Size: 4, Type: "Float"}, {Offset: 88, Size: 4, Type: "Float"}, {Offset: 92, Size: 4, Type: "UInt"}, {Offset: 96, Size: 4, Type: "UInt"}, {Offset: 100, Size: 4, Type: "UInt"}, {Offset: 104, Size: 4, Type: "UInt"}, {Offset: 108, Size: 4, Type: "UInt"}}},
+	Push:      &pipeline.PushBlock{Name: "gp", Size: 112, Stages: shader.StagesCompute, MetalIndex: 0, Members: []pipeline.PushMember{{Offset: 0, Size: 4, Type: "UInt"}, {Offset: 4, Size: 4, Type: "UInt"}, {Offset: 8, Size: 4, Type: "UInt"}, {Offset: 12, Size: 4, Type: "UInt"}, {Offset: 16, Size: 4, Type: "UInt"}, {Offset: 20, Size: 4, Type: "UInt"}, {Offset: 24, Size: 4, Type: "Float"}, {Offset: 28, Size: 4, Type: "Float"}, {Offset: 32, Size: 4, Type: "UInt"}, {Offset: 36, Size: 4, Type: "UInt"}, {Offset: 40, Size: 4, Type: "UInt"}, {Offset: 44, Size: 4, Type: "UInt"}, {Offset: 48, Size: 4, Type: "UInt"}, {Offset: 52, Size: 4, Type: "UInt"}, {Offset: 56, Size: 4, Type: "UInt"}, {Offset: 60, Size: 4, Type: "UInt"}, {Offset: 64, Size: 4, Type: "UInt"}, {Offset: 68, Size: 4, Type: "UInt"}, {Offset: 72, Size: 4, Type: "UInt"}, {Offset: 76, Size: 4, Type: "UInt"}, {Offset: 80, Size: 4, Type: "UInt"}, {Offset: 84, Size: 4, Type: "Float"}, {Offset: 88, Size: 4, Type: "Float"}, {Offset: 92, Size: 4, Type: "UInt"}, {Offset: 96, Size: 4, Type: "UInt"}, {Offset: 100, Size: 4, Type: "UInt"}, {Offset: 104, Size: 4, Type: "UInt"}, {Offset: 108, Size: 4, Type: "UInt"}}},
 	Workgroup: [3]uint32{256, 1, 1},
 }
 
@@ -99,13 +100,13 @@ var CvsSplitsumPipeline = &pipeline.Layout{
 	Entries: []*pipeline.EntryLayout{CvsSplitsumGemmSplitSumLayout},
 	Groups: []pipeline.Group{
 		{Set: 0, Resources: []pipeline.Resource{
-			{Name: "GS", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, MetalIndex: pipeline.NoIndex},
-			{Name: "GC", Kind: shader.StorageBuffer, Set: 0, Binding: 2, Count: 1, Stages: shader.StagesCompute, MetalIndex: pipeline.NoIndex},
-			{Name: "GBias", Kind: shader.StorageBuffer, Set: 0, Binding: 3, Count: 1, Stages: shader.StagesCompute, MetalIndex: pipeline.NoIndex},
+			{Name: "GS", Kind: shader.StorageBuffer, Set: 0, Binding: 0, Count: 1, Stages: shader.StagesCompute, MetalIndex: 1},
+			{Name: "GC", Kind: shader.StorageBuffer, Set: 0, Binding: 2, Count: 1, Stages: shader.StagesCompute, MetalIndex: 2},
+			{Name: "GBias", Kind: shader.StorageBuffer, Set: 0, Binding: 3, Count: 1, Stages: shader.StagesCompute, MetalIndex: 3},
 		}},
 	},
 	Push: []pipeline.PushBlock{
-		{Name: "gp", Size: 112, Stages: shader.StagesCompute, MetalIndex: pipeline.NoIndex, Members: []pipeline.PushMember{{Offset: 0, Size: 4, Type: "UInt"}, {Offset: 4, Size: 4, Type: "UInt"}, {Offset: 8, Size: 4, Type: "UInt"}, {Offset: 12, Size: 4, Type: "UInt"}, {Offset: 16, Size: 4, Type: "UInt"}, {Offset: 20, Size: 4, Type: "UInt"}, {Offset: 24, Size: 4, Type: "Float"}, {Offset: 28, Size: 4, Type: "Float"}, {Offset: 32, Size: 4, Type: "UInt"}, {Offset: 36, Size: 4, Type: "UInt"}, {Offset: 40, Size: 4, Type: "UInt"}, {Offset: 44, Size: 4, Type: "UInt"}, {Offset: 48, Size: 4, Type: "UInt"}, {Offset: 52, Size: 4, Type: "UInt"}, {Offset: 56, Size: 4, Type: "UInt"}, {Offset: 60, Size: 4, Type: "UInt"}, {Offset: 64, Size: 4, Type: "UInt"}, {Offset: 68, Size: 4, Type: "UInt"}, {Offset: 72, Size: 4, Type: "UInt"}, {Offset: 76, Size: 4, Type: "UInt"}, {Offset: 80, Size: 4, Type: "UInt"}, {Offset: 84, Size: 4, Type: "Float"}, {Offset: 88, Size: 4, Type: "Float"}, {Offset: 92, Size: 4, Type: "UInt"}, {Offset: 96, Size: 4, Type: "UInt"}, {Offset: 100, Size: 4, Type: "UInt"}, {Offset: 104, Size: 4, Type: "UInt"}, {Offset: 108, Size: 4, Type: "UInt"}}},
+		{Name: "gp", Size: 112, Stages: shader.StagesCompute, MetalIndex: 0, Members: []pipeline.PushMember{{Offset: 0, Size: 4, Type: "UInt"}, {Offset: 4, Size: 4, Type: "UInt"}, {Offset: 8, Size: 4, Type: "UInt"}, {Offset: 12, Size: 4, Type: "UInt"}, {Offset: 16, Size: 4, Type: "UInt"}, {Offset: 20, Size: 4, Type: "UInt"}, {Offset: 24, Size: 4, Type: "Float"}, {Offset: 28, Size: 4, Type: "Float"}, {Offset: 32, Size: 4, Type: "UInt"}, {Offset: 36, Size: 4, Type: "UInt"}, {Offset: 40, Size: 4, Type: "UInt"}, {Offset: 44, Size: 4, Type: "UInt"}, {Offset: 48, Size: 4, Type: "UInt"}, {Offset: 52, Size: 4, Type: "UInt"}, {Offset: 56, Size: 4, Type: "UInt"}, {Offset: 60, Size: 4, Type: "UInt"}, {Offset: 64, Size: 4, Type: "UInt"}, {Offset: 68, Size: 4, Type: "UInt"}, {Offset: 72, Size: 4, Type: "UInt"}, {Offset: 76, Size: 4, Type: "UInt"}, {Offset: 80, Size: 4, Type: "UInt"}, {Offset: 84, Size: 4, Type: "Float"}, {Offset: 88, Size: 4, Type: "Float"}, {Offset: 92, Size: 4, Type: "UInt"}, {Offset: 96, Size: 4, Type: "UInt"}, {Offset: 100, Size: 4, Type: "UInt"}, {Offset: 104, Size: 4, Type: "UInt"}, {Offset: 108, Size: 4, Type: "UInt"}}},
 	},
 }
 
@@ -114,3 +115,6 @@ var genCvsSplitsumBlob0 []byte
 
 //go:embed cvs_splitsum_GemmSplitSum.spv
 var genCvsSplitsumBlob1 []byte
+
+//go:embed cvs_splitsum_GemmSplitSum.metal
+var genCvsSplitsumBlob2 []byte

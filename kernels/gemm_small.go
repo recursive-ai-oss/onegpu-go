@@ -7,7 +7,7 @@ import (
 	"recursiveai.org/go/onegpu/kernels/internal/shaders"
 )
 
-// Small products on Vulkan: a grid of 64 x 64 tiles that is too small for a large GPU gets its k cut into ranges, and a
+// Small products: on Vulkan a grid of 64 x 64 tiles that is too small for a large GPU gets its k cut into ranges, and on Vulkan and Metal a
 // float32 product of at most four rows streams B through a kernel of its own. Both are chosen from the shape alone and
 // serve Fast and Deterministic mode alike, because each fixes the order in which an element's terms are added: a chain in
 // increasing k per range or slice, and the range or slice sums added in index order. No atomics, no subgroup arithmetic.
@@ -66,9 +66,11 @@ const (
 // smallSteps returns the steps of a split or few-rows product, with ok false when the product runs on the tile kernel.
 // push is the tile kernel's block for q; the steps take their own copy.
 func (g *Gemm) smallSteps(name string, q GemmProblem, whole bool, push []byte, lda, ldb, ldc int, a, b, c, bias *onegpu.Buffer) (steps []step, ok bool, err error) {
-	if g.e.dev.Backend() != "vulkan" || g.coop != nil || q.K < 1 || !whole {
+	backend := g.e.dev.Backend()
+	if (backend != "vulkan" && backend != "metal") || q.K < 1 || !whole {
 		return nil, false, nil
 	}
+	// Metal runs the few-rows kernels only: its larger products stay on the simdgroup-matrix tile.
 	if g.elem == Float32 && !q.TransposeA && q.M <= rowsMaxM {
 		cols := 16
 		entry := shaders.CvsRowsGemmRowsKN
@@ -95,6 +97,9 @@ func (g *Gemm) smallSteps(name string, q GemmProblem, whole bool, push []byte, l
 		pushSetWord(pb, pushTilesN, uint32(tilesN))
 		pushSetWord(pb, pushSplit, uint32(cols)) // the KN kernel's columns per workgroup; the NK kernel ignores it
 		return []step{{entry: entry, bufs: [8]*onegpu.Buffer{a, b, c, bias}, push: pb, gx: gx, gy: gy}}, true, nil
+	}
+	if backend != "vulkan" || g.coop != nil {
+		return nil, false, nil
 	}
 	ranges, length := splitRanges(q.M, q.N, q.K, q.Batch)
 	if ranges < 2 {

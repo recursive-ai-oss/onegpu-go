@@ -6,4 +6,4 @@ package shaders
 //go:generate go run recursiveai.org/go/oneshader/cmd/oneshader gen -layout-checks test -pkg shaders -targets spirv,msl -16bit -I . coop_*.hlsl
 //go:generate go run recursiveai.org/go/oneshader/cmd/oneshader gen -layout-checks test -pkg shaders -targets spirv,msl -16bit -I . coopm_*.hlsl
 //go:generate go run recursiveai.org/go/oneshader/cmd/oneshader gen -layout-checks test -pkg shaders -targets spirv -16bit -I . cvk_*.hlsl
-//go:generate go run recursiveai.org/go/oneshader/cmd/oneshader gen -layout-checks test -pkg shaders -targets spirv -I . cvs_*.hlsl
+//go:generate go run recursiveai.org/go/oneshader/cmd/oneshader gen -layout-checks test -pkg shaders -targets spirv,msl -I . cvs_*.hlsl
