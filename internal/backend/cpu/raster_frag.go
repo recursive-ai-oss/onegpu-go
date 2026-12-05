@@ -200,7 +200,9 @@ func (w *fragWorker) shadeQuad(p *prim, qx, qy int32, cov *[4]uint8) {
 		for lane := 0; lane < 4; lane++ {
 			px, py := int64(qx)+int64(lane&1), int64(qy)+int64(lane>>1)
 			gx, gy := px*subOne+sx*(subOne/16), py*subOne+sy*(subOne/16)
-			w.fillInputs(p, lane, gx, gy, u)
+			if pl.ps != nil { // a depth-only pipeline has no pixel shader to feed
+				w.fillInputs(p, lane, gx, gy, u)
+			}
 			if pl.perSample {
 				mask[lane] = cov[lane] & (1 << uint(u))
 			} else {
