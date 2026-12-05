@@ -77,9 +77,8 @@ const (
 // [Texture.Level] returns the whole of a subresource.
 type TextureRegion = driver.TextureRegion
 
-// TextureDesc describes a texture for [Device.NewTexture]. Depth, Layers, Mips and SampleCount default to 1 when zero
-// (Mips 0 is one level, not a full chain: ask for [FullMipCount] levels); Width, Height, Format and Usage must be given.
-// [Texture2D] and friends fill the counts in. [Texture.Desc] returns the description with the defaults applied.
+// TextureDesc describes a texture for [Device.NewTexture]. Every count must be given: use [Texture2D] and friends to
+// get a description with the counts at 1.
 //
 // The rules: Width and Height are at least 1 and at most Capabilities().MaxTextureSize (1-D textures have Height 1);
 // a 3-D texture's Width, Height and Depth are at most MaxTextureSize3D and its Layers is 1; a cube texture has Width
@@ -234,7 +233,6 @@ func (d *Device) NewTexture(desc TextureDesc) (*Texture, error) {
 		return nil, err
 	}
 	defer d.leave()
-	desc.Depth, desc.Layers, desc.Mips, desc.SampleCount = max(desc.Depth, 1), max(desc.Layers, 1), max(desc.Mips, 1), max(desc.SampleCount, 1)
 	if err := d.checkTextureDesc(op, desc); err != nil {
 		return nil, err
 	}

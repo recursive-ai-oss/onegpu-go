@@ -36,19 +36,12 @@ func TestOpenSelection(t *testing.T) {
 		t.Fatalf("env backend: %v", err)
 	}
 	t.Setenv("ONEGPU_BACKEND", "nonsense")
-	var ue *onegpu.UnsupportedError
-	if _, err := onegpu.Open(context.Background()); !errors.As(err, &ue) || ue.Capability != onegpu.CapabilityBackend || !strings.Contains(err.Error(), "nonsense") {
-		t.Fatalf("an unknown ONEGPU_BACKEND must be an error naming it: %v", err)
-	}
-	if _, err := onegpu.Adapters(context.Background()); !errors.Is(err, onegpu.ErrUnsupported) {
-		t.Fatalf("Adapters with an unknown ONEGPU_BACKEND: %v", err)
-	}
-	// An explicit WithBackend wins over the variable.
-	if d3, err := onegpu.Open(context.Background(), onegpu.WithBackend(onegpu.BackendCPU)); err != nil {
-		t.Fatalf("WithBackend over a bad variable: %v", err)
+	if d3, err := onegpu.Open(context.Background()); err != nil {
+		t.Fatalf("unknown env backend falls back to the platform choice: %v", err)
 	} else {
 		_ = d3.Close()
 	}
+	var ue *onegpu.UnsupportedError
 	t.Setenv("ONEGPU_BACKEND", "")
 	if _, err := onegpu.Open(context.Background(), onegpu.WithBackend("cpu"), onegpu.WithAdapterName("no such adapter")); !errors.As(err, &ue) || ue.Capability != "Adapter" {
 		t.Fatalf("no match: %v", err)
@@ -427,14 +420,12 @@ func TestSelected(t *testing.T) {
 	if name, err := onegpu.Selected(); name != "d3d12" || (err == nil) != (runtime.GOOS == "windows" && runtime.GOARCH == "amd64") {
 		t.Fatalf("ONEGPU_BACKEND=d3d12: %q %v", name, err)
 	}
-	// An unrecognised value is an error that names it.
+	// An unrecognised value leaves the platform's choice.
 	t.Setenv("ONEGPU_BACKEND", "opengl")
-	if name, err := onegpu.Selected(); name != "" || err == nil || !strings.Contains(err.Error(), "opengl") {
-		t.Fatalf("ONEGPU_BACKEND=opengl: %q %v", name, err)
-	}
+	name, _ := onegpu.Selected()
 	t.Setenv("ONEGPU_BACKEND", "")
-	if name, _ := onegpu.Selected(); name == "opengl" || name == "" {
-		t.Fatalf("unset: %q", name)
+	if again, _ := onegpu.Selected(); again != name || name == "opengl" || name == "" {
+		t.Fatalf("unrecognised value: %q, unset: %q", name, again)
 	}
 }
 

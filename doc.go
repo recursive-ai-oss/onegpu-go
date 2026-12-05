@@ -99,7 +99,7 @@
 //
 // # Environment
 //
-//	ONEGPU_BACKEND                cpu, vulkan, metal, d3d12 or webgpu (any case); unset: the platform's choice; anything else is an error from [Open], [Adapters] and [Selected]
+//	ONEGPU_BACKEND                cpu, vulkan, metal, d3d12 or webgpu (any case); unset or anything else: the platform's choice
 //	ONEGPU_ADAPTER                adapter whose name contains the text (any case), or whose kind is software, discrete or integrated; wins over [WithAdapterName], [WithAdapterKind] and [WithAdapterFunc]
 //	ONEGPU_VALIDATION             1 or true turns the platform's validation layer on, as [WithValidation] does
 //	ONEGPU_VALIDATION_OPTIONAL    1 or true lets [WithRequireValidation] fall back to no layer when it is not installed

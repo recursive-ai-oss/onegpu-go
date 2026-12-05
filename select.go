@@ -124,20 +124,16 @@ func chooseBackend(c *config) (driver.Backend, error) {
 	return b, nil
 }
 
-// envBackend reads ONEGPU_BACKEND: empty when unset, else one of the known backends in lower case. Any other value is
-// an [*UnsupportedError] naming it, so a typo is not mistaken for the platform's choice.
+// envBackend reads ONEGPU_BACKEND: one of the known backends in lower case, or empty when it is unset or names none of
+// them, which leaves the platform's choice.
 func envBackend() (Backend, error) {
-	raw := os.Getenv("ONEGPU_BACKEND")
-	if raw == "" {
-		return "", nil
-	}
-	env := Backend(asciiLower(raw))
+	env := Backend(asciiLower(os.Getenv("ONEGPU_BACKEND")))
 	for _, k := range knownBackends {
 		if env == k {
 			return k, nil
 		}
 	}
-	return "", &UnsupportedError{Capability: CapabilityBackend, Detail: "expected ONEGPU_BACKEND to be cpu, vulkan, metal, d3d12 or webgpu; actual " + strconv.Quote(raw)}
+	return "", nil
 }
 
 // lookupBackend returns the named backend when it is built in and available.
@@ -250,8 +246,7 @@ func Adapters(ctx context.Context, backends ...Backend) ([]AdapterInfo, error) {
 // Apple systems, Direct3D 12 then Vulkan on Windows, WebGPU in a browser), else [BackendCPU]. The error is nil when that
 // backend can be used and otherwise says why not (no loader, no driver). Open falls back to the CPU backend when the
 // platform's choice is unavailable or has no adapter; Selected reports the choice itself, so a program can tell its
-// users why it runs on the CPU. An ONEGPU_BACKEND value that names no backend is an [*UnsupportedError] naming it
-// (Capability [CapabilityBackend]) with an empty Backend; [Open] and [Adapters] return the same error.
+// users why it runs on the CPU. An ONEGPU_BACKEND value that names no backend is ignored, as if unset.
 func Selected() (Backend, error) {
 	env, err := envBackend()
 	if err != nil {
