@@ -82,23 +82,25 @@ func BenchmarkSpeedAttention(b *testing.B) {
 		{"cross-1-query", 1, 1, 1500, 64, false},
 	} {
 		for _, elem := range []kernels.Type{kernels.Float32, kernels.Float16} {
-			b.Run(fmt.Sprintf("%s-%v", s.name, elem), func(b *testing.B) {
-				d := benchDevice(b)
-				const h = 12
-				q, k := s.bt*h*s.q*s.d, s.bt*h*s.k*s.d
-				qb, kb, vb, ob := noiseBuf(b, d, elem, q, 1), noiseBuf(b, d, elem, k, 2), noiseBuf(b, d, elem, k, 3), zeroBuf(b, d, elem.Size()*q)
-				fam, err := kernels.NewAttention(d)
-				if err != nil {
-					b.Fatal(err)
-				}
-				defer fam.Close()
-				p := kernels.AttentionProblem{Batch: s.bt, Heads: h, QLen: s.q, KLen: s.k, HeadDim: s.d, Causal: s.causal}
-				b.Logf("variant %s / %s", fam.Variant(), fam.FloatVariant())
-				flops := 4 * float64(s.bt*h) * float64(s.q) * float64(s.k) * float64(s.d)
-				timeRuns(b, d, flops, func(enc *onegpu.Encoder) error {
-					return fam.Encode(enc, p, kernels.AttentionOperands{Type: elem, Q: qb, K: kb, V: vb, O: ob}, kernels.Fast)
+			for _, forced := range []kernels.AttentionVariant{kernels.AttentionAuto, kernels.AttentionRows} {
+				b.Run(fmt.Sprintf("%s-%v-v%d", s.name, elem, forced), func(b *testing.B) {
+					d := benchDevice(b)
+					const h = 12
+					q, k := s.bt*h*s.q*s.d, s.bt*h*s.k*s.d
+					qb, kb, vb, ob := noiseBuf(b, d, elem, q, 1), noiseBuf(b, d, elem, k, 2), noiseBuf(b, d, elem, k, 3), zeroBuf(b, d, elem.Size()*q)
+					fam, err := kernels.NewAttention(d, kernels.WithAttentionVariant(forced))
+					if err != nil {
+						b.Fatal(err)
+					}
+					defer fam.Close()
+					p := kernels.AttentionProblem{Batch: s.bt, Heads: h, QLen: s.q, KLen: s.k, HeadDim: s.d, Causal: s.causal}
+					b.Logf("variant %s / %s", fam.Variant(), fam.FloatVariant())
+					flops := 4 * float64(s.bt*h) * float64(s.q) * float64(s.k) * float64(s.d)
+					timeRuns(b, d, flops, func(enc *onegpu.Encoder) error {
+						return fam.Encode(enc, p, kernels.AttentionOperands{Type: elem, Q: qb, K: kb, V: vb, O: ob}, kernels.Fast)
+					})
 				})
-			})
+			}
 		}
 	}
 }

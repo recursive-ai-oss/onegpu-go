@@ -36,7 +36,7 @@ const (
 	// hardware (two passes over the keys, 16 x 16 x 16 matrices; on Metal the shader compiler lowers each to 2 x 2
 	// simdgroup matrices); float32 and wider heads keep "rows". A device
 	// without 32-wide subgroups, full subgroups and 16-bit matrices refuses it with an [*onegpu.UnsupportedError].
-	// It takes outputs whose offset and strides are even; others run on "rows". Unlike the scalar kernels it multiplies a hidden key's V by a zero weight, so NaN or infinity there reaches
+	// It takes outputs whose offset and strides are even, and at least 16 queries; others run on "rows". Unlike the scalar kernels it multiplies a hidden key's V by a zero weight, so NaN or infinity there reaches
 	// every row of its workgroup.
 	AttentionCooperative
 )
@@ -152,6 +152,8 @@ type Attention struct {
 	e     *engine
 	pairs bool
 	coop  bool
+	// simd: Apple matrix kernels are allowed (not forced onto the scalar variants).
+	simd  bool
 	own   *onegpu.Buffer
 	ownLn int
 	old   []*onegpu.Buffer
@@ -168,6 +170,7 @@ func NewAttention(dev *onegpu.Device, opts ...Option) (*Attention, error) {
 	a := &Attention{e: e}
 	c := e.caps.Compute
 	shuffle := c.SubgroupOps&driver.SubgroupShuffle != 0 && c.SubgroupMinSize >= 2 && !e.cfg.noSubgroups
+	a.simd = !e.cfg.noMatrixHW && (e.cfg.attnVariant == AttentionAuto || e.cfg.attnVariant == AttentionCooperative)
 	switch e.cfg.attnVariant {
 	case AttentionPairs:
 		if !shuffle {
@@ -221,7 +224,8 @@ func attnCoopDevice(backend onegpu.Backend, c driver.ComputeCapabilities, t driv
 }
 
 // Variant names the kernel float16 tensors run: "rows", "pairs" or "cooperative-matrix". [Auto] picks the matrix
-// kernel for float16 and bfloat16 where the device runs it, otherwise "pairs" on Apple GPUs and "rows" elsewhere.
+// kernel for float16 and bfloat16 where the device runs it (Vulkan: 16 x 16 x 16 matrices; Metal: simdgroup matrices,
+// with a direct-load form for head dimensions 32 and 64), otherwise "pairs" on Apple GPUs and "rows" elsewhere.
 func (a *Attention) Variant() string {
 	if a.coop {
 		return "cooperative-matrix"
@@ -232,8 +236,13 @@ func (a *Attention) Variant() string {
 	return "rows"
 }
 
-// FloatVariant names the kernel float32 tensors run: "rows" or "pairs".
+// FloatVariant names the kernel float32 tensors run: "rows", "pairs", or "cooperative-matrix" on Apple GPUs with
+// simdgroup matrices, where head dimensions 32 and 64 with at least 16 queries and 16 keys take the matrix kernel and
+// other shapes the "pairs" kernel.
 func (a *Attention) FloatVariant() string {
+	if a.e.dev.Backend() == "metal" && !a.e.cfg.noMatrixHW && attnCoopDevice("metal", a.e.caps.Compute, driver.ScalarF32) {
+		return "cooperative-matrix"
+	}
 	if a.pairs {
 		return "pairs"
 	}
@@ -545,10 +554,12 @@ func (a *Attention) Encode(enc *onegpu.Encoder, p AttentionProblem, ops Attentio
 	}
 	rowsPer = 64
 	// Apple GPUs run float32 and float16 tensors on the direct-load matrix kernel when every fragment can be read in bounds.
-	simdOK := a.e.dev.Backend() == "metal" && !a.e.cfg.noMatrixHW && (ops.Type == Float32 || ops.Type == Float16) &&
+	simdOK := a.e.dev.Backend() == "metal" && a.simd && (ops.Type == Float32 || ops.Type == Float16) &&
 		(p.HeadDim == 32 || p.HeadDim == 64) && p.QLen >= 16 && p.KLen >= 16 && attnCoopDevice("metal", a.e.caps.Compute, driver.ScalarF32) &&
 		(ops.Type == Float32 || (lo.Offset|lo.BatchStride|lo.HeadStride|lo.RowStride)&1 == 0)
-	if simdOK || a.coop && ops.Type != Float32 && p.HeadDim <= MaxAttentionMatrixHeadDim && (lo.Offset|lo.BatchStride|lo.HeadStride|lo.RowStride)&1 == 0 && attnCoopDevice(a.e.dev.Backend(), a.e.caps.Compute, scalarOf(ops.Type)) {
+	// The matrix kernels multiply a hidden key's V by a zero weight, so a NaN there reaches rows that cannot see that
+	// key; under one tile of rows the scalar kernels cost the same and keep hidden keys out of the product.
+	if simdOK || a.coop && p.QLen >= 16 && ops.Type != Float32 && p.HeadDim <= MaxAttentionMatrixHeadDim && (lo.Offset|lo.BatchStride|lo.HeadStride|lo.RowStride)&1 == 0 && attnCoopDevice(a.e.dev.Backend(), a.e.caps.Compute, scalarOf(ops.Type)) {
 		// entry is the outer variable: a new one here would leave the pairs or rows kernel running with this block's grid.
 		var coopRows int64
 		entry, coopRows = attnCoop[ops.Type == BFloat16][min(pd, 2)], 64
