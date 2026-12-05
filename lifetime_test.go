@@ -234,6 +234,15 @@ func TestLifetimeCloseAfterSubmitTextureSampler(t *testing.T) {
 	}
 }
 
+// lcColorSrc passes vertex colors through; unlike rdColorSrc it writes no point size, which Metal refuses in a
+// triangle pipeline.
+const lcColorSrc = `
+struct VSIn { [[vk::location(0)]] float3 pos : POSITION; [[vk::location(1)]] float4 color : COLOR0; };
+struct VSOut { float4 pos : SV_Position; [[vk::location(0)]] float4 color : COLOR0; };
+VSOut vs(VSIn i) { VSOut o; o.pos = float4(i.pos, 1.0); o.color = i.color; return o; }
+float4 ps([[vk::location(0)]] float4 color : COLOR0) : SV_Target { return color; }
+`
+
 // A graphics pipeline (with the layout and modules it made for itself), a vertex buffer and a render target can be
 // closed right after Submit; the pending read of the target still gets the picture.
 func TestLifetimeCloseAfterSubmitRender(t *testing.T) {
@@ -241,7 +250,7 @@ func TestLifetimeCloseAfterSubmitRender(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			lcEach(t, func(t *testing.T, d *onegpu.Device) {
 				ctx := context.Background()
-				vs, ps := rdShader(t, rdColorSrc, "vs", oneshader.StageVertex), rdShader(t, rdColorSrc, "ps", oneshader.StagePixel)
+				vs, ps := rdShader(t, lcColorSrc, "vs", oneshader.StageVertex), rdShader(t, lcColorSrc, "ps", oneshader.StagePixel)
 				pl, err := d.NewRenderPipeline(vs, ps, []onegpu.ColorTarget{{Format: onegpu.FormatRgba8Unorm}})
 				must(t, err)
 				defer pl.Close()

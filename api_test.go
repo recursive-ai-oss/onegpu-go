@@ -204,9 +204,11 @@ func deviceCloseConcurrent(t *testing.T, backend onegpu.Backend) {
 		if err := d.WaitIdle(ctx); !errors.Is(err, onegpu.ErrMisuse) {
 			t.Fatalf("a call after Close: %v", err)
 		}
-		// Objects still open when the device closes are reported as leaks; this test leaves some open on purpose.
+		// Objects still open when the device closes are reported as leaks, each backend in its own words ("leaked
+		// objects" from Vulkan's layers, "leaked at device close" from the Metal and D3D12 backends); this test leaves
+		// some open on purpose.
 		for _, m := range d.TakeValidationMessages() {
-			if !strings.Contains(m, "leaked objects") && !strings.HasPrefix(m, "Vk") && !strings.Contains(m, "VUID-vkDestroyDevice-device-05137") {
+			if !strings.Contains(m, "leaked objects") && !strings.HasPrefix(m, "WARNING: leaked at device close: buffer") && !strings.HasPrefix(m, "Vk") && !strings.Contains(m, "VUID-vkDestroyDevice-device-05137") {
 				t.Fatalf("validation message: %s", m)
 			}
 		}
