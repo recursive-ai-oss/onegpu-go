@@ -18,38 +18,48 @@ var (
 	ErrUnsupported = errors.New("onegpu: unsupported")
 	// ErrLimit: a device limit was exceeded (matched together with ErrUnsupported by an [*UnsupportedError] whose Limit is true).
 	ErrLimit = errors.New("onegpu: limit exceeded")
-	// ErrMisuse: the call is wrong for the object's state or usage: a closed device or buffer, an object of another device, a buffer without the needed usage.
+	// ErrMisuse: the call is wrong for the object's state or usage: a closed device or buffer, an object of another
+	// device, a buffer without the needed usage. The same arguments could succeed at another time or on another object.
+	// An argument that is wrong whatever the state (a range past the end of a buffer, a zero size) is [ErrInvalid].
 	ErrMisuse = errors.New("onegpu: misuse")
+	// ErrInvalid: an argument has the wrong shape or value whatever the state of the objects: a range outside its
+	// buffer, a wrong length, a bad option value. Typed form: [*ShapeError]; the standard library's [io/fs.ErrInvalid]
+	// is the same idea.
+	ErrInvalid = errors.New("onegpu: invalid argument")
 	// ErrDeviceLost: the device is lost. Typed form: [*DeviceLostError].
 	ErrDeviceLost = errors.New("onegpu: device lost")
 	// ErrOutOfMemory: the platform or host has no memory left. Typed form: [*OutOfMemoryError].
 	ErrOutOfMemory = errors.New("onegpu: out of memory")
 	// ErrCommandFailed: the platform ended a submission with an error that does not lose the device. Typed form: [*CommandFailedError].
 	ErrCommandFailed = errors.New("onegpu: command failed")
+	// ErrSurfaceLost: the window's drawing surface is gone. Typed form: [*SurfaceLostError].
+	ErrSurfaceLost = errors.New("onegpu: surface lost")
+	// ErrFrameSkipped is what [Swapchain.Acquire] returns when there is no frame to draw: the surface has no drawable
+	// area right now (a minimized window) or no backbuffer became free within the acquire timeout. Skip the frame and
+	// try again. It is a normal outcome, not a failure, and does not match [ErrGPU].
+	ErrFrameSkipped = errors.New("onegpu: frame skipped")
 )
 
 // UnsupportedError says a capability is missing or a limit is exceeded.
 type UnsupportedError struct {
-	// Capability names what is missing or exceeded ("Adapter", "MaxBufferBytes"); never empty.
-	Capability string
-	// Expected is what the call needed and Actual what the device has, as text; either may be empty.
-	Expected, Actual string
-	// Limit is true when a numeric device limit was exceeded; the error then also matches [ErrLimit].
-	Limit bool
+	// Capability names what is missing or exceeded; never empty. The values are the Capability constants.
+	Capability Capability
+	// Limit is true when a numeric device limit was exceeded; Need and Have are then the requested and the supported
+	// value, and the error also matches [ErrLimit]. Without Limit they are zero.
+	Limit      bool
+	Need, Have uint64
+	// Detail says the rest in words, as "expected <what the call needed>; actual <what the device has>". It may be empty.
+	Detail string
 }
 
 // Error implements error.
 func (e *UnsupportedError) Error() string {
-	s := "onegpu: unsupported: " + e.Capability
-	if e.Expected != "" || e.Actual != "" {
-		s += fmt.Sprintf(" (expected %s, actual %s)", orNone(e.Expected), orNone(e.Actual))
+	s := "onegpu: unsupported: " + string(e.Capability)
+	if e.Limit {
+		s += fmt.Sprintf(" (need %d, have %d)", e.Need, e.Have)
 	}
-	return s
-}
-
-func orNone(s string) string {
-	if s == "" {
-		return "none"
+	if e.Detail != "" {
+		s += ": " + e.Detail
 	}
 	return s
 }
@@ -71,8 +81,8 @@ func (e *ShapeError) Error() string {
 	return "onegpu: " + e.Op + ": " + e.Arg + ": " + e.Msg
 }
 
-// Is matches [ErrGPU].
-func (e *ShapeError) Is(target error) bool { return target == ErrGPU }
+// Is matches [ErrGPU] and [ErrInvalid].
+func (e *ShapeError) Is(target error) bool { return target == ErrGPU || target == ErrInvalid }
 
 // Error is the library's plain error: a message and an optional cause. It is the type for a failure that has no more
 // specific typed error. It matches [ErrGPU]; Unwrap returns the cause, which Error does not repeat.
@@ -116,9 +126,11 @@ const (
 
 // DeviceLostError describes a lost device. Every call on a lost device returns the same *DeviceLostError.
 type DeviceLostError struct {
-	Reason    LostReason
-	Operation string // the call that saw the loss; may be empty
-	Message   string
+	Reason LostReason
+	Op     string // the call that saw the loss; may be empty
+	Msg    string
+	// Err is the platform's own error when a failing call reported the loss, else nil.
+	Err error
 }
 
 // Error implements error.
@@ -127,14 +139,17 @@ func (e *DeviceLostError) Error() string {
 	b.WriteString("onegpu: device lost (")
 	b.WriteString(e.Reason.String())
 	b.WriteByte(')')
-	if e.Operation != "" {
-		b.WriteString(" in " + e.Operation)
+	if e.Op != "" {
+		b.WriteString(" in " + e.Op)
 	}
-	if e.Message != "" {
-		b.WriteString(": " + e.Message)
+	if e.Msg != "" {
+		b.WriteString(": " + e.Msg)
 	}
 	return b.String()
 }
+
+// Unwrap returns the platform error behind the loss, nil when there is none.
+func (e *DeviceLostError) Unwrap() error { return e.Err }
 
 // Is matches [ErrDeviceLost].
 func (e *DeviceLostError) Is(target error) bool { return target == ErrGPU || target == ErrDeviceLost }
@@ -184,13 +199,18 @@ func (c CommandFailure) String() string {
 type CommandFailedError struct {
 	Reason       CommandFailure
 	PlatformCode int64 // the platform's own error code, 0 when it has none
-	Message      string
+	Msg          string
+	// Err is the backend's error, nil when there is none.
+	Err error
 }
 
 // Error implements error.
 func (e *CommandFailedError) Error() string {
-	return fmt.Sprintf("onegpu: command failed (%s, platform code %d): %s", e.Reason, e.PlatformCode, e.Message)
+	return fmt.Sprintf("onegpu: command failed (%s, platform code %d): %s", e.Reason, e.PlatformCode, e.Msg)
 }
+
+// Unwrap returns the backend's error, nil when there is none.
+func (e *CommandFailedError) Unwrap() error { return e.Err }
 
 // Is matches [ErrCommandFailed].
 func (e *CommandFailedError) Is(target error) bool {

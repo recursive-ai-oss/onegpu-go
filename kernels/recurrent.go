@@ -10,20 +10,20 @@ import (
 // RecurrentCell is the kind of recurrent layer.
 type RecurrentCell uint8
 
-// The cells. Gate order in W, R and B is the operator's: i, o, f, c for LSTM and z, r, h for GRU.
+// The cells. Gate order in W, R and B is the operator's: i, o, f, c for CellLSTM and z, r, h for CellGRU.
 const (
-	RNN RecurrentCell = iota
-	GRU
-	LSTM
+	CellRNN RecurrentCell = iota
+	CellGRU
+	CellLSTM
 )
 
 func (c RecurrentCell) String() string {
 	switch c {
-	case RNN:
+	case CellRNN:
 		return "RNN"
-	case GRU:
+	case CellGRU:
 		return "GRU"
-	case LSTM:
+	case CellLSTM:
 		return "LSTM"
 	}
 	return "RecurrentCell(invalid)"
@@ -32,9 +32,9 @@ func (c RecurrentCell) String() string {
 // Gates returns the number of gates: 1, 3 or 4.
 func (c RecurrentCell) Gates() int {
 	switch c {
-	case GRU:
+	case CellGRU:
 		return 3
-	case LSTM:
+	case CellLSTM:
 		return 4
 	}
 	return 1
@@ -43,16 +43,16 @@ func (c RecurrentCell) Gates() int {
 // RecurrentDirection is the direction a layer runs.
 type RecurrentDirection uint8
 
-// The directions. Bidirectional uses the forward activations for direction 0 and the reverse ones for direction 1.
+// The directions. DirectionBidirectional uses the forward activations for direction 0 and the reverse ones for direction 1.
 const (
-	Forward RecurrentDirection = iota
-	Reverse
-	Bidirectional
+	DirectionForward RecurrentDirection = iota
+	DirectionReverse
+	DirectionBidirectional
 )
 
-// Directions returns 2 for [Bidirectional], else 1.
+// Directions returns 2 for [DirectionBidirectional], else 1.
 func (d RecurrentDirection) Directions() int {
-	if d == Bidirectional {
+	if d == DirectionBidirectional {
 		return 2
 	}
 	return 1
@@ -93,7 +93,7 @@ var (
 // DefaultActivations returns the operator's default activations of a cell: Sigmoid, Tanh, Tanh for LSTM and GRU,
 // Tanh for RNN (three entries, the unused ones Tanh).
 func DefaultActivations(c RecurrentCell) []RecurrentActivation {
-	if c == RNN {
+	if c == CellRNN {
 		return []RecurrentActivation{TanhActivation, TanhActivation, TanhActivation}
 	}
 	return []RecurrentActivation{SigmoidActivation, TanhActivation, TanhActivation}
@@ -232,7 +232,7 @@ func (r *Recurrent) scratch(cur **onegpu.Buffer, curLen *int, n int, label strin
 		return *cur, nil
 	}
 	n = max(n, *curLen*2, 4)
-	b, err := r.e.dev.CreateBuffer(onegpu.BufferDesc{Size: uint64(n) * 4, Usage: onegpu.DefaultComputeUsage, Label: label})
+	b, err := r.e.dev.NewBuffer(onegpu.BufferDesc{Size: uint64(n) * 4, Usage: onegpu.DefaultComputeUsage, Label: label})
 	if err != nil {
 		return nil, err
 	}
@@ -268,10 +268,10 @@ func packActivations(fwd, rev []RecurrentActivation) (kinds uint32, alpha, beta 
 // nothing except, for Seq 0, the writes of Y_h and Y_c (the initial states or zeros).
 func (r *Recurrent) Encode(enc *onegpu.Encoder, p RecurrentProblem, ops RecurrentOperands) error {
 	name := p.Cell.String()
-	if p.Cell > LSTM {
+	if p.Cell > CellLSTM {
 		return shapeErr("Recurrent", "Cell", "unknown cell")
 	}
-	if p.Direction > Bidirectional {
+	if p.Direction > DirectionBidirectional {
 		return shapeErr(name, "Direction", "unknown direction")
 	}
 	if p.Seq < 0 || p.Batch < 0 {
@@ -289,13 +289,13 @@ func (r *Recurrent) Encode(enc *onegpu.Encoder, p RecurrentProblem, ops Recurren
 	if p.MaxLength < 0 {
 		return shapeErr(name, "MaxLength", "must not be negative")
 	}
-	if p.InputForget && p.Cell != LSTM {
+	if p.InputForget && p.Cell != CellLSTM {
 		return shapeErr(name, "InputForget", "exists only for an LSTM")
 	}
-	if p.LinearBeforeReset && p.Cell != GRU {
+	if p.LinearBeforeReset && p.Cell != CellGRU {
 		return shapeErr(name, "LinearBeforeReset", "exists only for a GRU")
 	}
-	if p.Cell != LSTM {
+	if p.Cell != CellLSTM {
 		if ops.P.Buffer != nil {
 			return shapeErr(name, "P", "peepholes exist only for an LSTM")
 		}
@@ -434,7 +434,7 @@ func (r *Recurrent) Encode(enc *onegpu.Encoder, p RecurrentProblem, ops Recurren
 		st = Span{b, Float32, 0}
 	}
 	if r.dummy == nil {
-		if r.dummy, err = r.e.dev.CreateBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.DefaultComputeUsage, Label: "recurrent.unused"}); err != nil {
+		if r.dummy, err = r.e.dev.NewBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.DefaultComputeUsage, Label: "recurrent.unused"}); err != nil {
 			return err
 		}
 	}
@@ -502,10 +502,10 @@ func (r *Recurrent) Encode(enc *onegpu.Encoder, p RecurrentProblem, ops Recurren
 		flags |= 128
 	}
 	flags |= elemCode(et) << 8
-	if p.Direction == Bidirectional {
+	if p.Direction == DirectionBidirectional {
 		flags |= 1024
 	}
-	if p.Direction == Reverse {
+	if p.Direction == DirectionReverse {
 		flags |= 2048
 	}
 	kinds, al, be := packActivations(fwd, rev)
@@ -554,7 +554,7 @@ func (r *Recurrent) Encode(enc *onegpu.Encoder, p RecurrentProblem, ops Recurren
 		return step{entry: shaders.RcStepRcStep, bufs: bufs, push: w.b, gx: gx, gy: gy}, nil
 	}
 	for s := 0; s < steps; s++ {
-		if p.Cell == GRU && !p.LinearBeforeReset {
+		if p.Cell == CellGRU && !p.LinearBeforeReset {
 			s1, err := stepPush(s, 1, 2)
 			if err != nil {
 				return err
@@ -589,10 +589,10 @@ func (r *Recurrent) Encode(enc *onegpu.Encoder, p RecurrentProblem, ops Recurren
 		if p.BatchFirst {
 			f |= 2
 		}
-		if p.Direction == Bidirectional {
+		if p.Direction == DirectionBidirectional {
 			f |= 4
 		}
-		if p.Direction == Reverse {
+		if p.Direction == DirectionReverse {
 			f |= 8
 		}
 		var w pushWriter

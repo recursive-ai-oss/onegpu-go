@@ -20,11 +20,11 @@ func floatBytes(v ...float32) []byte {
 }
 
 func storage(d *onegpu.Device, data []byte) *onegpu.Buffer {
-	b, err := d.CreateBuffer(onegpu.BufferDesc{Size: uint64(len(data)), Usage: onegpu.DefaultComputeUsage})
+	b, err := d.NewBuffer(onegpu.BufferDesc{Size: uint64(len(data)), Usage: onegpu.DefaultComputeUsage})
 	if err != nil {
 		panic(err)
 	}
-	if err := d.WriteBuffer(b, 0, data); err != nil {
+	if err := d.WriteBuffer(context.Background(), b, 0, data); err != nil {
 		panic(err)
 	}
 	return b
@@ -58,7 +58,7 @@ func ExampleGemm() {
 	if err != nil {
 		panic(err)
 	}
-	if err := dev.Submit(enc); err != nil {
+	if err := dev.Submit(context.Background(), enc); err != nil {
 		panic(err)
 	}
 	out := make([]byte, 16)
@@ -112,7 +112,7 @@ func ExampleGather_Axis() {
 	if err != nil {
 		panic(err)
 	}
-	_ = dev.Submit(enc)
+	_ = dev.Submit(context.Background(), enc)
 
 	raw := make([]byte, 3*2*4)
 	_ = dev.ReadBuffer(ctx, out, 0, raw)
@@ -121,7 +121,7 @@ func ExampleGather_Axis() {
 	}
 	var ie *kernels.IndexError
 	if errors.As(st.Err(ctx), &ie) {
-		fmt.Println(ie.Operation, "position", ie.Position)
+		fmt.Println(ie.Op, "position", ie.Position)
 	}
 	// Output:
 	// 30 31
@@ -146,14 +146,14 @@ func ExampleConv_Encode() {
 	defer c.Close()
 
 	p := kernels.NewConvProblem(1, 1, 3, 3, 1, 2, 2)
-	p.Activation = kernels.Activation{Op: kernels.Relu}
+	p.Activation = kernels.Activation{Op: kernels.UnaryRelu}
 	b := kernels.Span{Buffer: bias, Type: kernels.Float32}
 	enc, _ := dev.NewEncoder()
 	if err := c.Encode(enc, p, kernels.ConvArgs{X: kernels.Span{Buffer: x, Type: kernels.Float32}, W: kernels.Span{Buffer: w, Type: kernels.Float32},
 		Y: kernels.Span{Buffer: y, Type: kernels.Float32}, Bias: &b}); err != nil {
 		panic(err)
 	}
-	_ = dev.Submit(enc)
+	_ = dev.Submit(context.Background(), enc)
 	raw := make([]byte, 16)
 	_ = dev.ReadBuffer(ctx, y, 0, raw)
 	for i := 0; i < 4; i++ {
@@ -199,7 +199,7 @@ func ExampleAttention() {
 	if err := att.Encode(enc, p, kernels.AttentionOperands{Type: kernels.Float32, Q: q, K: k, V: v, O: o}, kernels.Fast); err != nil {
 		panic(err)
 	}
-	if err := dev.Submit(enc); err != nil {
+	if err := dev.Submit(context.Background(), enc); err != nil {
 		panic(err)
 	}
 	out := make([]byte, 16)
@@ -231,11 +231,11 @@ func ExampleRecurrent() {
 	}
 	defer rnn.Close()
 	enc, _ := dev.NewEncoder()
-	p := kernels.RecurrentProblem{Cell: kernels.RNN, Seq: 1, Batch: 1, Input: 1, Hid: 1}
+	p := kernels.RecurrentProblem{Cell: kernels.CellRNN, Seq: 1, Batch: 1, Input: 1, Hid: 1}
 	if err := rnn.Encode(enc, p, ops); err != nil {
 		panic(err)
 	}
-	if err := dev.Submit(enc); err != nil {
+	if err := dev.Submit(context.Background(), enc); err != nil {
 		panic(err)
 	}
 	out := make([]byte, 4)

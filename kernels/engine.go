@@ -224,7 +224,7 @@ func (e *engine) buf(op, arg string, b *onegpu.Buffer, t Type) (int, error) {
 	if b.Device() != e.dev {
 		return 0, shapeErr(op, arg, "buffer belongs to another device")
 	}
-	if b.Usage()&onegpu.UsageStorage == 0 {
+	if b.Usage()&onegpu.BufferStorage == 0 {
 		return 0, &onegpu.MisuseError{Op: op, Msg: arg + " was not created with UsageStorage"}
 	}
 	sz := uint64(t.Size())
@@ -232,7 +232,7 @@ func (e *engine) buf(op, arg string, b *onegpu.Buffer, t Type) (int, error) {
 		return 0, shapeErr(op, arg, "a buffer of "+t.String()+" elements must end on a 32-bit word boundary (see PaddedLength): it holds "+itoa(int(b.Size()))+" bytes")
 	}
 	if lim := e.caps.Compute.MaxStorageBufferBindingBytes; lim != 0 && b.Size() > lim {
-		return 0, &onegpu.UnsupportedError{Capability: "MaxStorageBufferBindingBytes", Expected: itoa(int(min(b.Size(), math.MaxInt))), Actual: itoa(int(lim)), Limit: true}
+		return 0, &onegpu.UnsupportedError{Capability: onegpu.CapabilityMaxStorageBufferBindingBytes, Need: uint64(int(min(b.Size(), math.MaxInt))), Have: uint64(int(lim)), Limit: true}
 	}
 	return int(min(b.Size()/sz, 1<<31-1)), nil
 }

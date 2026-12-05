@@ -104,11 +104,11 @@ func (w *tuWindow) destroy() { w.do(func() { tuDestroy.Call(w.hwnd) }) }
 // is refused and a destroyed window is a surface-lost error.
 func TestD3D12SwapchainHiddenWindow(t *testing.T) {
 	d := dxOpen(t)
-	if _, err := d.CreateSwapchain(onegpu.SurfaceFromWin32(onegpu.Win32Window{HInstance: 1, HWND: 0x78}), onegpu.SwapchainDesc{Width: 8, Height: 8}); err == nil {
+	if _, err := d.NewSwapchain(onegpu.SurfaceFromWin32(onegpu.Win32Window{HInstance: 1, HWND: 0x78}), onegpu.SwapchainDesc{Width: 8, Height: 8}); err == nil {
 		t.Fatal("a handle that names no window was accepted")
 	}
 	win := tuNewWindow(t, 64, 48)
-	sc, err := d.CreateSwapchain(onegpu.SurfaceFromWin32(onegpu.Win32Window{HInstance: win.hinst, HWND: win.hwnd}),
+	sc, err := d.NewSwapchain(onegpu.SurfaceFromWin32(onegpu.Win32Window{HInstance: win.hinst, HWND: win.hwnd}),
 		onegpu.SwapchainDesc{Width: 64, Height: 48, Extra: onegpu.TextureCopySrc})
 	if err != nil {
 		if errors.Is(err, onegpu.ErrUnsupported) {
@@ -119,9 +119,9 @@ func TestD3D12SwapchainHiddenWindow(t *testing.T) {
 	defer sc.Close()
 	frame := func(color [4]float64, w, h uint32) {
 		t.Helper()
-		tex, st, err := sc.Acquire()
-		if err != nil || st != onegpu.AcquireReady {
-			t.Fatalf("acquire: %v %v", st, err)
+		tex, err := sc.Acquire(context.Background())
+		if err != nil {
+			t.Fatalf("acquire: %v", err)
 		}
 		if tex.Width() != w || tex.Height() != h {
 			t.Fatalf("backbuffer is %dx%d, want %dx%d", tex.Width(), tex.Height(), w, h)
@@ -133,7 +133,7 @@ func TestD3D12SwapchainHiddenWindow(t *testing.T) {
 		if err := enc.ClearTexture(tex, 0, 0, color); err != nil {
 			t.Fatal(err)
 		}
-		if err := d.Submit(enc); err != nil {
+		if err := d.Submit(context.Background(), enc); err != nil {
 			t.Fatal(err)
 		}
 		got := make([]byte, tex.LevelBytes(0))
@@ -160,8 +160,8 @@ func TestD3D12SwapchainHiddenWindow(t *testing.T) {
 	// AcquireContext: a done context is refused and a live one acquires, including the rebuild after a resize.
 	done, cancelDone := context.WithCancel(context.Background())
 	cancelDone()
-	if _, _, err := sc.AcquireContext(done); !errors.Is(err, context.Canceled) {
-		t.Fatalf("AcquireContext with a done context: %v", err)
+	if _, err := sc.Acquire(done); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Acquire with a done context: %v", err)
 	}
 	win.resize(80, 60)
 	if err := sc.Resize(80, 60); err != nil {
@@ -169,14 +169,14 @@ func TestD3D12SwapchainHiddenWindow(t *testing.T) {
 	}
 	live, cancelLive := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancelLive()
-	if tex, st, err := sc.AcquireContext(live); err != nil || st != onegpu.AcquireReady || tex.Width() != 80 {
-		t.Fatalf("AcquireContext after a resize: %v %v", st, err)
+	if tex, err := sc.Acquire(live); err != nil || tex.Width() != 80 {
+		t.Fatalf("Acquire after a resize: %v", err)
 	}
 	if err := sc.Present(); err != nil {
 		t.Fatal(err)
 	}
 	win.destroy()
-	if _, _, err := sc.Acquire(); !errors.Is(err, onegpu.ErrSurfaceLost) {
+	if _, err := sc.Acquire(context.Background()); !errors.Is(err, onegpu.ErrSurfaceLost) {
 		t.Fatalf("acquire on a destroyed window: %v, want surface lost", err)
 	}
 }

@@ -39,7 +39,7 @@ func TestSurfaceLostError(t *testing.T) {
 // The CPU backend has no window system: a swapchain is an unsupported-capability error, not a panic.
 func TestSwapchainUnsupportedOnCPU(t *testing.T) {
 	d := rdDevice(t)
-	_, err := d.CreateSwapchain(onegpu.SurfaceFromX11(onegpu.X11Window{Display: 1, Window: 2}), onegpu.SwapchainDesc{Width: 8, Height: 8})
+	_, err := d.NewSwapchain(onegpu.SurfaceFromX11(onegpu.X11Window{Display: 1, Window: 2}), onegpu.SwapchainDesc{Width: 8, Height: 8})
 	var ue *onegpu.UnsupportedError
 	if !errors.As(err, &ue) || ue.Capability != "Surface" {
 		t.Fatalf("got %v, want unsupported Surface", err)

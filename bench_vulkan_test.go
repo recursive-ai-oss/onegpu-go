@@ -46,7 +46,7 @@ func BenchmarkVulkanDispatchOverhead(b *testing.B) {
 		_ = p.SetPushConstants(0, cvPush(64, 1))
 		_ = p.Dispatch(1, 1, 1)
 		_ = p.End()
-		if err := d.Submit(enc); err != nil {
+		if err := d.Submit(context.Background(), enc); err != nil {
 			b.Fatal(err)
 		}
 		if err := d.WaitIdle(ctx); err != nil {
@@ -81,7 +81,7 @@ func BenchmarkVulkanAdd1M(b *testing.B) {
 		_ = p.SetPushConstants(0, cvPush(n, 3))
 		_ = p.Dispatch(n/64, 1, 1)
 		_ = p.End()
-		if err := d.Submit(enc); err != nil {
+		if err := d.Submit(context.Background(), enc); err != nil {
 			b.Fatal(err)
 		}
 		if err := d.WaitIdle(context.Background()); err != nil {
@@ -115,7 +115,7 @@ func benchTexture1024(b *testing.B, read bool) {
 		data[i] = byte(i * 7)
 	}
 	r := tx.Level(0, 0)
-	if err := d.WriteTexture(tx, r, data); err != nil {
+	if err := d.WriteTexture(context.Background(), tx, r, data); err != nil {
 		b.Fatal(err)
 	}
 	got := make([]byte, len(data))
@@ -136,7 +136,7 @@ func benchTexture1024(b *testing.B, read bool) {
 				b.Fatal(err)
 			}
 		} else {
-			if err := d.WriteTexture(tx, r, data); err != nil {
+			if err := d.WriteTexture(context.Background(), tx, r, data); err != nil {
 				b.Fatal(err)
 			}
 			if err := d.WaitIdle(ctx); err != nil {

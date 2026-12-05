@@ -120,7 +120,7 @@ func (g *BindGroup) Close() error {
 // NewBindGroup binds buffers to every binding of one set of the layout.
 //
 // Entries may come in any order and must cover every binding of the set exactly once, each with as many ranges as the
-// binding's array has. A constant-buffer binding needs [UsageUniform] buffers and a storage binding [UsageStorage] ones.
+// binding's array has. A constant-buffer binding needs [BufferUniform] buffers and a storage binding [BufferStorage] ones.
 // Every range must lie inside its buffer and be aligned (see [BufferBinding]); a range bound to a storage buffer is at most the
 // device's MaxStorageBufferBindingBytes. A set index at or over the layout's SetCount, a missing or surplus entry, a
 // buffer without the needed usage or a misaligned or out-of-range range is an error ([*ShapeError], [*MisuseError] for
@@ -175,7 +175,7 @@ func (d *Device) NewBindGroup(layout *PipelineLayout, set uint32, entries ...Bin
 		if !ok {
 			return nil, &ShapeError{Op: op, Arg: "entries", Msg: fmt.Sprintf("binding %d of set %d has no entry", b.Binding, set)}
 		}
-		if b.Kind == BindSampledTexture || b.Kind == BindStorageTexture || b.Kind == BindSampler {
+		if b.Kind == BindingSampledTexture || b.Kind == BindingStorageTexture || b.Kind == BindingSampler {
 			res, de, err := d.resolveImageEntry(op, b, e)
 			if err != nil {
 				return nil, err
@@ -190,9 +190,9 @@ func (d *Device) NewBindGroup(layout *PipelineLayout, set uint32, entries ...Bin
 		if uint32(len(e.Buffers)) != b.Count {
 			return nil, &ShapeError{Op: op, Arg: "entries", Msg: fmt.Sprintf("binding %d is an array of %d; the entry has %d buffers", b.Binding, b.Count, len(e.Buffers))}
 		}
-		need, align, what := UsageStorage, uint64(c.StorageBufferOffsetAlignment), "storage"
-		if b.Kind == BindConstantBuffer {
-			need, align, what = UsageUniform, DynamicOffsetAlignment, "constant"
+		need, align, what := BufferStorage, uint64(c.StorageBufferOffsetAlignment), "storage"
+		if b.Kind == BindingConstantBuffer {
+			need, align, what = BufferUniform, DynamicOffsetAlignment, "constant"
 		}
 		if align == 0 {
 			align = 1
@@ -219,9 +219,9 @@ func (d *Device) NewBindGroup(layout *PipelineLayout, set uint32, entries ...Bin
 			if size > r.Buffer.size-r.Offset {
 				return nil, &ShapeError{Op: op, Arg: "size", Msg: fmt.Sprintf("range %d+%d is outside the buffer of %d bytes", r.Offset, size, r.Buffer.size)}
 			}
-			if b.Kind != BindConstantBuffer {
+			if b.Kind != BindingConstantBuffer {
 				if m := c.MaxStorageBufferBindingBytes; m != 0 && size > m {
-					return nil, &UnsupportedError{Capability: "MaxStorageBufferBindingBytes", Expected: u64s(size), Actual: u64s(m), Limit: true}
+					return nil, &UnsupportedError{Capability: CapabilityMaxStorageBufferBindingBytes, Need: size, Have: m, Limit: true}
 				}
 			}
 			res.ranges = append(res.ranges, BufferBinding{Buffer: r.Buffer, Offset: r.Offset, Size: size})
@@ -246,7 +246,7 @@ func (d *Device) resolveImageEntry(op string, b Binding, e BindEntry) (bindResol
 	if len(e.Buffers) != 0 {
 		return res, de, shape(fmt.Sprintf("binding %d is a %s; buffers cannot be bound to it", b.Binding, b.Kind))
 	}
-	if b.Kind == BindSampler {
+	if b.Kind == BindingSampler {
 		if len(e.Textures) != 0 {
 			return res, de, shape(fmt.Sprintf("binding %d is a sampler; textures cannot be bound to it", b.Binding))
 		}
@@ -275,7 +275,7 @@ func (d *Device) resolveImageEntry(op string, b Binding, e BindEntry) (bindResol
 		return res, de, shape(fmt.Sprintf("binding %d is an array of %d textures; the entry has %d", b.Binding, b.Count, len(e.Textures)))
 	}
 	need := TextureSampled
-	if b.Kind == BindStorageTexture {
+	if b.Kind == BindingStorageTexture {
 		need = TextureStorage
 	}
 	for _, tb := range e.Textures {
@@ -283,14 +283,14 @@ func (d *Device) resolveImageEntry(op string, b Binding, e BindEntry) (bindResol
 			return res, de, err
 		}
 		v := tb.View
-		if b.Kind == BindStorageTexture && v.MipCount == 0 {
+		if b.Kind == BindingStorageTexture && v.MipCount == 0 {
 			v.MipCount = 1
 		}
 		tv, err := tb.Texture.resolveView(op, v)
 		if err != nil {
 			return res, de, err
 		}
-		if b.Kind == BindStorageTexture && tv.MipCount != 1 {
+		if b.Kind == BindingStorageTexture && tv.MipCount != 1 {
 			return res, de, &ShapeError{Op: op, Arg: "view", Msg: "a storage view has one level"}
 		}
 		res.textures = append(res.textures, tb.Texture)

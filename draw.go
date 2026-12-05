@@ -62,7 +62,7 @@ func checkBindGroup(op string, d *Device, set uint32, g *BindGroup, dynamicOffse
 		return boundGroup{}, &ShapeError{Op: op, Arg: "set", Msg: fmt.Sprintf("the group was made for set %d, not %d", g.set, set)}
 	}
 	if max := d.caps.Compute.MaxBindGroups; max != 0 && set >= max {
-		return boundGroup{}, &UnsupportedError{Capability: "MaxBindGroups", Expected: u64s(uint64(set) + 1), Actual: u64s(uint64(max)), Limit: true}
+		return boundGroup{}, &UnsupportedError{Capability: CapabilityMaxBindGroups, Need: uint64(set) + 1, Have: uint64(max), Limit: true}
 	}
 	n := 0
 	for _, e := range g.entries {
@@ -133,7 +133,7 @@ func (p *RenderPass) SetPushConstants(offset uint32, data []byte) error {
 }
 
 // SetVertexBuffer binds size bytes of b from offset to a vertex buffer slot; size 0 means to the end of the buffer. b needs
-// [UsageVertex]; offset is a multiple of 4. Reads past the bound range read zeros.
+// [BufferVertex]; offset is a multiple of 4. Reads past the bound range read zeros.
 func (p *RenderPass) SetVertexBuffer(slot uint32, b *Buffer, offset, size uint64) error {
 	const op = "RenderPass.SetVertexBuffer"
 	if err := p.open(op); err != nil {
@@ -142,7 +142,7 @@ func (p *RenderPass) SetVertexBuffer(slot uint32, b *Buffer, offset, size uint64
 	if slot >= MaxVertexBuffers {
 		return &ShapeError{Op: op, Arg: "slot", Msg: fmt.Sprintf("%d is not below %d", slot, MaxVertexBuffers)}
 	}
-	if err := p.enc.dev.checkRange(op, b, offset, size, UsageVertex, "buffer"); err != nil {
+	if err := p.enc.dev.checkRange(op, b, offset, size, BufferVertex, "buffer"); err != nil {
 		return err
 	}
 	if offset%4 != 0 {
@@ -155,20 +155,20 @@ func (p *RenderPass) SetVertexBuffer(slot uint32, b *Buffer, offset, size uint64
 	return nil
 }
 
-// SetIndexBuffer binds size bytes of b from offset as the index buffer; size 0 means to the end. b needs [UsageIndex];
+// SetIndexBuffer binds size bytes of b from offset as the index buffer; size 0 means to the end. b needs [BufferIndex];
 // offset is a multiple of the index size (2 or 4 bytes).
 func (p *RenderPass) SetIndexBuffer(b *Buffer, format IndexFormat, offset, size uint64) error {
 	const op = "RenderPass.SetIndexBuffer"
 	if err := p.open(op); err != nil {
 		return err
 	}
-	if err := p.enc.dev.checkRange(op, b, offset, size, UsageIndex, "buffer"); err != nil {
+	if err := p.enc.dev.checkRange(op, b, offset, size, BufferIndex, "buffer"); err != nil {
 		return err
 	}
 	unit := uint64(2)
 	switch format {
-	case Index16:
-	case Index32:
+	case IndexUint16:
+	case IndexUint32:
 		unit = 4
 	default:
 		return &ShapeError{Op: op, Arg: "format", Msg: "is not an index format"}
@@ -323,7 +323,7 @@ func (p *RenderPass) DrawIndexed(indexCount, instanceCount, firstIndex uint32, b
 		return &ShapeError{Op: op, Arg: "count", Msg: "the index or instance range overflows 32 bits"}
 	}
 	unit := uint64(2)
-	if r.ib.format == Index32 {
+	if r.ib.format == IndexUint32 {
 		unit = 4
 	}
 	if (uint64(firstIndex)+uint64(indexCount))*unit > r.ib.size {
@@ -339,10 +339,10 @@ func (p *RenderPass) indirect(op string, indexed bool, buf *Buffer, offset uint6
 	if err != nil {
 		return err
 	}
-	size := uint64(driver.IndirectDrawSize)
+	size := uint64(driver.DrawIndirectArgsSize)
 	kind := driver.DrawIndirect
 	if indexed {
-		size, kind = driver.IndirectIndexedDrawSize, driver.DrawIndexedIndirect
+		size, kind = driver.DrawIndexedIndirectArgsSize, driver.DrawIndexedIndirect
 	}
 	if offset%4 != 0 {
 		return &ShapeError{Op: op, Arg: "offset", Msg: "must be a multiple of 4"}
@@ -361,7 +361,7 @@ func (p *RenderPass) indirect(op string, indexed bool, buf *Buffer, offset uint6
 	if drawCount > 1 {
 		span += uint64(drawCount-1) * uint64(stride)
 	}
-	if err := p.enc.dev.checkRange(op, buf, offset, span, UsageIndirect, "buffer"); err != nil {
+	if err := p.enc.dev.checkRange(op, buf, offset, span, BufferIndirect, "buffer"); err != nil {
 		return err
 	}
 	r.kind, r.indirect, r.indirectOff, r.drawCount, r.stride = kind, buf, offset, drawCount, stride
@@ -371,7 +371,7 @@ func (p *RenderPass) indirect(op string, indexed bool, buf *Buffer, offset uint6
 
 // DrawIndirect records drawCount draws whose vertex counts, instance counts and first vertices and instances are read when
 // the draw runs from 16-byte records (four little-endian 32-bit words: vertexCount, instanceCount, firstVertex,
-// firstInstance) starting at offset of buf, stride bytes apart (0 means tightly packed). buf needs [UsageIndirect]; offset
+// firstInstance) starting at offset of buf, stride bytes apart (0 means tightly packed). buf needs [BufferIndirect]; offset
 // is a multiple of 4. With Capabilities.MultiDrawIndirect several draws are one GPU command; without it the backend issues them one by one with the same result. A record with a
 // non-zero firstInstance needs Capabilities.IndirectFirstInstance; the library cannot check records, and on a device
 // without it the result is undefined. A record with a zero count draws nothing.

@@ -23,7 +23,7 @@ func BenchmarkBufferCreate(b *testing.B) {
 	d := openCPU(b)
 	b.ReportAllocs()
 	for b.Loop() {
-		buf, err := d.CreateBuffer(onegpu.BufferDesc{Size: 65536, Usage: onegpu.DefaultComputeUsage})
+		buf, err := d.NewBuffer(onegpu.BufferDesc{Size: 65536, Usage: onegpu.DefaultComputeUsage})
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -33,7 +33,7 @@ func BenchmarkBufferCreate(b *testing.B) {
 
 func benchTransfer(b *testing.B, size int, read bool) {
 	d := openCPU(b)
-	buf, err := d.CreateBuffer(onegpu.BufferDesc{Size: uint64(size), Usage: onegpu.DefaultComputeUsage})
+	buf, err := d.NewBuffer(onegpu.BufferDesc{Size: uint64(size), Usage: onegpu.DefaultComputeUsage})
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func benchTransfer(b *testing.B, size int, read bool) {
 	for i := range data {
 		data[i] = byte(i)
 	}
-	if err := d.WriteBuffer(buf, 0, data); err != nil { // correctness before timing: the bytes arrive
+	if err := d.WriteBuffer(context.Background(), buf, 0, data); err != nil { // correctness before timing: the bytes arrive
 		b.Fatal(err)
 	}
 	chk := make([]byte, size)
@@ -55,7 +55,7 @@ func benchTransfer(b *testing.B, size int, read bool) {
 		if read {
 			err = d.ReadBuffer(ctx, buf, 0, chk)
 		} else {
-			err = d.WriteBuffer(buf, 0, data)
+			err = d.WriteBuffer(context.Background(), buf, 0, data)
 		}
 		if err != nil {
 			b.Fatal(err)

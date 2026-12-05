@@ -65,7 +65,7 @@ func (c *ConvInteger) Encode(enc *onegpu.Encoder, p ConvProblem, a ConvIntegerAr
 	if err != nil {
 		return err
 	}
-	if p.Activation.Op != Identity {
+	if p.Activation.Op != UnaryIdentity {
 		return shapeErr(name, "problem", "an integer convolution takes no activation")
 	}
 	if !isByte(a.X.Type) || !isByte(a.W.Type) || a.Y.Type != Int32 {

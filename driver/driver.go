@@ -10,6 +10,14 @@
 // [Backend.Available], [Backend.Adapters] and [Backend.Open].
 //
 // Every method of [Backend], [Device] and [Pending] is safe for concurrent use. The package imports no unsafe.
+//
+// # Stability
+//
+// The types the root package re-exports as aliases or constants (formats, usages, descriptions, capabilities, the
+// enumerations, [UnsupportedError] and the values they hold) are part of onegpu's compatibility promise and change
+// only in a new major version. The backend interfaces ([Backend], [Device] and the optional device interfaces, [Register],
+// [Lookup], the [Command] family and the rest) are not: they change with the library's needs, and a backend written
+// outside this module is unsupported.
 package driver
 
 import (
@@ -26,23 +34,23 @@ type AdapterKind int
 
 // The adapter kinds, in enumeration order.
 const (
-	KindDiscrete AdapterKind = iota
-	KindIntegrated
-	KindVirtual
-	KindSoftware
-	KindOther
+	AdapterDiscrete AdapterKind = iota
+	AdapterIntegrated
+	AdapterVirtual
+	AdapterSoftware
+	AdapterOther
 )
 
 // String returns the lower-case name of the kind: "discrete", "integrated", "virtual", "software" or "other".
 func (k AdapterKind) String() string {
 	switch k {
-	case KindDiscrete:
+	case AdapterDiscrete:
 		return "discrete"
-	case KindIntegrated:
+	case AdapterIntegrated:
 		return "integrated"
-	case KindVirtual:
+	case AdapterVirtual:
 		return "virtual"
-	case KindSoftware:
+	case AdapterSoftware:
 		return "software"
 	}
 	return "other"
@@ -61,8 +69,8 @@ type AdapterInfo struct {
 	Index int
 }
 
-// Infinite as [OpenOptions.LostTimeout] means a wait for the GPU is never given up on.
-const Infinite = time.Duration(1<<63 - 1)
+// InfiniteTimeout as [OpenOptions.LostTimeout] means a wait for the GPU is never given up on.
+const InfiniteTimeout = time.Duration(1<<63 - 1)
 
 // OpenOptions are the validated options a backend opens a device with.
 type OpenOptions struct {
@@ -74,7 +82,7 @@ type OpenOptions struct {
 	// backend that cannot provide the layer carries on and says so in the messages it returns.
 	Validation, RequireValidation bool
 	// LostTimeout is how long a wait may see no submission finish before the device counts as lost with
-	// [LostNoProgress]; always positive ([Infinite] for no limit). Backends without a progress timer ignore it.
+	// [LostNoProgress]; always positive ([InfiniteTimeout] for no limit). Backends without a progress timer ignore it.
 	LostTimeout time.Duration
 	// OnLost is called at most once, on any goroutine, when the backend finds out asynchronously that the device is
 	// lost (a readback that was pending, a platform device-removed callback). Errors a call returns are reported
@@ -132,13 +140,13 @@ type BufferUsage uint32
 
 // Buffer usage bits.
 const (
-	UsageVertex BufferUsage = 1 << iota
-	UsageIndex
-	UsageUniform
-	UsageStorage
-	UsageCopySrc
-	UsageCopyDst
-	UsageIndirect
+	BufferVertex BufferUsage = 1 << iota
+	BufferIndex
+	BufferUniform
+	BufferStorage
+	BufferCopySrc
+	BufferCopyDst
+	BufferIndirect
 )
 
 // BufferDesc describes a buffer to create. The root has checked Size > 0, Size <= Capabilities.Compute.MaxBufferBytes
@@ -214,9 +222,11 @@ type Device interface {
 
 // Errors a backend returns. The root maps them onto its own error values.
 var (
-	// ErrOutOfMemory: the platform or host has no memory left. Wrap it with fmt.Errorf("...: %w") to add detail.
+	// ErrOutOfMemory: the platform or host has no memory left. Wrap it with fmt.Errorf("...: %w") to add detail. The
+	// root package turns it into its own ErrOutOfMemory error; callers of the root never see this value.
 	ErrOutOfMemory = errors.New("onegpu/driver: out of memory")
-	// ErrCommandFailed: the platform ended a submission with an error that does not lose the device.
+	// ErrCommandFailed: the platform ended a submission with an error that does not lose the device. The root package
+	// turns it into its own ErrCommandFailed error; callers of the root never see this value.
 	ErrCommandFailed = errors.New("onegpu/driver: command failed")
 )
 
@@ -249,9 +259,9 @@ func (r LostReason) String() string {
 
 // LostInfo describes a loss.
 type LostInfo struct {
-	Reason    LostReason
-	Operation string // the call that saw it, may be empty
-	Message   string
+	Reason LostReason
+	Op     string // the call that saw it, may be empty
+	Msg    string
 }
 
 // LostError is what a backend call returns when the device is lost; the root declares the device lost.
@@ -259,16 +269,16 @@ type LostError struct{ Info LostInfo }
 
 // Error implements error.
 func (e *LostError) Error() string {
-	return fmt.Sprintf("onegpu/driver: device lost (%s) in %s: %s", e.Info.Reason, e.Info.Operation, e.Info.Message)
+	return fmt.Sprintf("onegpu/driver: device lost (%s) in %s: %s", e.Info.Reason, e.Info.Op, e.Info.Msg)
 }
 
 // ErrValidationUnavailable is returned by [Backend.Open] when [OpenOptions.RequireValidation] is set and the platform's
-// validation layer is not installed. The root turns it into an UnsupportedError.
+// validation layer is not installed. The root turns it into an UnsupportedError; callers of the root never see this value.
 var ErrValidationUnavailable = errors.New("onegpu/driver: validation layer unavailable")
 
 // ContextDevice is implemented by a [Device] whose Write or WriteTexture can wait on the GPU (the Vulkan backend waits
-// for staging memory when its budget is full). The root package uses it for Device.WriteBufferContext and
-// WriteTextureContext; a backend without it never waits in those calls, so the plain methods already return promptly.
+// for staging memory when its budget is full). The root package uses it for Device.WriteBuffer and
+// Device.WriteTexture; a backend without it never waits in those calls, so the plain methods already return promptly.
 type ContextDevice interface {
 	// WriteContext is [Device.Write] that returns ctx.Err() when ctx ends during a wait. Part of the range may have been
 	// written then, and the device stays usable. Nothing the GPU may still use is released.

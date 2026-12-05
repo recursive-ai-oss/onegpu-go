@@ -158,7 +158,7 @@ func TestTextureWriteRead(t *testing.T) {
 	for m := uint32(0); m < 3; m++ {
 		for l := uint32(0); l < 2; l++ {
 			data := texBytes(int(tx.LevelBytes(m)), byte(10*m+l))
-			if err := d.WriteTexture(tx, tx.Level(m, l), data); err != nil {
+			if err := d.WriteTexture(context.Background(), tx, tx.Level(m, l), data); err != nil {
 				t.Fatal(err)
 			}
 			if got := texRead(t, d, tx, tx.Level(m, l)); !bytes.Equal(got, data) {
@@ -167,9 +167,9 @@ func TestTextureWriteRead(t *testing.T) {
 		}
 	}
 	// A sub-rectangle touches only its texels.
-	zero := onegpu.Rect(0, 0, 0, 0, 5, 3)
-	_ = d.WriteTexture(tx, zero, make([]byte, 5*3*4))
-	if err := d.WriteTexture(tx, onegpu.Rect(0, 0, 1, 1, 2, 2), []byte{1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4}); err != nil {
+	zero := rect(0, 0, 0, 0, 5, 3)
+	_ = d.WriteTexture(context.Background(), tx, zero, make([]byte, 5*3*4))
+	if err := d.WriteTexture(context.Background(), tx, rect(0, 0, 1, 1, 2, 2), []byte{1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4}); err != nil {
 		t.Fatal(err)
 	}
 	got := texRead(t, d, tx, zero)
@@ -182,26 +182,26 @@ func TestTextureWriteRead(t *testing.T) {
 		}
 	}
 	// Reading back a region reads exactly it.
-	if got := texRead(t, d, tx, onegpu.Rect(0, 0, 2, 2, 1, 1)); !bytes.Equal(got, []byte{4, 4, 4, 4}) {
+	if got := texRead(t, d, tx, rect(0, 0, 2, 2, 1, 1)); !bytes.Equal(got, []byte{4, 4, 4, 4}) {
 		t.Fatalf("texel (2,2) = %v", got)
 	}
 	// Errors.
 	var se *onegpu.ShapeError
 	for name, f := range map[string]func() error{
-		"short data":   func() error { return d.WriteTexture(tx, tx.Level(0, 0), make([]byte, 59)) },
-		"long data":    func() error { return d.WriteTexture(tx, tx.Level(0, 0), make([]byte, 61)) },
-		"no level":     func() error { return d.WriteTexture(tx, tx.Level(3, 0), nil) },
-		"no layer":     func() error { return d.WriteTexture(tx, tx.Level(0, 2), make([]byte, 60)) },
-		"empty region": func() error { return d.WriteTexture(tx, onegpu.Rect(0, 0, 0, 0, 0, 1), nil) },
-		"past right":   func() error { return d.WriteTexture(tx, onegpu.Rect(0, 0, 4, 0, 2, 1), make([]byte, 8)) },
-		"past bottom":  func() error { return d.WriteTexture(tx, onegpu.Rect(0, 0, 0, 2, 1, 2), make([]byte, 8)) },
+		"short data":   func() error { return d.WriteTexture(context.Background(), tx, tx.Level(0, 0), make([]byte, 59)) },
+		"long data":    func() error { return d.WriteTexture(context.Background(), tx, tx.Level(0, 0), make([]byte, 61)) },
+		"no level":     func() error { return d.WriteTexture(context.Background(), tx, tx.Level(3, 0), nil) },
+		"no layer":     func() error { return d.WriteTexture(context.Background(), tx, tx.Level(0, 2), make([]byte, 60)) },
+		"empty region": func() error { return d.WriteTexture(context.Background(), tx, rect(0, 0, 0, 0, 0, 1), nil) },
+		"past right":   func() error { return d.WriteTexture(context.Background(), tx, rect(0, 0, 4, 0, 2, 1), make([]byte, 8)) },
+		"past bottom":  func() error { return d.WriteTexture(context.Background(), tx, rect(0, 0, 0, 2, 1, 2), make([]byte, 8)) },
 		"z in 2-D": func() error {
-			r := onegpu.Rect(0, 0, 0, 0, 1, 1)
+			r := rect(0, 0, 0, 0, 1, 1)
 			r.Z = 1
-			return d.WriteTexture(tx, r, make([]byte, 4))
+			return d.WriteTexture(context.Background(), tx, r, make([]byte, 4))
 		},
 		"read size":   func() error { return d.ReadTexture(context.Background(), tx, tx.Level(0, 0), make([]byte, 5)) },
-		"nil texture": func() error { return d.WriteTexture(nil, tx.Level(0, 0), nil) },
+		"nil texture": func() error { return d.WriteTexture(context.Background(), nil, tx.Level(0, 0), nil) },
 	} {
 		if err := f(); !errors.As(err, &se) {
 			t.Errorf("%s: err = %v, want a ShapeError", name, err)
@@ -209,24 +209,24 @@ func TestTextureWriteRead(t *testing.T) {
 	}
 	// Usage and closed textures are misuse.
 	ro := texNew(t, d, onegpu.Texture2D(2, 2, onegpu.FormatR8Unorm, onegpu.TextureSampled))
-	if err := d.WriteTexture(ro, ro.Level(0, 0), make([]byte, 4)); !errors.Is(err, onegpu.ErrMisuse) {
+	if err := d.WriteTexture(context.Background(), ro, ro.Level(0, 0), make([]byte, 4)); !errors.Is(err, onegpu.ErrMisuse) {
 		t.Errorf("write without copy-dst: %v", err)
 	}
 	if err := d.ReadTexture(context.Background(), ro, ro.Level(0, 0), make([]byte, 4)); !errors.Is(err, onegpu.ErrMisuse) {
 		t.Errorf("read without copy-src: %v", err)
 	}
 	_ = tx.Close()
-	if err := d.WriteTexture(tx, tx.Level(0, 0), make([]byte, 60)); !errors.Is(err, onegpu.ErrMisuse) {
+	if err := d.WriteTexture(context.Background(), tx, tx.Level(0, 0), make([]byte, 60)); !errors.Is(err, onegpu.ErrMisuse) {
 		t.Errorf("write to a closed texture: %v", err)
 	}
 	// A texture of another device is refused.
 	other := openCPU(t)
-	if err := other.WriteTexture(ro, ro.Level(0, 0), make([]byte, 4)); !errors.As(err, &se) {
+	if err := other.WriteTexture(context.Background(), ro, ro.Level(0, 0), make([]byte, 4)); !errors.As(err, &se) {
 		t.Errorf("foreign texture: %v", err)
 	}
 	// Async reads finish in order.
 	a := texNew(t, d, onegpu.Texture2D(2, 2, onegpu.FormatR8Unorm, texCopyUsage))
-	_ = d.WriteTexture(a, a.Level(0, 0), []byte{1, 2, 3, 4})
+	_ = d.WriteTexture(context.Background(), a, a.Level(0, 0), []byte{1, 2, 3, 4})
 	buf := make([]byte, 4)
 	p, err := d.ReadTextureAsync(a, a.Level(0, 0), buf)
 	if err != nil {
@@ -242,10 +242,10 @@ func TestBufferTextureCopies(t *testing.T) {
 	ctx := context.Background()
 	tx := texNew(t, d, onegpu.Texture2D(4, 3, onegpu.FormatRgba8Unorm, texCopyUsage))
 	data := texBytes(4*3*4, 3)
-	if err := d.WriteTexture(tx, tx.Level(0, 0), data); err != nil {
+	if err := d.WriteTexture(context.Background(), tx, tx.Level(0, 0), data); err != nil {
 		t.Fatal(err)
 	}
-	buf, err := d.CreateBuffer(onegpu.BufferDesc{Size: 256, Usage: onegpu.DefaultComputeUsage})
+	buf, err := d.NewBuffer(onegpu.BufferDesc{Size: 256, Usage: onegpu.DefaultComputeUsage})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +254,7 @@ func TestBufferTextureCopies(t *testing.T) {
 	if err := enc.CopyTextureToBuffer(tx, tx.Level(0, 0), buf, onegpu.BufferLayout{Offset: 16, BytesPerRow: 32}); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.Submit(enc); err != nil {
+	if err := d.Submit(context.Background(), enc); err != nil {
 		t.Fatal(err)
 	}
 	raw := make([]byte, 256)
@@ -272,10 +272,10 @@ func TestBufferTextureCopies(t *testing.T) {
 	// Buffer to another texture, a 2x2 sub-rectangle, and back through the same pitch.
 	dst := texNew(t, d, onegpu.Texture2D(4, 3, onegpu.FormatRgba8Unorm, texCopyUsage))
 	enc, _ = d.NewEncoder()
-	if err := enc.CopyBufferToTexture(buf, onegpu.BufferLayout{Offset: 16, BytesPerRow: 32}, dst, onegpu.Rect(0, 0, 1, 1, 2, 2)); err != nil {
+	if err := enc.CopyBufferToTexture(buf, onegpu.BufferLayout{Offset: 16, BytesPerRow: 32}, dst, rect(0, 0, 1, 1, 2, 2)); err != nil {
 		t.Fatal(err)
 	}
-	_ = d.Submit(enc)
+	_ = d.Submit(context.Background(), enc)
 	got := texRead(t, d, dst, dst.Level(0, 0))
 	for y := 0; y < 3; y++ {
 		for x := 0; x < 4; x++ {
@@ -322,7 +322,7 @@ func TestBufferTextureCopies(t *testing.T) {
 			t.Errorf("%s: err = %v, want a ShapeError", name, err)
 		}
 	}
-	noSrc, _ := d.CreateBuffer(onegpu.BufferDesc{Size: 64, Usage: onegpu.UsageCopyDst})
+	noSrc, _ := d.NewBuffer(onegpu.BufferDesc{Size: 64, Usage: onegpu.BufferCopyDst})
 	if err := enc.CopyBufferToTexture(noSrc, onegpu.BufferLayout{}, dst, dst.Level(0, 0)); !errors.Is(err, onegpu.ErrMisuse) {
 		t.Errorf("buffer without copy-src: %v", err)
 	}
@@ -336,17 +336,17 @@ func TestBufferTextureCopies(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = dst.Close()
-	if err := d.Submit(enc); !errors.Is(err, onegpu.ErrMisuse) {
+	if err := d.Submit(context.Background(), enc); !errors.Is(err, onegpu.ErrMisuse) {
 		t.Errorf("submit with a closed texture: %v", err)
 	}
 	// 3-D regions use both pitches.
 	vol := texNew(t, d, onegpu.Texture3D(2, 2, 2, onegpu.FormatR8Unorm, texCopyUsage))
 	enc, _ = d.NewEncoder()
-	_ = d.WriteBuffer(buf, 0, []byte{1, 2, 0, 0, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 6, 0, 0, 7, 8})
+	_ = d.WriteBuffer(context.Background(), buf, 0, []byte{1, 2, 0, 0, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 6, 0, 0, 7, 8})
 	if err := enc.CopyBufferToTexture(buf, onegpu.BufferLayout{BytesPerRow: 4, RowsPerImage: 4}, vol, vol.Level(0, 0)); err != nil {
 		t.Fatal(err)
 	}
-	_ = d.Submit(enc)
+	_ = d.Submit(context.Background(), enc)
 	if got := texRead(t, d, vol, vol.Level(0, 0)); !bytes.Equal(got, []byte{1, 2, 3, 4, 5, 6, 7, 8}) {
 		t.Fatalf("volume = %v", got)
 	}
@@ -362,14 +362,14 @@ func TestCopyTexture(t *testing.T) {
 		for l := uint32(0); l < 2; l++ {
 			data := texBytes(int(a.LevelBytes(m)), byte(40*m+l))
 			want[[2]uint32{m, l}] = data
-			_ = d.WriteTexture(a, a.Level(m, l), data)
+			_ = d.WriteTexture(context.Background(), a, a.Level(m, l), data)
 		}
 	}
 	enc, _ := d.NewEncoder()
 	if err := enc.CopyTexture(a, b); err != nil {
 		t.Fatal(err)
 	}
-	_ = d.Submit(enc)
+	_ = d.Submit(context.Background(), enc)
 	for k, w := range want {
 		if got := texRead(t, d, b, b.Level(k[0], k[1])); !bytes.Equal(got, w) {
 			t.Fatalf("level %d layer %d differs after the copy", k[0], k[1])
@@ -377,13 +377,13 @@ func TestCopyTexture(t *testing.T) {
 	}
 	// A region copy inside one texture.
 	enc, _ = d.NewEncoder()
-	if err := enc.CopyTextureRegion(a, onegpu.Rect(0, 0, 0, 0, 2, 2), a, onegpu.Rect(0, 1, 2, 2, 2, 2)); err != nil {
+	if err := enc.CopyTextureRegion(a, rect(0, 0, 0, 0, 2, 2), a, rect(0, 1, 2, 2, 2, 2)); err != nil {
 		t.Fatal(err)
 	}
-	if err := enc.CopyTextureRegion(a, onegpu.Rect(0, 0, 0, 0, 2, 2), a, onegpu.Rect(0, 0, 1, 1, 2, 2)); err == nil {
+	if err := enc.CopyTextureRegion(a, rect(0, 0, 0, 0, 2, 2), a, rect(0, 0, 1, 1, 2, 2)); err == nil {
 		t.Error("overlapping regions of one subresource were accepted")
 	}
-	_ = d.Submit(enc)
+	_ = d.Submit(context.Background(), enc)
 	l0 := want[[2]uint32{0, 0}]
 	got := texRead(t, d, a, a.Level(0, 1))
 	for y := 0; y < 2; y++ {
@@ -435,12 +435,12 @@ func TestGenerateMipsEncoder(t *testing.T) {
 		}
 		copy(data[4*i:], []byte{v, v, v, 255})
 	}
-	_ = d.WriteTexture(tx, tx.Level(0, 0), data)
+	_ = d.WriteTexture(context.Background(), tx, tx.Level(0, 0), data)
 	enc, _ := d.NewEncoder()
 	if err := enc.GenerateMips(tx); err != nil {
 		t.Fatal(err)
 	}
-	_ = d.Submit(enc)
+	_ = d.Submit(context.Background(), enc)
 	for _, m := range []uint32{1, 2} {
 		for i, b := range texRead(t, d, tx, tx.Level(m, 0)) {
 			if i%4 == 3 && b != 255 || i%4 != 3 && b != 128 {
@@ -497,4 +497,9 @@ func TestSamplerDesc(t *testing.T) {
 		_ = s.Close()
 		_ = s.Close()
 	}
+}
+
+// rect is the region of a 2-D subresource from (x, y), width by height texels.
+func rect(mip, layer, x, y, width, height uint32) onegpu.TextureRegion {
+	return onegpu.TextureRegion{Mip: mip, Layer: layer, X: x, Y: y, Width: width, Height: height, Depth: 1}
 }

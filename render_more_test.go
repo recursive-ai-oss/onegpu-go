@@ -1,6 +1,7 @@
 package onegpu_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -38,11 +39,11 @@ func rdFrame(t *testing.T, s *rdScene, pass onegpu.RenderPassDesc, draws []frame
 		t.Fatal(err)
 	}
 	for _, d := range draws {
-		vb, err := s.d.CreateBuffer(onegpu.BufferDesc{Size: uint64(len(d.verts)), Usage: onegpu.UsageVertex | onegpu.UsageCopyDst})
+		vb, err := s.d.NewBuffer(onegpu.BufferDesc{Size: uint64(len(d.verts)), Usage: onegpu.BufferVertex | onegpu.BufferCopyDst})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.d.WriteBuffer(vb, 0, d.verts); err != nil {
+		if err := s.d.WriteBuffer(context.Background(), vb, 0, d.verts); err != nil {
 			t.Fatal(err)
 		}
 		if err := p.SetVertexBuffer(0, vb, 0, 0); err != nil {
@@ -61,7 +62,7 @@ func rdFrame(t *testing.T, s *rdScene, pass onegpu.RenderPassDesc, draws []frame
 	if err := p.End(); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.d.Submit(e); err != nil {
+	if err := s.d.Submit(context.Background(), e); err != nil {
 		t.Fatal(err)
 	}
 	return s.read(t)
@@ -94,7 +95,7 @@ func TestRenderQuadKeepsShaderAlpha(t *testing.T) {
 
 func TestRenderLineList(t *testing.T) {
 	// A horizontal line at clip y 0.4375 is window y 2.25 on an 8-pixel target: its one-pixel width covers row 2 only.
-	s := scene(t, 8, 8, func(d *onegpu.GraphicsPipelineDesc) { d.Topology = onegpu.LineList })
+	s := scene(t, 8, 8, func(d *onegpu.GraphicsPipelineDesc) { d.Topology = onegpu.PrimitiveLineList })
 	var v []byte
 	v = append(v, rdFloats(-1, 0.4375, 0, 1, 0, 1, 1)...)
 	v = append(v, rdFloats(1, 0.4375, 0, 1, 0, 1, 1)...)
@@ -155,7 +156,7 @@ func TestRenderBlend(t *testing.T) {
 
 func TestRenderWriteMask(t *testing.T) {
 	s := scene(t, 4, 4, func(d *onegpu.GraphicsPipelineDesc) {
-		d.Colors = []onegpu.ColorTarget{{Format: onegpu.FormatRgba8Unorm, WriteMask: onegpu.WriteG | onegpu.WriteA}}
+		d.Colors = []onegpu.ColorTarget{{Format: onegpu.FormatRgba8Unorm, WriteMask: onegpu.ColorWriteG | onegpu.ColorWriteA}}
 	})
 	px := rdFrame(t, s, clearTo(s.tex, [4]float64{0, 0, 1, 0}), []frameDraw{{verts: quad(-1, -1, 1, 1, 0, [4]float32{1, 1, 0, 1})}})
 	if got := rgba(px, 4, 1, 1); got != [4]byte{0, 255, 255, 255} {
@@ -218,11 +219,11 @@ func TestRenderIndirectDefaultStride(t *testing.T) {
 	for i, w := range []uint32{3, 1, 0, 0, 0, 1, 0, 0} { // second record: zero vertices
 		args[4*i], args[4*i+1], args[4*i+2], args[4*i+3] = byte(w), byte(w>>8), byte(w>>16), byte(w>>24)
 	}
-	ab, err := s.d.CreateBuffer(onegpu.BufferDesc{Size: 32, Usage: onegpu.UsageIndirect | onegpu.UsageCopyDst})
+	ab, err := s.d.NewBuffer(onegpu.BufferDesc{Size: 32, Usage: onegpu.BufferIndirect | onegpu.BufferCopyDst})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.d.WriteBuffer(ab, 0, args); err != nil {
+	if err := s.d.WriteBuffer(context.Background(), ab, 0, args); err != nil {
 		t.Fatal(err)
 	}
 	px := rdFrame(t, s, clearTo(s.tex, [4]float64{0, 0, 0, 1}), []frameDraw{{verts: v, custom: true, setup: func(p *onegpu.RenderPass) {

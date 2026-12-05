@@ -53,11 +53,11 @@ func rdNewScene(t *testing.T, w, h uint32, verts []byte, mod func(*onegpu.Graphi
 	if err != nil {
 		t.Fatal(err)
 	}
-	vb, err := d.CreateBuffer(onegpu.BufferDesc{Size: uint64(len(verts)), Usage: onegpu.UsageVertex | onegpu.UsageCopyDst})
+	vb, err := d.NewBuffer(onegpu.BufferDesc{Size: uint64(len(verts)), Usage: onegpu.BufferVertex | onegpu.BufferCopyDst})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := d.WriteBuffer(vb, 0, verts); err != nil {
+	if err := d.WriteBuffer(context.Background(), vb, 0, verts); err != nil {
 		t.Fatal(err)
 	}
 	tex, err := d.NewTexture(onegpu.Texture2D(w, h, onegpu.FormatRgba8Unorm, onegpu.TextureRenderTarget|onegpu.TextureCopySrc))
@@ -102,7 +102,7 @@ func TestRenderTriangle(t *testing.T) {
 	if err := p.End(); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.d.Submit(e); err != nil {
+	if err := s.d.Submit(context.Background(), e); err != nil {
 		t.Fatal(err)
 	}
 	px := s.read(t)

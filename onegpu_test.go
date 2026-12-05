@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -24,7 +25,7 @@ func openCPU(t testing.TB, opts ...onegpu.Option) *onegpu.Device {
 
 func TestOpenSelection(t *testing.T) {
 	d := openCPU(t)
-	if d.Backend() != "cpu" || d.Adapter().Kind != onegpu.KindSoftware {
+	if d.Backend() != "cpu" || d.Adapter().Kind != onegpu.AdapterSoftware {
 		t.Fatalf("backend %q adapter %+v", d.Backend(), d.Adapter())
 	}
 	if d.LostTimeout() != onegpu.InfiniteTimeout {
@@ -41,16 +42,16 @@ func TestOpenSelection(t *testing.T) {
 		_ = d3.Close()
 	}
 	var ue *onegpu.UnsupportedError
-	if _, err := onegpu.Open(context.Background(), onegpu.WithBackend("cpu"), onegpu.WithAdapter("no such adapter")); !errors.As(err, &ue) || ue.Capability != "Adapter" {
+	if _, err := onegpu.Open(context.Background(), onegpu.WithBackend("cpu"), onegpu.WithAdapterName("no such adapter")); !errors.As(err, &ue) || ue.Capability != "Adapter" {
 		t.Fatalf("no match: %v", err)
 	}
 	// A backend this build does not have is refused (which one is absent depends on the platform: Metal is built in on
 	// Apple silicon, Vulkan on Linux and Windows).
-	have := map[string]bool{}
+	have := map[onegpu.Backend]bool{}
 	for _, n := range onegpu.Backends() {
 		have[n] = true
 	}
-	for _, absent := range []string{"metal", "vulkan", "d3d12", "webgpu"} {
+	for _, absent := range []onegpu.Backend{"metal", "vulkan", "d3d12", "webgpu"} {
 		if have[absent] {
 			continue
 		}
@@ -61,7 +62,7 @@ func TestOpenSelection(t *testing.T) {
 	}
 	// ONEGPU_ADAPTER wins over the option.
 	t.Setenv("ONEGPU_ADAPTER", "software")
-	if _, err := onegpu.Open(context.Background(), onegpu.WithBackend("cpu"), onegpu.WithAdapter("zzz")); err != nil {
+	if _, err := onegpu.Open(context.Background(), onegpu.WithBackend("cpu"), onegpu.WithAdapterName("zzz")); err != nil {
 		t.Fatalf("env adapter should win: %v", err)
 	}
 }
@@ -72,11 +73,12 @@ func TestLostTimeout(t *testing.T) {
 	if d.LostTimeout() != 3*time.Second {
 		t.Fatal(d.LostTimeout())
 	}
-	for _, bad := range []time.Duration{0, -time.Second} {
-		var se *onegpu.ShapeError
-		if _, err := onegpu.Open(ctx, onegpu.WithBackend("cpu"), onegpu.WithLostTimeout(bad)); !errors.As(err, &se) {
-			t.Fatalf("%v: %v", bad, err)
-		}
+	if z := openCPU(t, onegpu.WithLostTimeout(0)); z.LostTimeout() != onegpu.InfiniteTimeout {
+		t.Fatalf("zero means never, got %v", z.LostTimeout())
+	}
+	var se *onegpu.ShapeError
+	if _, err := onegpu.Open(ctx, onegpu.WithBackend("cpu"), onegpu.WithLostTimeout(-time.Second)); !errors.As(err, &se) {
+		t.Fatalf("negative: %v", err)
 	}
 	for env, want := range map[string]time.Duration{"2.5": 2500 * time.Millisecond, "0": onegpu.InfiniteTimeout, "INF": onegpu.InfiniteTimeout} {
 		t.Setenv("ONEGPU_DEVICE_LOST_TIMEOUT", env)
@@ -93,7 +95,7 @@ func TestLostTimeout(t *testing.T) {
 func TestBufferRoundTripAndRanges(t *testing.T) {
 	ctx := context.Background()
 	d := openCPU(t)
-	b, err := d.CreateBuffer(onegpu.BufferDesc{Size: 64, Usage: onegpu.DefaultComputeUsage, Label: "x"})
+	b, err := d.NewBuffer(onegpu.BufferDesc{Size: 64, Usage: onegpu.DefaultComputeUsage, Label: "x"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +106,7 @@ func TestBufferRoundTripAndRanges(t *testing.T) {
 	for i := range data {
 		data[i] = byte(i * 3)
 	}
-	if err := d.WriteBuffer(b, 0, data); err != nil {
+	if err := d.WriteBuffer(context.Background(), b, 0, data); err != nil {
 		t.Fatal(err)
 	}
 	got := make([]byte, 10)
@@ -114,30 +116,30 @@ func TestBufferRoundTripAndRanges(t *testing.T) {
 	var se *onegpu.ShapeError
 	// An offset near 2^64 must be refused, not wrapped into range.
 	for _, off := range []uint64{65, math.MaxUint64, math.MaxUint64 - 3} {
-		if err := d.WriteBuffer(b, off, []byte{1, 2, 3, 4}); !errors.As(err, &se) {
+		if err := d.WriteBuffer(context.Background(), b, off, []byte{1, 2, 3, 4}); !errors.As(err, &se) {
 			t.Fatalf("offset %d: %v", off, err)
 		}
 	}
 	if err := d.ReadBuffer(ctx, b, 60, make([]byte, 5)); !errors.As(err, &se) {
 		t.Fatalf("read past end: %v", err)
 	}
-	if err := d.WriteBuffer(b, 64, nil); err != nil {
+	if err := d.WriteBuffer(context.Background(), b, 64, nil); err != nil {
 		t.Fatalf("empty write at end: %v", err)
 	}
-	ro, _ := d.CreateBuffer(onegpu.BufferDesc{Size: 8, Usage: onegpu.UsageStorage})
-	if err := d.WriteBuffer(ro, 0, []byte{1}); !errors.Is(err, onegpu.ErrMisuse) {
+	ro, _ := d.NewBuffer(onegpu.BufferDesc{Size: 8, Usage: onegpu.BufferStorage})
+	if err := d.WriteBuffer(context.Background(), ro, 0, []byte{1}); !errors.Is(err, onegpu.ErrMisuse) {
 		t.Fatalf("write without copy-dst: %v", err)
 	}
 	if err := d.ReadBuffer(ctx, ro, 0, make([]byte, 1)); !errors.Is(err, onegpu.ErrMisuse) {
 		t.Fatalf("read without copy-src: %v", err)
 	}
-	if _, err := d.CreateBuffer(onegpu.BufferDesc{Size: 0, Usage: onegpu.UsageStorage}); !errors.As(err, &se) {
+	if _, err := d.NewBuffer(onegpu.BufferDesc{Size: 0, Usage: onegpu.BufferStorage}); !errors.As(err, &se) {
 		t.Fatal("zero size")
 	}
-	if _, err := d.CreateBuffer(onegpu.BufferDesc{Size: 4}); !errors.As(err, &se) {
+	if _, err := d.NewBuffer(onegpu.BufferDesc{Size: 4}); !errors.As(err, &se) {
 		t.Fatal("no usage")
 	}
-	_, err = d.CreateBuffer(onegpu.BufferDesc{Size: 1 << 50, Usage: onegpu.UsageStorage})
+	_, err = d.NewBuffer(onegpu.BufferDesc{Size: 1 << 50, Usage: onegpu.BufferStorage})
 	var ue *onegpu.UnsupportedError
 	if !errors.As(err, &ue) || !errors.Is(err, onegpu.ErrLimit) || !errors.Is(err, onegpu.ErrUnsupported) {
 		t.Fatalf("oversize: %v", err)
@@ -165,10 +167,10 @@ func TestCopyAndSubmit(t *testing.T) {
 	if err := enc.CopyBuffer(a.Buffer, 28, c.Buffer, 0, 8); err == nil {
 		t.Fatal("source past end")
 	}
-	if err := d.Submit(enc); err != nil {
+	if err := d.Submit(context.Background(), enc); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.Submit(enc); !errors.Is(err, onegpu.ErrMisuse) {
+	if err := d.Submit(context.Background(), enc); !errors.Is(err, onegpu.ErrMisuse) {
 		t.Fatalf("second submit: %v", err)
 	}
 	got := make([]uint32, 8)
@@ -182,13 +184,13 @@ func TestCopyAndSubmit(t *testing.T) {
 		t.Fatalf("within-buffer copy: %v %v", got, err)
 	}
 	other := openCPU(t)
-	x, _ := other.CreateBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.DefaultComputeUsage})
+	x, _ := other.NewBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.DefaultComputeUsage})
 	enc2, _ := d.NewEncoder()
 	var se *onegpu.ShapeError
 	if err := enc2.CopyBuffer(x, 0, c.Buffer, 0, 4); !errors.As(err, &se) {
 		t.Fatalf("foreign buffer: %v", err)
 	}
-	if err := other.Submit(enc2); !errors.As(err, &se) {
+	if err := other.Submit(context.Background(), enc2); !errors.As(err, &se) {
 		t.Fatalf("foreign encoder: %v", err)
 	}
 }
@@ -244,10 +246,10 @@ func TestTypedBuffers(t *testing.T) {
 		t.Fatalf("not little-endian: %v", raw)
 	}
 	var se *onegpu.ShapeError
-	if err := b.Write(1, []uint32{1}); !errors.As(err, &se) {
+	if err := b.Write(context.Background(), 1, []uint32{1}); !errors.As(err, &se) {
 		t.Fatalf("typed write past end: %v", err)
 	}
-	if err := b.Write(-1, []uint32{1}); !errors.As(err, &se) {
+	if err := b.Write(context.Background(), -1, []uint32{1}); !errors.As(err, &se) {
 		t.Fatalf("negative offset: %v", err)
 	}
 	if _, err := onegpu.NewTypedBuffer[uint8](d, 0); !errors.As(err, &se) {
@@ -271,7 +273,7 @@ func TestTypedBuffers(t *testing.T) {
 func TestLoss(t *testing.T) {
 	ctx := context.Background()
 	d := openCPU(t)
-	b, _ := d.CreateBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.DefaultComputeUsage})
+	b, _ := d.NewBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.DefaultComputeUsage})
 	var seen []error
 	var errInHandler error
 	d.OnLost(func(err error) { seen = append(seen, err); errInHandler = d.Err() })
@@ -292,10 +294,13 @@ func TestLoss(t *testing.T) {
 	}
 	<-d.Done()
 	calls := map[string]error{
-		"write":   d.WriteBuffer(b, 0, []byte{1}),
-		"read":    d.ReadBuffer(ctx, b, 0, make([]byte, 1)),
-		"idle":    d.WaitIdle(ctx),
-		"create":  func() error { _, e := d.CreateBuffer(onegpu.BufferDesc{Size: 4, Usage: onegpu.UsageStorage}); return e }(),
+		"write": d.WriteBuffer(context.Background(), b, 0, []byte{1}),
+		"read":  d.ReadBuffer(ctx, b, 0, make([]byte, 1)),
+		"idle":  d.WaitIdle(ctx),
+		"create": func() error {
+			_, e := d.NewBuffer(onegpu.BufferDesc{Size: 4, Usage: onegpu.BufferStorage})
+			return e
+		}(),
 		"encoder": func() error { _, e := d.NewEncoder(); return e }(),
 	}
 	for name, err := range calls {
@@ -323,21 +328,21 @@ func TestLoss(t *testing.T) {
 
 func TestClosedDevice(t *testing.T) {
 	d := openCPU(t)
-	b, _ := d.CreateBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.DefaultComputeUsage})
+	b, _ := d.NewBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.DefaultComputeUsage})
 	if err := b.Close(); err != nil || b.Close() != nil {
 		t.Fatal("buffer close twice")
 	}
-	if err := d.WriteBuffer(b, 0, []byte{1}); !errors.Is(err, onegpu.ErrMisuse) {
+	if err := d.WriteBuffer(context.Background(), b, 0, []byte{1}); !errors.Is(err, onegpu.ErrMisuse) {
 		t.Fatalf("write after buffer close: %v", err)
 	}
 	enc, _ := d.NewEncoder()
 	if err := d.Close(); err != nil || d.Close() != nil {
 		t.Fatal("device close twice")
 	}
-	if err := d.Submit(enc); !errors.Is(err, onegpu.ErrMisuse) {
+	if err := d.Submit(context.Background(), enc); !errors.Is(err, onegpu.ErrMisuse) {
 		t.Fatalf("submit after close: %v", err)
 	}
-	if _, err := d.CreateBuffer(onegpu.BufferDesc{Size: 4, Usage: onegpu.UsageStorage}); !errors.Is(err, onegpu.ErrMisuse) {
+	if _, err := d.NewBuffer(onegpu.BufferDesc{Size: 4, Usage: onegpu.BufferStorage}); !errors.Is(err, onegpu.ErrMisuse) {
 		t.Fatalf("create after close: %v", err)
 	}
 }
@@ -345,8 +350,8 @@ func TestClosedDevice(t *testing.T) {
 func TestMemoryStats(t *testing.T) {
 	d := openCPU(t)
 	base := d.MemoryStats()
-	b1, _ := d.CreateBuffer(onegpu.BufferDesc{Size: 1000, Usage: onegpu.DefaultComputeUsage})
-	b2, _ := d.CreateBuffer(onegpu.BufferDesc{Size: 24, Usage: onegpu.DefaultComputeUsage})
+	b1, _ := d.NewBuffer(onegpu.BufferDesc{Size: 1000, Usage: onegpu.DefaultComputeUsage})
+	b2, _ := d.NewBuffer(onegpu.BufferDesc{Size: 24, Usage: onegpu.DefaultComputeUsage})
 	s := d.MemoryStats()
 	if s.UsedBytes-base.UsedBytes != 1024 || s.Allocations-base.Allocations != 2 || s.ReservedBytes < s.UsedBytes {
 		t.Fatalf("%+v", s)
@@ -359,8 +364,8 @@ func TestMemoryStats(t *testing.T) {
 }
 
 func TestAdaptersOrder(t *testing.T) {
-	list, err := onegpu.Adapters(onegpu.WithBackend("cpu"))
-	if err != nil || len(list) != 1 || list[0].Name == "" || list[0].Kind != onegpu.KindSoftware {
+	list, err := onegpu.Adapters(context.Background(), onegpu.BackendCPU)
+	if err != nil || len(list) != 1 || list[0].Name == "" || list[0].Kind != onegpu.AdapterSoftware {
 		t.Fatalf("%+v %v", list, err)
 	}
 	found := false
@@ -385,7 +390,7 @@ func TestConcurrentUse(t *testing.T) {
 				in[i] = uint32(g)
 			}
 			for i := 0; i < 200; i++ {
-				if b.Write(g*128, in) != nil || b.Read(context.Background(), g*128, out) != nil || out[0] != uint32(g) {
+				if b.Write(context.Background(), g*128, in) != nil || b.Read(context.Background(), g*128, out) != nil || out[0] != uint32(g) {
 					t.Error("concurrent use")
 					return
 				}
@@ -414,4 +419,13 @@ func TestSelected(t *testing.T) {
 	if again, _ := onegpu.Selected(); again != name || name == "opengl" || name == "" {
 		t.Fatalf("unrecognised value: %q, unset: %q", name, again)
 	}
+}
+
+// tAdapter selects the adapter a test environment names: a name fragment or one of the words software, discrete and integrated.
+func tAdapter(text string) onegpu.Option {
+	kinds := map[string]onegpu.AdapterKind{"software": onegpu.AdapterSoftware, "discrete": onegpu.AdapterDiscrete, "integrated": onegpu.AdapterIntegrated}
+	return onegpu.WithAdapterFunc(func(a onegpu.AdapterInfo) bool {
+		k, isKind := kinds[strings.ToLower(text)]
+		return strings.Contains(strings.ToLower(a.Name), strings.ToLower(text)) || isKind && a.Kind == k
+	})
 }

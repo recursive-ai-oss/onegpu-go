@@ -33,7 +33,7 @@ func BenchmarkMetalDispatchOverhead(b *testing.B) {
 		_ = p.SetPushConstants(0, mtPush(64, 1))
 		_ = p.Dispatch(1, 1, 1)
 		_ = p.End()
-		if err := d.Submit(enc); err != nil {
+		if err := d.Submit(context.Background(), enc); err != nil {
 			b.Fatal(err)
 		}
 		if err := d.WaitIdle(ctx); err != nil {
@@ -68,7 +68,7 @@ func BenchmarkMetalAdd1M(b *testing.B) {
 		_ = p.SetPushConstants(0, mtPush(n, 3))
 		_ = p.Dispatch(n/64, 1, 1)
 		_ = p.End()
-		if err := d.Submit(enc); err != nil {
+		if err := d.Submit(context.Background(), enc); err != nil {
 			b.Fatal(err)
 		}
 		if err := d.WaitIdle(context.Background()); err != nil {
@@ -104,7 +104,7 @@ func BenchmarkMetalTextureUpload(b *testing.B) {
 	}
 	r := onegpu.TextureRegion{Width: w, Height: h, Depth: 1}
 	ctx := context.Background()
-	if err := d.WriteTexture(t, r, data); err != nil {
+	if err := d.WriteTexture(context.Background(), t, r, data); err != nil {
 		b.Fatal(err)
 	}
 	got := make([]byte, len(data))
@@ -119,7 +119,7 @@ func BenchmarkMetalTextureUpload(b *testing.B) {
 	b.SetBytes(int64(len(data)))
 	b.ReportAllocs()
 	for b.Loop() {
-		if err := d.WriteTexture(t, r, data); err != nil {
+		if err := d.WriteTexture(context.Background(), t, r, data); err != nil {
 			b.Fatal(err)
 		}
 		if err := d.WaitIdle(ctx); err != nil {

@@ -12,7 +12,7 @@ import (
 
 // Coordinates. Clip space has +Y up and depth 0 (near) to 1 (far); the framebuffer origin is its top-left texel and y
 // grows downward, whichever backend draws. A viewport maps normalized device y = +1 to its top edge. A triangle whose
-// vertices appear counter-clockwise on the screen is front-facing under [CounterClockwise].
+// vertices appear counter-clockwise on the screen is front-facing under [FrontCCW].
 
 // Limits of graphics pipelines and passes, the same on every backend.
 const (
@@ -31,11 +31,11 @@ type Topology = driver.Topology
 
 // The topologies; the zero value is a list of triangles.
 const (
-	TriangleList  = driver.TriangleList
-	TriangleStrip = driver.TriangleStrip
-	LineList      = driver.LineList
-	LineStrip     = driver.LineStrip
-	PointList     = driver.PointList
+	PrimitiveTriangleList  = driver.PrimitiveTriangleList
+	PrimitiveTriangleStrip = driver.PrimitiveTriangleStrip
+	PrimitiveLineList      = driver.PrimitiveLineList
+	PrimitiveLineStrip     = driver.PrimitiveLineStrip
+	PrimitivePointList     = driver.PrimitivePointList
 )
 
 // CullMode says which faces a pipeline discards; the zero value culls nothing.
@@ -53,8 +53,8 @@ type FrontFace = driver.FrontFace
 
 // The windings.
 const (
-	CounterClockwise = driver.CounterClockwise
-	Clockwise        = driver.Clockwise
+	FrontCCW = driver.FrontCCW
+	FrontCW  = driver.FrontCW
 )
 
 // PolygonMode says how triangles are rasterized; the zero value fills them. [PolygonLine] and [PolygonPoint] need
@@ -73,8 +73,8 @@ type StepMode = driver.StepMode
 
 // The step modes.
 const (
-	StepVertex   = driver.StepVertex
-	StepInstance = driver.StepInstance
+	StepModeVertex   = driver.StepModeVertex
+	StepModeInstance = driver.StepModeInstance
 )
 
 // StencilOp is what a stencil test does with the stored value.
@@ -124,21 +124,21 @@ type BlendFactor = driver.BlendFactor
 
 // The blend factors; the zero value is zero.
 const (
-	FactorZero                  = driver.FactorZero
-	FactorOne                   = driver.FactorOne
-	FactorSrc                   = driver.FactorSrc
-	FactorOneMinusSrc           = driver.FactorOneMinusSrc
-	FactorSrcAlpha              = driver.FactorSrcAlpha
-	FactorOneMinusSrcAlpha      = driver.FactorOneMinusSrcAlpha
-	FactorDst                   = driver.FactorDst
-	FactorOneMinusDst           = driver.FactorOneMinusDst
-	FactorDstAlpha              = driver.FactorDstAlpha
-	FactorOneMinusDstAlpha      = driver.FactorOneMinusDstAlpha
-	FactorSrcAlphaSaturated     = driver.FactorSrcAlphaSaturated
-	FactorConstant              = driver.FactorConstant
-	FactorOneMinusConstant      = driver.FactorOneMinusConstant
-	FactorConstantAlpha         = driver.FactorConstantAlpha
-	FactorOneMinusConstantAlpha = driver.FactorOneMinusConstantAlpha
+	BlendFactorZero                  = driver.BlendFactorZero
+	BlendFactorOne                   = driver.BlendFactorOne
+	BlendFactorSrc                   = driver.BlendFactorSrc
+	BlendFactorOneMinusSrc           = driver.BlendFactorOneMinusSrc
+	BlendFactorSrcAlpha              = driver.BlendFactorSrcAlpha
+	BlendFactorOneMinusSrcAlpha      = driver.BlendFactorOneMinusSrcAlpha
+	BlendFactorDst                   = driver.BlendFactorDst
+	BlendFactorOneMinusDst           = driver.BlendFactorOneMinusDst
+	BlendFactorDstAlpha              = driver.BlendFactorDstAlpha
+	BlendFactorOneMinusDstAlpha      = driver.BlendFactorOneMinusDstAlpha
+	BlendFactorSrcAlphaSaturated     = driver.BlendFactorSrcAlphaSaturated
+	BlendFactorConstant              = driver.BlendFactorConstant
+	BlendFactorOneMinusConstant      = driver.BlendFactorOneMinusConstant
+	BlendFactorConstantAlpha         = driver.BlendFactorConstantAlpha
+	BlendFactorOneMinusConstantAlpha = driver.BlendFactorOneMinusConstantAlpha
 )
 
 // BlendOp combines the weighted source and destination; the zero value adds. Min and max ignore the factors.
@@ -146,11 +146,11 @@ type BlendOp = driver.BlendOp
 
 // The blend operations.
 const (
-	BlendAdd             = driver.BlendAdd
-	BlendSubtract        = driver.BlendSubtract
-	BlendReverseSubtract = driver.BlendReverseSubtract
-	BlendMin             = driver.BlendMin
-	BlendMax             = driver.BlendMax
+	BlendOpAdd             = driver.BlendOpAdd
+	BlendOpSubtract        = driver.BlendOpSubtract
+	BlendOpReverseSubtract = driver.BlendOpReverseSubtract
+	BlendOpMin             = driver.BlendOpMin
+	BlendOpMax             = driver.BlendOpMax
 )
 
 // BlendComponent is the equation of the color or the alpha channel: result = Src*source (op) Dst*destination.
@@ -162,41 +162,41 @@ type BlendState = driver.BlendState
 
 // BlendAlpha is the usual non-premultiplied alpha blend: source*alpha + destination*(1-alpha), alpha accumulating the same way.
 func BlendAlpha() *BlendState {
-	c := BlendComponent{Src: FactorSrcAlpha, Dst: FactorOneMinusSrcAlpha}
-	return &BlendState{Color: c, Alpha: BlendComponent{Src: FactorOne, Dst: FactorOneMinusSrcAlpha}}
+	c := BlendComponent{Src: BlendFactorSrcAlpha, Dst: BlendFactorOneMinusSrcAlpha}
+	return &BlendState{Color: c, Alpha: BlendComponent{Src: BlendFactorOne, Dst: BlendFactorOneMinusSrcAlpha}}
 }
 
 // BlendPremultiplied blends a premultiplied source: source + destination*(1-alpha).
 func BlendPremultiplied() *BlendState {
-	c := BlendComponent{Src: FactorOne, Dst: FactorOneMinusSrcAlpha}
+	c := BlendComponent{Src: BlendFactorOne, Dst: BlendFactorOneMinusSrcAlpha}
 	return &BlendState{Color: c, Alpha: c}
 }
 
 // BlendAdditive adds the source (scaled by its alpha) to the destination.
 func BlendAdditive() *BlendState {
-	return &BlendState{Color: BlendComponent{Src: FactorSrcAlpha, Dst: FactorOne}, Alpha: BlendComponent{Src: FactorOne, Dst: FactorOne}}
+	return &BlendState{Color: BlendComponent{Src: BlendFactorSrcAlpha, Dst: BlendFactorOne}, Alpha: BlendComponent{Src: BlendFactorOne, Dst: BlendFactorOne}}
 }
 
-// ColorMask is the set of channels a color target writes. The zero value writes every channel; use [WriteNone] to write none.
+// ColorMask is the set of channels a color target writes. The zero value writes every channel; use [ColorWriteNone] to write none.
 type ColorMask uint8
 
 // The channel bits.
 const (
-	WriteR ColorMask = 1 << iota
-	WriteG
-	WriteB
-	WriteA
-	// WriteNone masks every channel out.
-	WriteNone ColorMask = 1 << 7
-	// WriteAll writes every channel (the zero value does the same).
-	WriteAll = WriteR | WriteG | WriteB | WriteA
+	ColorWriteR ColorMask = 1 << iota
+	ColorWriteG
+	ColorWriteB
+	ColorWriteA
+	// ColorWriteNone masks every channel out.
+	ColorWriteNone ColorMask = 1 << 7
+	// ColorWriteAll writes every channel (the zero value does the same).
+	ColorWriteAll = ColorWriteR | ColorWriteG | ColorWriteB | ColorWriteA
 )
 
 func (m ColorMask) driver() driver.ColorMask {
 	if m == 0 {
-		return driver.MaskAll
+		return driver.ColorWriteAll
 	}
-	return driver.ColorMask(m & WriteAll)
+	return driver.ColorMask(m & ColorWriteAll)
 }
 
 // ColorTarget is the format, blending and write mask of one color attachment of a pipeline.
@@ -438,7 +438,7 @@ func (d *Device) graphicsBackend(op string) (driver.GraphicsDevice, error) {
 	}
 	gd, ok := d.be.(driver.GraphicsDevice)
 	if !ok {
-		return nil, &UnsupportedError{Capability: "Graphics", Expected: "graphics pipelines", Actual: "backend " + d.backend + " has none"}
+		return nil, &UnsupportedError{Capability: CapabilityGraphics, Detail: "expected graphics pipelines; actual " + "backend " + d.backend + " has none"}
 	}
 	return gd, nil
 }
@@ -515,7 +515,7 @@ func (d *Device) NewGraphicsPipeline(desc GraphicsPipelineDesc) (*GraphicsPipeli
 			return nil, &ShapeError{Op: op, Arg: "colors", Msg: fmt.Sprintf("target %d is an integer format; integer formats cannot blend", i)}
 		}
 		dc[i] = driver.ColorTarget{Format: c.Format, Blend: c.Blend, Mask: c.WriteMask.driver()}
-		if c.WriteMask&WriteNone != 0 && c.WriteMask&WriteAll == 0 {
+		if c.WriteMask&ColorWriteNone != 0 && c.WriteMask&ColorWriteAll == 0 {
 			dc[i].Mask = 0
 		}
 	}
@@ -542,18 +542,18 @@ func (d *Device) NewGraphicsPipeline(desc GraphicsPipelineDesc) (*GraphicsPipeli
 		return nil, &ShapeError{Op: op, Arg: "sampleCount", Msg: fmt.Sprintf("%d is not 1, 2, 4 or 8", samples)}
 	}
 	if m := d.caps.MaxSampleCount; m != 0 && samples > m {
-		return nil, &UnsupportedError{Capability: "MaxSampleCount", Expected: u64s(uint64(samples)), Actual: u64s(uint64(m)), Limit: true}
+		return nil, &UnsupportedError{Capability: CapabilityMaxSampleCount, Need: uint64(samples), Have: uint64(m), Limit: true}
 	}
 	if desc.DepthClamp && !d.caps.DepthClamp {
-		return nil, &UnsupportedError{Capability: "DepthClamp", Expected: "depth clamping", Actual: "the device lacks it"}
+		return nil, &UnsupportedError{Capability: CapabilityDepthClamp, Detail: "expected depth clamping; actual the device lacks it"}
 	}
 	if desc.DepthBias.Clamp != 0 && !d.caps.DepthBiasClamp {
-		return nil, &UnsupportedError{Capability: "DepthBiasClamp", Expected: "a depth bias clamp", Actual: "the device lacks it"}
+		return nil, &UnsupportedError{Capability: CapabilityDepthBiasClamp, Detail: "expected a depth bias clamp; actual the device lacks it"}
 	}
 	if desc.PolygonMode != PolygonFill && !d.caps.FillModeNonSolid {
-		return nil, &UnsupportedError{Capability: "FillModeNonSolid", Expected: "line or point polygons", Actual: "the device lacks them"}
+		return nil, &UnsupportedError{Capability: CapabilityFillModeNonSolid, Detail: "expected line or point polygons; actual the device lacks them"}
 	}
-	if desc.Topology > PointList || desc.Cull > CullBack || desc.PolygonMode > PolygonPoint {
+	if desc.Topology > PrimitivePointList || desc.Cull > CullBack || desc.PolygonMode > PolygonPoint {
 		return nil, &ShapeError{Op: op, Arg: "desc", Msg: "an unknown topology, cull mode or polygon mode"}
 	}
 	dd := driver.GraphicsPipelineDesc{
@@ -607,7 +607,7 @@ func (d *Device) checkVertexBuffers(op string, vbs []VertexBufferLayout, sh Shad
 		if vb.Stride > MaxVertexStride {
 			return &ShapeError{Op: op, Arg: "vertexBuffers", Msg: fmt.Sprintf("buffer %d has stride %d; the most is %d", i, vb.Stride, MaxVertexStride)}
 		}
-		if vb.Step > StepInstance {
+		if vb.Step > StepModeInstance {
 			return &ShapeError{Op: op, Arg: "vertexBuffers", Msg: fmt.Sprintf("buffer %d has an unknown step mode", i)}
 		}
 		for _, a := range vb.Attributes {

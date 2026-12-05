@@ -39,9 +39,9 @@ type LogicOp uint8
 
 // The logic operations; any nonzero byte reads as true and outputs are 0 or 1.
 const (
-	And LogicOp = iota
-	Or
-	Xor
+	LogicAnd LogicOp = iota
+	LogicOr
+	LogicXor
 )
 
 // Integer is the family for int32, int64 and bool tensors. One variant serves both modes: integer arithmetic has no
@@ -133,7 +133,7 @@ func (k *Integer) Binary(enc *onegpu.Encoder, op IntegerOp, a, b Tensor, out Spa
 // Compare records out = a op b as a bool tensor, for int32, int64 or bool tensors of one type.
 func (k *Integer) Compare(enc *onegpu.Encoder, op CompareOp, a, b Tensor, out Span) error {
 	const name = "Integer.Compare"
-	if op > GreaterOrEqual {
+	if op > CompareGreaterOrEqual {
 		return shapeErr(name, "op", "unknown comparison")
 	}
 	if (a.Type != Int32 && a.Type != Int64 && a.Type != Bool) || a.Type != b.Type {
@@ -150,7 +150,7 @@ func (k *Integer) Compare(enc *onegpu.Encoder, op CompareOp, a, b Tensor, out Sp
 // Logic records out = a op b over bool tensors with broadcasting.
 func (k *Integer) Logic(enc *onegpu.Encoder, op LogicOp, a, b Tensor, out Span) error {
 	const name = "Integer.Logic"
-	if op > Xor {
+	if op > LogicXor {
 		return shapeErr(name, "op", "unknown operation")
 	}
 	if a.Type != Bool || b.Type != Bool {

@@ -90,7 +90,7 @@ func rnnReference(c rnnCase, x, w, r, bias, p, h0, c0 []float64) (y, yh, yc []fl
 		if d == 1 {
 			acts = rev
 		}
-		reverse := c.dir == kernels.Reverse || d == 1
+		reverse := c.dir == kernels.DirectionReverse || d == 1
 		for b := 0; b < c.b; b++ {
 			n := c.seq
 			if c.lens != nil {
@@ -137,9 +137,9 @@ func rnnReference(c rnnCase, x, w, r, bias, p, h0, c0 []float64) (y, yh, yc []fl
 				for u := 0; u < hid; u++ {
 					f, gg, hh := acts[0], acts[1], acts[2]
 					switch c.cell {
-					case kernels.RNN:
+					case kernels.CellRNN:
 						hn[u] = rnnAct(f, clip(pre[u]+rec[u]+wb(u)+rb(u)))
-					case kernels.LSTM:
+					case kernels.CellLSTM:
 						var pi, po, pf float64
 						if p != nil {
 							pi, po, pf = p[d*3*hid+u], p[d*3*hid+hid+u], p[d*3*hid+2*hid+u]
@@ -154,7 +154,7 @@ func rnnReference(c rnnCase, x, w, r, bias, p, h0, c0 []float64) (y, yh, yc []fl
 						cn[u] = fg*cs[u] + ig*ct
 						og := rnnAct(f, clip(pr(1)+po*cn[u]))
 						hn[u] = og * rnnAct(hh, cn[u])
-					case kernels.GRU:
+					case kernels.CellGRU:
 						z := rnnAct(f, clip(pre[u]+rec[u]+wb(u)+rb(u)))
 						rg := rnnAct(f, clip(pre[hid+u]+rec[hid+u]+wb(hid+u)+rb(hid+u)))
 						var cand float64
@@ -182,7 +182,7 @@ func rnnReference(c rnnCase, x, w, r, bias, p, h0, c0 []float64) (y, yh, yc []fl
 			}
 		}
 	}
-	if c.cell != kernels.LSTM {
+	if c.cell != kernels.CellLSTM {
 		for i := range yc {
 			yc[i] = 0
 		}
@@ -216,7 +216,7 @@ func runRecurrent(t *testing.T, d *onegpu.Device, c rnnCase) (got, want []float6
 	}
 	if c.init {
 		h0b, h0v = gen(dirs*c.b*hid, 0.5, 0)
-		if c.cell == kernels.LSTM {
+		if c.cell == kernels.CellLSTM {
 			c0b, c0v = gen(dirs*c.b*hid, 0.5, 0)
 		}
 	}
@@ -284,7 +284,7 @@ func runRecurrent(t *testing.T, d *onegpu.Device, c rnnCase) (got, want []float6
 		return kernels.Span{Buffer: newBuf(t, d, make([]byte, (n*sz+3)/4*4+8)), Type: c.elem, Offset: 1}
 	}
 	ops.Y, ops.YH = zeros(yLen), zeros(dirs*c.b*hid)
-	if c.cell == kernels.LSTM {
+	if c.cell == kernels.CellLSTM {
 		ops.YC = zeros(dirs * c.b * hid)
 	}
 	fam, err := kernels.NewRecurrent(d, c.mode)
@@ -309,7 +309,7 @@ func runRecurrent(t *testing.T, d *onegpu.Device, c rnnCase) (got, want []float6
 		return out
 	}
 	got, gotH = read(ops.Y, yLen), read(ops.YH, dirs*c.b*hid)
-	if c.cell == kernels.LSTM {
+	if c.cell == kernels.CellLSTM {
 		gotC = read(ops.YC, dirs*c.b*hid)
 	}
 	// into the reference's order
@@ -358,25 +358,25 @@ func f64Err(got, want []float64) float64 {
 
 func TestRecurrentMatchesReference(t *testing.T) {
 	var cases []rnnCase
-	for _, cell := range []kernels.RecurrentCell{kernels.RNN, kernels.GRU, kernels.LSTM} {
-		for _, dir := range []kernels.RecurrentDirection{kernels.Forward, kernels.Reverse, kernels.Bidirectional} {
+	for _, cell := range []kernels.RecurrentCell{kernels.CellRNN, kernels.CellGRU, kernels.CellLSTM} {
+		for _, dir := range []kernels.RecurrentDirection{kernels.DirectionForward, kernels.DirectionReverse, kernels.DirectionBidirectional} {
 			cases = append(cases,
 				rnnCase{name: "plain", cell: cell, dir: dir, seq: 5, b: 3, in: 7, hid: 6},
-				rnnCase{name: "full", cell: cell, dir: dir, seq: 6, b: 10, in: 5, hid: 13, bias: true, init: true, peep: cell == kernels.LSTM, lens: []int32{6, 3, 0, 1, 6, 2, 5, 4, 6, 6}, batchFirst: dir != Forward0},
-				rnnCase{name: "clip-lbr", cell: cell, dir: dir, seq: 4, b: 2, in: 4, hid: 9, bias: true, clip: 0.4, lbr: cell == kernels.GRU, inputForg: cell == kernels.LSTM, elem: kernels.Float16},
+				rnnCase{name: "full", cell: cell, dir: dir, seq: 6, b: 10, in: 5, hid: 13, bias: true, init: true, peep: cell == kernels.CellLSTM, lens: []int32{6, 3, 0, 1, 6, 2, 5, 4, 6, 6}, batchFirst: dir != Forward0},
+				rnnCase{name: "clip-lbr", cell: cell, dir: dir, seq: 4, b: 2, in: 4, hid: 9, bias: true, clip: 0.4, lbr: cell == kernels.CellGRU, inputForg: cell == kernels.CellLSTM, elem: kernels.Float16},
 			)
 		}
 	}
 	cases = append(cases,
-		rnnCase{name: "arena", cell: kernels.LSTM, seq: 6, b: 3, in: 8, hid: 10, dir: kernels.Bidirectional, bias: true, arena: true},
-		rnnCase{name: "empty-seq", cell: kernels.LSTM, seq: 0, b: 3, in: 4, hid: 5, init: true},
-		rnnCase{name: "acts", cell: kernels.LSTM, seq: 4, b: 2, in: 4, hid: 5, bias: true, dir: kernels.Bidirectional,
+		rnnCase{name: "arena", cell: kernels.CellLSTM, seq: 6, b: 3, in: 8, hid: 10, dir: kernels.DirectionBidirectional, bias: true, arena: true},
+		rnnCase{name: "empty-seq", cell: kernels.CellLSTM, seq: 0, b: 3, in: 4, hid: 5, init: true},
+		rnnCase{name: "acts", cell: kernels.CellLSTM, seq: 4, b: 2, in: 4, hid: 5, bias: true, dir: kernels.DirectionBidirectional,
 			acts: []kernels.RecurrentActivation{{Kind: kernels.ActHardSigmoid, Alpha: 0.3, Beta: 0.5}, {Kind: kernels.ActElu, Alpha: 0.7}, {Kind: kernels.ActSoftsign}},
 			rev:  []kernels.RecurrentActivation{{Kind: kernels.ActLeakyRelu, Alpha: 0.1}, {Kind: kernels.ActScaledTanh, Alpha: 1.2, Beta: 0.8}, {Kind: kernels.ActSoftplus}}},
-		rnnCase{name: "recognizer", cell: kernels.LSTM, seq: 80, b: 1, in: 64, hid: 48, dir: kernels.Bidirectional, bias: true},
+		rnnCase{name: "recognizer", cell: kernels.CellLSTM, seq: 80, b: 1, in: 64, hid: 48, dir: kernels.DirectionBidirectional, bias: true},
 	)
 	for _, c := range cases {
-		if c.cell == kernels.GRU && c.name == "acts" {
+		if c.cell == kernels.CellGRU && c.name == "acts" {
 			continue
 		}
 		tol := 1e-5
@@ -394,7 +394,7 @@ func TestRecurrentMatchesReference(t *testing.T) {
 						t.Fatalf("the reference output is all but zero (peak %g): the case judges nothing", peak)
 					}
 					for what, pair := range map[string][2][]float64{"Y": {y, wy}, "Yh": {h, wh}, "Yc": {cc, wc}} {
-						if len(pair[1]) == 0 || (what == "Yc" && c.cell != kernels.LSTM) {
+						if len(pair[1]) == 0 || (what == "Yc" && c.cell != kernels.CellLSTM) {
 							continue
 						}
 						if e := f64Err(pair[0], pair[1]); e > tol {
@@ -408,7 +408,7 @@ func TestRecurrentMatchesReference(t *testing.T) {
 }
 
 // Forward0 is the zero direction, named so the table above reads as intended.
-const Forward0 = kernels.Forward
+const Forward0 = kernels.DirectionForward
 
 func peakAbs(a []float64) float64 {
 	m := 0.0

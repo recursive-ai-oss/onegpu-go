@@ -100,14 +100,14 @@ func resolveLayout(op string, t *Texture, r TextureRegion, l BufferLayout) (driv
 	return driver.BufferTextureCopy{Offset: l.Offset, BytesPerRow: bpr, RowsPerImage: rpi}, n, nil
 }
 
-// CopyBufferToTexture records a copy of buffer data into the region of dst. src needs [UsageCopySrc], dst needs
+// CopyBufferToTexture records a copy of buffer data into the region of dst. src needs [BufferCopySrc], dst needs
 // [TextureCopyDst] and one sample; the buffer range given by layout is checked now (see [BufferLayout]).
 func (e *Encoder) CopyBufferToTexture(src *Buffer, layout BufferLayout, dst *Texture, region TextureRegion) error {
 	return e.bufTex("Encoder.CopyBufferToTexture", src, layout, dst, region, true)
 }
 
 // CopyTextureToBuffer records a copy of the region of src into a buffer. src needs [TextureCopySrc] and one sample,
-// dst needs [UsageCopyDst]. Bytes of the buffer between rows keep their value.
+// dst needs [BufferCopyDst]. Bytes of the buffer between rows keep their value.
 func (e *Encoder) CopyTextureToBuffer(src *Texture, region TextureRegion, dst *Buffer, layout BufferLayout) error {
 	return e.bufTex("Encoder.CopyTextureToBuffer", dst, layout, src, region, false)
 }
@@ -117,9 +117,9 @@ func (e *Encoder) bufTex(op string, buf *Buffer, layout BufferLayout, tex *Textu
 		return err
 	}
 	d := e.dev
-	texNeed, bufNeed := TextureCopySrc, UsageCopyDst
+	texNeed, bufNeed := TextureCopySrc, BufferCopyDst
 	if toTex {
-		texNeed, bufNeed = TextureCopyDst, UsageCopySrc
+		texNeed, bufNeed = TextureCopyDst, BufferCopySrc
 	}
 	if err := d.checkTexture(op, "texture", tex, texNeed); err != nil {
 		return err
@@ -243,7 +243,7 @@ func (e *Encoder) GenerateMips(t *Texture) error {
 		return err
 	}
 	if t.desc.Format.IsDepth() || t.desc.Format.IsInteger() {
-		return &UnsupportedError{Capability: "GenerateMipsFormat", Expected: "a filterable color format", Actual: t.desc.Format.String()}
+		return &UnsupportedError{Capability: CapabilityGenerateMipsFormat, Detail: "expected a filterable color format; actual " + t.desc.Format.String()}
 	}
 	if err := notMultisampled(op, t, "mip generation"); err != nil {
 		return err

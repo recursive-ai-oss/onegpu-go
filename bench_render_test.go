@@ -83,7 +83,7 @@ func quadsFrameOn(b *testing.B, d *onegpu.Device, w, h uint32, n int, side float
 	for i := range pix {
 		pix[i] = byte(i*7) | 0x40
 	}
-	if err := d.WriteTexture(src, src.Level(0, 0), pix); err != nil {
+	if err := d.WriteTexture(context.Background(), src, src.Level(0, 0), pix); err != nil {
 		b.Fatal(err)
 	}
 	smp, err := d.NewSampler(onegpu.LinearSampler())
@@ -105,10 +105,10 @@ func quadsFrameOn(b *testing.B, d *onegpu.Device, w, h uint32, n int, side float
 			v = append(v, rdFloats(c[0], c[1], 1, 1, 1, 0.75, c[2], c[3])...)
 		}
 	}
-	if f.vb, err = d.CreateBuffer(onegpu.BufferDesc{Size: uint64(len(v)), Usage: onegpu.UsageVertex | onegpu.UsageCopyDst}); err != nil {
+	if f.vb, err = d.NewBuffer(onegpu.BufferDesc{Size: uint64(len(v)), Usage: onegpu.BufferVertex | onegpu.BufferCopyDst}); err != nil {
 		b.Fatal(err)
 	}
-	if err := d.WriteBuffer(f.vb, 0, v); err != nil {
+	if err := d.WriteBuffer(context.Background(), f.vb, 0, v); err != nil {
 		b.Fatal(err)
 	}
 	f.vcount = uint32(6 * n)
@@ -143,7 +143,7 @@ func (f *benchFrame) draw(b *testing.B) {
 	if err := p.End(); err != nil {
 		b.Fatal(err)
 	}
-	if err := f.d.Submit(e); err != nil {
+	if err := f.d.Submit(context.Background(), e); err != nil {
 		b.Fatal(err)
 	}
 }

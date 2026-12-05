@@ -146,7 +146,7 @@ func TestMetalDispatchPushIndirect(t *testing.T) {
 			must(t, p.Dispatch(16, 1, 1))
 		}
 		must(t, p.End())
-		must(t, d.Submit(enc))
+		must(t, d.Submit(context.Background(), enc))
 		for i, v := range cmpRead(t, d, outB) {
 			if want := in[i] + add; v != want {
 				t.Fatalf("indirect=%v: out[%d] = %d, want %d", indirect, i, v, want)
@@ -186,10 +186,10 @@ func TestMetalTextureRoundTrip(t *testing.T) {
 	for i := range data {
 		data[i] = byte(i*5 + 1)
 	}
-	must(t, d.WriteTexture(a, onegpu.TextureRegion{Width: 8, Height: 4, Depth: 1}, data))
+	must(t, d.WriteTexture(context.Background(), a, onegpu.TextureRegion{Width: 8, Height: 4, Depth: 1}, data))
 	enc, _ := d.NewEncoder()
 	must(t, enc.CopyTexture(a, b))
-	must(t, d.Submit(enc))
+	must(t, d.Submit(context.Background(), enc))
 	got := make([]byte, len(data))
 	must(t, d.ReadTexture(context.Background(), b, onegpu.TextureRegion{Width: 8, Height: 4, Depth: 1}, got))
 	if string(got) != string(data) {

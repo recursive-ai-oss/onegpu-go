@@ -171,15 +171,15 @@ func NewAttention(dev *onegpu.Device, opts ...Option) (*Attention, error) {
 	switch e.cfg.attnVariant {
 	case AttentionPairs:
 		if !shuffle {
-			return nil, &onegpu.UnsupportedError{Capability: "SubgroupShuffle", Expected: "subgroup shuffles for the pairs variant", Actual: "not available or ruled out"}
+			return nil, &onegpu.UnsupportedError{Capability: onegpu.CapabilitySubgroupShuffle, Detail: "expected subgroup shuffles for the pairs variant; actual not available or ruled out"}
 		}
 		a.pairs = true
 	case AttentionCooperative:
 		if e.cfg.noMatrixHW {
-			return nil, &onegpu.UnsupportedError{Capability: "CooperativeMatrix", Expected: "matrix hardware for the cooperative variant", Actual: "ruled out by WithoutMatrixHardware"}
+			return nil, &onegpu.UnsupportedError{Capability: onegpu.CapabilityCooperativeMatrix, Detail: "expected matrix hardware for the cooperative variant; actual ruled out by WithoutMatrixHardware"}
 		}
 		if !attnCoopDevice(e.dev.Backend(), c, driver.ScalarF16) {
-			return nil, &onegpu.UnsupportedError{Capability: "CooperativeMatrix", Expected: "16 x 16 x 16 float16 matrices, 32-wide full subgroups", Actual: "not available"}
+			return nil, &onegpu.UnsupportedError{Capability: onegpu.CapabilityCooperativeMatrix, Detail: "expected 16 x 16 x 16 float16 matrices, 32-wide full subgroups; actual not available"}
 		}
 		a.coop = true
 	case AttentionAuto:
@@ -197,7 +197,7 @@ func NewAttention(dev *onegpu.Device, opts ...Option) (*Attention, error) {
 // coopShape reports whether a listed matrix shape is one the cooperative kernels run for element type t with a float32
 // accumulator. The kernels are written for 16 x 16 x 16 matrices; Metal lists 8 x 8 x 8 simdgroup matrices and the shader
 // compiler lowers each 16 x 16 matrix to a 2 x 2 block of them.
-func coopShape(backend string, s driver.CooperativeMatrixShape, t driver.ScalarType) bool {
+func coopShape(backend onegpu.Backend, s driver.CooperativeMatrixShape, t driver.ScalarType) bool {
 	n := uint32(16)
 	if backend == "metal" {
 		n = 8
@@ -207,7 +207,7 @@ func coopShape(backend string, s driver.CooperativeMatrixShape, t driver.ScalarT
 
 // attnCoopDevice reports whether the device runs the cooperative kernels for 16-bit elements of scalar type t: 16 x 16 x 16
 // matrices with float32 accumulation, full 32-wide subgroups (pinned where the device offers several widths).
-func attnCoopDevice(backend string, c driver.ComputeCapabilities, t driver.ScalarType) bool {
+func attnCoopDevice(backend onegpu.Backend, c driver.ComputeCapabilities, t driver.ScalarType) bool {
 	if !c.CooperativeMatrix || !c.FullSubgroups || c.SubgroupMinSize > 32 || c.SubgroupMaxSize < 32 ||
 		(c.SubgroupMinSize != c.SubgroupMaxSize && !c.SubgroupSizeControl) {
 		return false
@@ -388,10 +388,10 @@ func (a *Attention) Encode(enc *onegpu.Encoder, p AttentionProblem, ops Attentio
 	}
 	if ops.Type == BFloat16 {
 		if !a.BFloat16Available() {
-			return &onegpu.UnsupportedError{Capability: "CooperativeMatrix", Expected: "bfloat16 matrix hardware for bfloat16 attention", Actual: "not available"}
+			return &onegpu.UnsupportedError{Capability: onegpu.CapabilityCooperativeMatrix, Detail: "expected bfloat16 matrix hardware for bfloat16 attention; actual not available"}
 		}
 		if p.HeadDim > MaxAttentionMatrixHeadDim {
-			return &onegpu.UnsupportedError{Capability: "HeadDim", Expected: "at most " + itoa(MaxAttentionMatrixHeadDim) + " for bfloat16", Actual: itoa(p.HeadDim), Limit: true}
+			return &onegpu.UnsupportedError{Capability: onegpu.CapabilityHeadDim, Need: uint64(p.HeadDim), Have: MaxAttentionMatrixHeadDim, Limit: true, Detail: "bfloat16 attention takes a head dimension of at most " + itoa(MaxAttentionMatrixHeadDim)}
 		}
 	}
 	lq := defaultLayout(p.Q, p.Heads, p.QLen, p.HeadDim)
@@ -478,7 +478,7 @@ func (a *Attention) Encode(enc *onegpu.Encoder, p AttentionProblem, ops Attentio
 		}
 	}
 	if a.dummy == nil {
-		d, err := a.e.dev.CreateBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.DefaultComputeUsage, Label: "attention.unused"})
+		d, err := a.e.dev.NewBuffer(onegpu.BufferDesc{Size: 16, Usage: onegpu.DefaultComputeUsage, Label: "attention.unused"})
 		if err != nil {
 			return err
 		}
@@ -600,7 +600,7 @@ func (a *Attention) ownScratch(n int) (*onegpu.Buffer, error) {
 		return a.own, nil
 	}
 	n = max(n, a.ownLn*2)
-	b, err := a.e.dev.CreateBuffer(onegpu.BufferDesc{Size: uint64(n) * 4, Usage: onegpu.DefaultComputeUsage, Label: "attention.scratch"})
+	b, err := a.e.dev.NewBuffer(onegpu.BufferDesc{Size: uint64(n) * 4, Usage: onegpu.DefaultComputeUsage, Label: "attention.scratch"})
 	if err != nil {
 		return nil, err
 	}

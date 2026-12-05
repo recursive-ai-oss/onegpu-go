@@ -35,7 +35,7 @@ func (d *Device) NewTimestampSet(count uint32) (*TimestampSet, error) {
 		return nil, err
 	}
 	if !d.caps.Timestamps {
-		return nil, &UnsupportedError{Capability: "Timestamps", Expected: "timestamp queries", Actual: "the " + d.backend + " device reports none"}
+		return nil, &UnsupportedError{Capability: CapabilityTimestamps, Detail: "expected timestamp queries; actual " + "the " + d.backend + " device reports none"}
 	}
 	if count == 0 {
 		return nil, &ShapeError{Op: op, Arg: "count", Msg: "must be positive"}

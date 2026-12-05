@@ -35,7 +35,7 @@ type Device struct {
 }
 
 // Backend returns the name of the backend the device runs on: "cpu", "vulkan", "metal", "d3d12" or "webgpu".
-func (d *Device) Backend() string { return d.backend }
+func (d *Device) Backend() Backend { return Backend(d.backend) }
 
 // Adapter returns the adapter the device was opened on. It works after a loss and after Close.
 func (d *Device) Adapter() AdapterInfo { return d.adapter }
@@ -83,18 +83,18 @@ func callHandler(fn func(error), err error) {
 // SimulateLoss makes the device lost with [LostSimulated], for testing a consumer's handling. It does nothing when
 // the device is already lost.
 func (d *Device) SimulateLoss() {
-	d.markLost(driver.LostInfo{Reason: driver.LostSimulated, Operation: "Device.SimulateLoss", Message: "the loss was simulated"})
+	d.markLost(driver.LostInfo{Reason: driver.LostSimulated, Op: "Device.SimulateLoss", Msg: "the loss was simulated"}, nil)
 }
 
 // markLost records the first loss, closes Done and runs the handlers; later calls return the first loss.
-func (d *Device) markLost(i driver.LostInfo) *DeviceLostError {
+func (d *Device) markLost(i driver.LostInfo, cause error) *DeviceLostError {
 	d.mu.Lock()
 	if d.lost != nil {
 		e := d.lost
 		d.mu.Unlock()
 		return e
 	}
-	e := &DeviceLostError{Reason: i.Reason, Operation: i.Operation, Message: i.Message}
+	e := &DeviceLostError{Reason: i.Reason, Op: i.Op, Msg: i.Msg, Err: cause}
 	d.lost = e
 	hs := d.handlers
 	d.handlers = nil
@@ -126,24 +126,24 @@ func (d *Device) wrap(op string, err error, requested uint64) error {
 	}
 	var le *driver.LostError
 	if errors.As(err, &le) {
-		if le.Info.Operation == "" {
-			le.Info.Operation = op
+		if le.Info.Op == "" {
+			le.Info.Op = op
 		}
-		return d.markLost(le.Info)
+		return d.markLost(le.Info, le)
 	}
 	if errors.Is(err, driver.ErrOutOfMemory) {
 		return &OutOfMemoryError{RequestedBytes: requested}
 	}
 	var ue *driver.UnsupportedError
 	if errors.As(err, &ue) {
-		return &UnsupportedError{Capability: ue.Capability, Expected: ue.Expected, Actual: ue.Actual}
+		return &UnsupportedError{Capability: ue.Capability, Limit: ue.Limit, Need: ue.Need, Have: ue.Have, Detail: ue.Detail}
 	}
 	var ie *driver.InvalidError
 	if errors.As(err, &ie) {
 		return &ShapeError{Op: op, Arg: ie.Arg, Msg: ie.Msg}
 	}
 	if errors.Is(err, driver.ErrCommandFailed) {
-		return &CommandFailedError{Reason: CommandFailureUnknown, Message: err.Error()}
+		return &CommandFailedError{Reason: CommandFailureUnknown, Msg: err.Error(), Err: err}
 	}
 	return err
 }
@@ -162,7 +162,7 @@ func (d *Device) wrapOpen(err error) error {
 		return err
 	}
 	if errors.Is(err, driver.ErrValidationUnavailable) {
-		return &UnsupportedError{Capability: "Validation", Expected: "the validation layer", Actual: err.Error()}
+		return &UnsupportedError{Capability: CapabilityValidation, Detail: "expected the validation layer; actual " + err.Error()}
 	}
 	return d.wrap("Open", err, 0)
 }

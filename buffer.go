@@ -12,21 +12,21 @@ type BufferUsage = driver.BufferUsage
 
 // Buffer usage bits.
 const (
-	UsageVertex   = driver.UsageVertex
-	UsageIndex    = driver.UsageIndex
-	UsageUniform  = driver.UsageUniform
-	UsageStorage  = driver.UsageStorage
-	UsageCopySrc  = driver.UsageCopySrc
-	UsageCopyDst  = driver.UsageCopyDst
-	UsageIndirect = driver.UsageIndirect
+	BufferVertex   = driver.BufferVertex
+	BufferIndex    = driver.BufferIndex
+	BufferUniform  = driver.BufferUniform
+	BufferStorage  = driver.BufferStorage
+	BufferCopySrc  = driver.BufferCopySrc
+	BufferCopyDst  = driver.BufferCopyDst
+	BufferIndirect = driver.BufferIndirect
 
 	// DefaultComputeUsage is what helpers that take no usage use: storage, copy source and copy destination.
-	DefaultComputeUsage = UsageStorage | UsageCopySrc | UsageCopyDst
+	DefaultComputeUsage = BufferStorage | BufferCopySrc | BufferCopyDst
 
-	allUsage = UsageVertex | UsageIndex | UsageUniform | UsageStorage | UsageCopySrc | UsageCopyDst | UsageIndirect
+	allUsage = BufferVertex | BufferIndex | BufferUniform | BufferStorage | BufferCopySrc | BufferCopyDst | BufferIndirect
 )
 
-// BufferDesc describes a buffer for [Device.CreateBuffer].
+// BufferDesc describes a buffer for [Device.NewBuffer].
 type BufferDesc struct {
 	// Size in bytes; must be positive and at most Capabilities().Compute.MaxBufferBytes.
 	Size uint64
@@ -86,12 +86,12 @@ func (b *Buffer) isClosed() bool {
 	return b.closed
 }
 
-// CreateBuffer allocates a buffer. Its contents are zero on the CPU backend and unspecified on others until written.
+// NewBuffer allocates a buffer. Its contents are zero on the CPU backend and unspecified on others until written.
 //
 // Errors: [*ShapeError] for a zero Size, an empty or unknown Usage; [*UnsupportedError] (a limit, matching ErrLimit)
 // when Size exceeds MaxBufferBytes; [*OutOfMemoryError] when the platform has no memory, with nothing left allocated.
-func (d *Device) CreateBuffer(desc BufferDesc) (*Buffer, error) {
-	const op = "Device.CreateBuffer"
+func (d *Device) NewBuffer(desc BufferDesc) (*Buffer, error) {
+	const op = "Device.NewBuffer"
 	if err := d.enter(op); err != nil {
 		return nil, err
 	}
@@ -102,7 +102,7 @@ func (d *Device) CreateBuffer(desc BufferDesc) (*Buffer, error) {
 		return nil, &ShapeError{Op: op, Arg: "usage", Msg: "must be a non-empty set of the Usage constants"}
 	}
 	if max := d.caps.Compute.MaxBufferBytes; max != 0 && desc.Size > max {
-		return nil, &UnsupportedError{Capability: "MaxBufferBytes", Expected: u64s(desc.Size), Actual: u64s(max), Limit: true}
+		return nil, &UnsupportedError{Capability: CapabilityMaxBufferBytes, Need: desc.Size, Have: max, Limit: true}
 	}
 	be, err := d.be.CreateBuffer(driver.BufferDesc{Size: desc.Size, Usage: desc.Usage, Label: desc.Label})
 	if err != nil {
@@ -147,16 +147,23 @@ func (d *Device) checkRange(op string, b *Buffer, offset, n uint64, need BufferU
 
 // WriteBuffer copies data into b at offset. The write is ordered after every earlier write and submission and before
 // every later one; it may return before the device has executed it. data may be reused when the call returns.
-// b needs [UsageCopyDst]. An empty data does nothing.
-func (d *Device) WriteBuffer(b *Buffer, offset uint64, data []byte) error {
-	return d.writeBuffer(context.Background(), "Device.WriteBuffer", b, offset, data)
+// b needs [BufferCopyDst]. An empty data does nothing.
+//
+// A write can wait for staging memory (the Vulkan backend does when its budget is full): ctx ends that wait, the call
+// returns ctx.Err(), part of the range may have been written, the device stays usable and nothing the GPU may still use
+// is released. A ctx that is already done is returned before anything happens, on every backend.
+func (d *Device) WriteBuffer(ctx context.Context, b *Buffer, offset uint64, data []byte) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return d.writeBuffer(ctx, "Device.WriteBuffer", b, offset, data)
 }
 
 func (d *Device) writeBuffer(ctx context.Context, op string, b *Buffer, offset uint64, data []byte) error {
 	if err := d.enter(op); err != nil {
 		return err
 	}
-	if err := d.checkRange(op, b, offset, uint64(len(data)), UsageCopyDst, "buffer"); err != nil {
+	if err := d.checkRange(op, b, offset, uint64(len(data)), BufferCopyDst, "buffer"); err != nil {
 		return err
 	}
 	if len(data) == 0 {
@@ -229,7 +236,7 @@ func (p *Pending) Wait(ctx context.Context) error {
 
 // ReadBufferAsync starts copying len(dst) bytes of b at offset into dst, behind all work submitted so far, and returns
 // at once. dst must stay untouched until the returned [*Pending] is done. Reads finish in submission order. Closing
-// the device finishes pending reads first. b needs [UsageCopySrc]. An empty dst completes at once.
+// the device finishes pending reads first. b needs [BufferCopySrc]. An empty dst completes at once.
 func (d *Device) ReadBufferAsync(b *Buffer, offset uint64, dst []byte) (*Pending, error) {
 	return d.readAsync("Device.ReadBufferAsync", b, offset, dst, nil)
 }
@@ -238,7 +245,7 @@ func (d *Device) readAsync(op string, b *Buffer, offset uint64, dst []byte, fini
 	if err := d.enter(op); err != nil {
 		return nil, err
 	}
-	if err := d.checkRange(op, b, offset, uint64(len(dst)), UsageCopySrc, "buffer"); err != nil {
+	if err := d.checkRange(op, b, offset, uint64(len(dst)), BufferCopySrc, "buffer"); err != nil {
 		return nil, err
 	}
 	if len(dst) == 0 {
@@ -332,7 +339,7 @@ func (d *Device) NewEncoder() (*Encoder, error) {
 }
 
 // CopyBuffer records a copy of size bytes from src at srcOffset to dst at dstOffset. Both ranges are checked now.
-// src needs [UsageCopySrc] and dst [UsageCopyDst]; they may be the same buffer when the ranges do not overlap.
+// src needs [BufferCopySrc] and dst [BufferCopyDst]; they may be the same buffer when the ranges do not overlap.
 // A zero size records nothing.
 func (e *Encoder) CopyBuffer(src *Buffer, srcOffset uint64, dst *Buffer, dstOffset, size uint64) error {
 	const op = "Encoder.CopyBuffer"
@@ -343,10 +350,10 @@ func (e *Encoder) CopyBuffer(src *Buffer, srcOffset uint64, dst *Buffer, dstOffs
 	if e.passOpen() {
 		return &MisuseError{Op: op, Msg: "a pass is open; end it first"}
 	}
-	if err := d.checkRange(op, src, srcOffset, size, UsageCopySrc, "source"); err != nil {
+	if err := d.checkRange(op, src, srcOffset, size, BufferCopySrc, "source"); err != nil {
 		return err
 	}
-	if err := d.checkRange(op, dst, dstOffset, size, UsageCopyDst, "destination"); err != nil {
+	if err := d.checkRange(op, dst, dstOffset, size, BufferCopyDst, "destination"); err != nil {
 		return err
 	}
 	if size == 0 {
@@ -360,9 +367,14 @@ func (e *Encoder) CopyBuffer(src *Buffer, srcOffset uint64, dst *Buffer, dstOffs
 }
 
 // Submit hands the recorded commands to the device. An encoder can be submitted once; an empty one is a valid
-// submission that does nothing. Buffers closed since recording make the submission fail with [ErrMisuse].
-func (d *Device) Submit(e *Encoder) error {
+// submission that does nothing. Buffers closed since recording make the submission fail with [ErrMisuse]. A ctx that
+// is already done is returned without submitting, and the encoder stays unsubmitted. Submit itself does not wait on
+// the GPU; ctx is not looked at again once the commands are handed over.
+func (d *Device) Submit(ctx context.Context, e *Encoder) error {
 	const op = "Device.Submit"
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if e == nil {
 		return &ShapeError{Op: op, Arg: "encoder", Msg: "is nil"}
 	}

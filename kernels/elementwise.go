@@ -10,15 +10,15 @@ import (
 // BinaryOp is an arithmetic operation of [Elementwise.Binary].
 type BinaryOp uint8
 
-// The binary operations. Min and Max return NaN when either operand is NaN.
+// The binary operations. BinaryMin and BinaryMax return NaN when either operand is NaN.
 const (
-	Add BinaryOp = iota
-	Sub
-	Mul
-	Div
-	Pow
-	Min
-	Max
+	BinaryAdd BinaryOp = iota
+	BinarySub
+	BinaryMul
+	BinaryDiv
+	BinaryPow
+	BinaryMin
+	BinaryMax
 )
 
 // CompareOp is a comparison of [Elementwise.Compare] and [Integer.Compare]. Every comparison with a NaN is false.
@@ -26,39 +26,39 @@ type CompareOp uint8
 
 // The comparisons.
 const (
-	Equal CompareOp = iota
-	Less
-	Greater
-	LessOrEqual
-	GreaterOrEqual
+	CompareEqual CompareOp = iota
+	CompareLess
+	CompareGreater
+	CompareLessOrEqual
+	CompareGreaterOrEqual
 )
 
 // UnaryOp is a unary function of [Elementwise.Unary] and of a fused [Activation].
 type UnaryOp uint8
 
-// The unary functions. Neg and Abs act on the sign bit and Relu keeps NaN, so they are exact. GeluErf is
-// x/2 (1 + erf(x/sqrt 2)), GeluTanh its tanh approximation, Silu is x sigmoid(x), HardSigmoid is
-// clamp(P0 x + P1, 0, 1), HardSwish is x clamp(x/6 + 1/2, 0, 1), Clip is clamp(x, P0, P1) and LeakyRelu is x for x >= 0
+// The unary functions. UnaryNeg and UnaryAbs act on the sign bit and UnaryRelu keeps NaN, so they are exact. UnaryGeluErf is
+// x/2 (1 + erf(x/sqrt 2)), UnaryGeluTanh its tanh approximation, UnarySilu is x sigmoid(x), UnaryHardSigmoid is
+// clamp(P0 x + P1, 0, 1), UnaryHardSwish is x clamp(x/6 + 1/2, 0, 1), UnaryClip is clamp(x, P0, P1) and UnaryLeakyRelu is x for x >= 0
 // and P0 x otherwise.
 const (
-	Identity UnaryOp = iota
-	Neg
-	Abs
-	Sqrt
-	Reciprocal
-	Exp
-	Log
-	Tanh
-	Erf
-	Sigmoid
-	Relu
-	GeluErf
-	GeluTanh
-	Silu
-	HardSigmoid
-	HardSwish
-	Clip
-	LeakyRelu
+	UnaryIdentity UnaryOp = iota
+	UnaryNeg
+	UnaryAbs
+	UnarySqrt
+	UnaryReciprocal
+	UnaryExp
+	UnaryLog
+	UnaryTanh
+	UnaryErf
+	UnarySigmoid
+	UnaryRelu
+	UnaryGeluErf
+	UnaryGeluTanh
+	UnarySilu
+	UnaryHardSigmoid
+	UnaryHardSwish
+	UnaryClip
+	UnaryLeakyRelu
 	numUnary
 )
 
@@ -142,7 +142,7 @@ func (k *Elementwise) checkOut(op string, out Span, n int, ins ...Tensor) error 
 // 8 and must merge to at most 6 dimensions.
 func (k *Elementwise) Binary(enc *onegpu.Encoder, op BinaryOp, a, b Tensor, out Span, act *Activation) error {
 	const name = "Elementwise.Binary"
-	if op > Max {
+	if op > BinaryMax {
 		return shapeErr(name, "op", "unknown operation")
 	}
 	if !a.Type.isFloat() || a.Type != b.Type || a.Type != out.Type {
@@ -239,7 +239,7 @@ func outOverlapIdentity(op string, out Span, n int, in Span) error {
 // bfloat16 of one type; out is [Bool] and holds the broadcast shape's elements.
 func (k *Elementwise) Compare(enc *onegpu.Encoder, op CompareOp, a, b Tensor, out Span) error {
 	const name = "Elementwise.Compare"
-	if op > GreaterOrEqual {
+	if op > CompareGreaterOrEqual {
 		return shapeErr(name, "op", "unknown comparison")
 	}
 	if !a.Type.isFloat() || a.Type != b.Type || out.Type != Bool {

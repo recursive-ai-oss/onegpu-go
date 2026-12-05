@@ -109,12 +109,12 @@ func TestD3D12DrawBlendFullscreen(t *testing.T) {
 	for _, p := range [][2]float32{{-1, 1}, {-1, -3}, {3, 1}} {
 		v = append(v, dxFloats(p[0], p[1], 0, 1, 0, 0, 0.5)...)
 	}
-	vb, err := d.CreateBuffer(onegpu.BufferDesc{Size: uint64(len(v)), Usage: onegpu.UsageVertex | onegpu.UsageCopyDst})
+	vb, err := d.NewBuffer(onegpu.BufferDesc{Size: uint64(len(v)), Usage: onegpu.BufferVertex | onegpu.BufferCopyDst})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer vb.Close()
-	if err := d.WriteBuffer(vb, 0, v); err != nil {
+	if err := d.WriteBuffer(context.Background(), vb, 0, v); err != nil {
 		t.Fatal(err)
 	}
 	tex, err := d.NewTexture(onegpu.Texture2D(40, 30, onegpu.FormatRgba8Unorm, onegpu.TextureRenderTarget|onegpu.TextureCopySrc))
@@ -136,7 +136,7 @@ func TestD3D12DrawBlendFullscreen(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := d.Submit(enc); err != nil {
+	if err := d.Submit(context.Background(), enc); err != nil {
 		t.Fatal(err)
 	}
 	got := make([]byte, tex.LevelBytes(0))

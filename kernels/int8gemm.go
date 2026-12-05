@@ -98,7 +98,7 @@ func (g *Int8Gemm) ReserveScratch(n int) error {
 func (g *Int8Gemm) ownScratch(n int) (*onegpu.Buffer, error) {
 	if n > g.cur || len(g.scratch) == 0 {
 		size := max(n, 1)
-		b, err := g.e.dev.CreateBuffer(onegpu.BufferDesc{Size: uint64(size) * 4, Usage: onegpu.UsageStorage, Label: "kernels.int8gemm.scratch"})
+		b, err := g.e.dev.NewBuffer(onegpu.BufferDesc{Size: uint64(size) * 4, Usage: onegpu.BufferStorage, Label: "kernels.int8gemm.scratch"})
 		if err != nil {
 			return nil, err
 		}
