@@ -42,7 +42,7 @@ func BenchmarkAttention(b *testing.B) {
 			}
 			q, k := s.bt*s.h*s.q*s.d, s.bt*s.h*s.k*s.d
 			qb, kb, vb, ob := newBuf(b, d, make([]byte, q*sz)), newBuf(b, d, make([]byte, k*sz)), newBuf(b, d, make([]byte, k*sz)), newBuf(b, d, make([]byte, q*sz))
-			fam, err := kernels.NewAttention(d)
+			fam, err := kernels.NewAttention(d, kernels.Fast)
 			if err != nil {
 				b.Fatal(err)
 			}
@@ -50,7 +50,7 @@ func BenchmarkAttention(b *testing.B) {
 			p := kernels.AttentionProblem{Batch: s.bt, Heads: s.h, QLen: s.q, KLen: s.k, HeadDim: s.d, Causal: s.causal}
 			flops := 4 * float64(s.bt*s.h) * float64(s.q) * float64(s.k) * float64(s.d)
 			timeRuns(b, d, flops, func(enc *onegpu.Encoder) error {
-				return fam.Encode(enc, p, kernels.AttentionOperands{Type: s.elem, Q: qb, K: kb, V: vb, O: ob}, kernels.Fast)
+				return fam.Encode(enc, p, kernels.AttentionOperands{Type: s.elem, Q: qb, K: kb, V: vb, O: ob})
 			})
 		})
 	}

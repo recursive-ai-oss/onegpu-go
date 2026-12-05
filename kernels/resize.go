@@ -75,6 +75,7 @@ func (r *Resize) Close() error { return r.e.close() }
 // Encode records y = resize(x) into enc. x holds Planes x Height x Width elements and y Planes x OutHeight x OutWidth,
 // of one type, not overlapping.
 func (r *Resize) Encode(enc *onegpu.Encoder, p ResizeProblem, x, y Span) error {
+	defer r.e.lock()()
 	const name = "Resize.Encode"
 	e := r.e
 	if p.Planes < 1 || p.Height < 1 || p.Width < 1 || p.OutHeight < 1 || p.OutWidth < 1 {

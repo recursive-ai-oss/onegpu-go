@@ -52,6 +52,9 @@ func NewIndexStatus(ctx context.Context, dev *onegpu.Device, opts ...Option) (*I
 
 // Reset records, into enc, clearing the status when the encoder runs: no invalid position and no operation.
 func (s *IndexStatus) Reset(enc *onegpu.Encoder) error {
+	if s != nil {
+		defer s.e.lock()()
+	}
 	if s == nil || s.buf == nil {
 		return &onegpu.MisuseError{Op: "IndexStatus.Reset", Msg: "the status is closed"}
 	}

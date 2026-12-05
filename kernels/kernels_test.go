@@ -266,7 +266,7 @@ func (c gemmCase) reference(a, b, c0, bias []float64) []float64 {
 	return out
 }
 
-func runGemm(t testing.TB, d *onegpu.Device, elem kernels.Type, mode kernels.Mode, c gemmCase, opts ...kernels.Option) ([]float32, []float64, string) {
+func runGemm(t testing.TB, d *onegpu.Device, elem kernels.Type, mode kernels.Mode, c gemmCase, opts ...kernels.GemmOption) ([]float32, []float64, string) {
 	t.Helper()
 	r := rng(7)
 	mk := func(n int, scale float32) []float32 {
@@ -307,7 +307,7 @@ func runGemm(t testing.TB, d *onegpu.Device, elem kernels.Type, mode kernels.Mod
 		cb = make([]byte, len(cb))
 	}
 	biasB, biasV := encode(fbias, kernels.Float32)
-	g, err := kernels.NewGemm(d, elem, mode, opts...)
+	g, err := kernels.NewGemm(d, mode, elem, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,14 +315,16 @@ func runGemm(t testing.TB, d *onegpu.Device, elem kernels.Type, mode kernels.Mod
 	a, b, cbuf, biasBuf := newBuf(t, d, ab), newBuf(t, d, bb), newBuf(t, d, cb), newBuf(t, d, biasB)
 	p := kernels.NewGemmProblem(c.m, c.n, c.k)
 	p.Batch, p.TransposeA, p.TransposeB, p.Alpha, p.Beta = c.batch, c.ta, c.tb, c.alpha, c.beta
-	p.Lda, p.Ldb, p.OffsetA, p.OffsetB = lda, ldb, c.offA, c.offB
+	p.Lda, p.Ldb = lda, ldb
 	p.StrideA, p.StrideB, p.StrideC = strideA, strideB, c.m*c.n
 	var epi kernels.GemmEpilogue
 	if c.bias {
-		epi.Bias = &kernels.Span{Buffer: biasBuf, Type: kernels.Float32}
+		epi.Bias = kernels.Span{Buffer: biasBuf, Type: kernels.Float32}
 	}
 	epi.Activation = c.act
-	run(t, d, func(enc *onegpu.Encoder) error { return g.Encode(enc, p, a, b, cbuf, epi) })
+	run(t, d, func(enc *onegpu.Encoder) error {
+		return g.Encode(enc, p, kernels.Span{Buffer: a, Type: elem, Offset: c.offA}, kernels.Span{Buffer: b, Type: elem, Offset: c.offB}, kernels.Span{Buffer: cbuf, Type: kernels.Float32}, epi)
+	})
 	return readF32(t, d, cbuf, c.batch*c.m*c.n), c.reference(av, bv, cv, biasV), g.Variant()
 }
 
@@ -358,7 +360,7 @@ func TestGemmMatchesReference(t *testing.T) {
 func TestGemmVariants(t *testing.T) {
 	eachDevice(t, func(t *testing.T, d *onegpu.Device) {
 		for _, mode := range []kernels.Mode{kernels.Fast, kernels.Deterministic} {
-			g, err := kernels.NewGemm(d, kernels.Float16, mode, kernels.WithoutMatrixHardware())
+			g, err := kernels.NewGemm(d, mode, kernels.Float16, kernels.WithoutMatrixHardware())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -367,7 +369,7 @@ func TestGemmVariants(t *testing.T) {
 			}
 			g.Close()
 		}
-		g, err := kernels.NewGemm(d, kernels.Float16, kernels.Deterministic)
+		g, err := kernels.NewGemm(d, kernels.Deterministic, kernels.Float16)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -375,7 +377,7 @@ func TestGemmVariants(t *testing.T) {
 		if g.Variant() != "tiled-64x64x16" {
 			t.Errorf("deterministic: %q", g.Variant())
 		}
-		f, err := kernels.NewGemm(d, kernels.Float16, kernels.Fast)
+		f, err := kernels.NewGemm(d, kernels.Fast, kernels.Float16)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -446,8 +448,8 @@ func TestInt8GemmExact(t *testing.T) {
 			pad := func(x []byte) []byte { return append(append([]byte{}, x...), make([]byte, (4-len(x)%4)%4)...) }
 			ab, bb, cb := newBuf(t, d, pad(a)), newBuf(t, d, pad(b)), zeroBuf(t, d, 4*m*n)
 			run(t, d, func(enc *onegpu.Encoder) error {
-				return g.EncodeInt32(enc, kernels.NewInt8Problem(m, n, k), kernels.Span{Buffer: ab, Type: mix.at}, kernels.Span{Buffer: bb, Type: mix.bt},
-					kernels.Span{Buffer: cb, Type: kernels.Int32}, nil, nil, nil)
+				return g.EncodeInt32(enc, kernels.NewInt8Problem(m, n, k), kernels.Int8Int32Operands{A: kernels.Span{Buffer: ab, Type: mix.at}, B: kernels.Span{Buffer: bb, Type: mix.bt},
+					C: kernels.Span{Buffer: cb, Type: kernels.Int32}})
 			})
 			got := readI32(t, d, cb, m*n)
 			for i := range want {
@@ -474,7 +476,7 @@ func TestReduceSoftmaxNorm(t *testing.T) {
 		x := newBuf(t, d, xb)
 		shape := []int{rows, cols}
 
-		rd, err := kernels.NewReduce(d)
+		rd, err := kernels.NewReduce(d, kernels.Fast)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -492,7 +494,7 @@ func TestReduceSoftmaxNorm(t *testing.T) {
 		} {
 			out := zeroBuf(t, d, 4*rows)
 			run(t, d, func(enc *onegpu.Encoder) error {
-				return rd.Reduce(enc, c.op, kernels.Tensor{Buffer: x, Type: kernels.Float32, Shape: shape}, []int{1}, kernels.Span{Buffer: out, Type: kernels.Float32}, nil, kernels.Fast)
+				return rd.Encode(enc, kernels.ReduceProblem{Op: c.op, X: kernels.Tensor{Buffer: x, Type: kernels.Float32, Shape: shape}, Axes: []int{1}, Out: kernels.Span{Buffer: out, Type: kernels.Float32}})
 			})
 			want := make([]float64, rows)
 			for i := range want {
@@ -507,14 +509,14 @@ func TestReduceSoftmaxNorm(t *testing.T) {
 			}
 		}
 
-		sm, err := kernels.NewSoftmax(d)
+		sm, err := kernels.NewSoftmax(d, kernels.Fast)
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer sm.Close()
 		out := zeroBuf(t, d, 4*rows*cols)
 		run(t, d, func(enc *onegpu.Encoder) error {
-			return sm.Encode(enc, kernels.Tensor{Buffer: x, Type: kernels.Float32, Shape: shape}, 1, kernels.Span{Buffer: out, Type: kernels.Float32}, false, kernels.Fast)
+			return sm.Encode(enc, kernels.Tensor{Buffer: x, Type: kernels.Float32, Shape: shape}, 1, kernels.Span{Buffer: out, Type: kernels.Float32})
 		})
 		want := make([]float64, rows*cols)
 		for i := 0; i < rows; i++ {
@@ -533,7 +535,7 @@ func TestReduceSoftmaxNorm(t *testing.T) {
 			t.Errorf("softmax: scaled error %.3g", e)
 		}
 
-		nm, err := kernels.NewNorm(d)
+		nm, err := kernels.NewNorm(d, kernels.Fast)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -547,8 +549,12 @@ func TestReduceSoftmaxNorm(t *testing.T) {
 		for _, rms := range []bool{false, true} {
 			out := zeroBuf(t, d, 4*rows*cols)
 			run(t, d, func(enc *onegpu.Encoder) error {
-				return nm.Encode(enc, rms, kernels.Span{Buffer: x, Type: kernels.Float32}, rows, cols, &kernels.Span{Buffer: scale, Type: kernels.Float32}, nil,
-					kernels.Span{Buffer: out, Type: kernels.Float32}, 1e-5, kernels.Fast)
+				kind := kernels.NormLayer
+				if rms {
+					kind = kernels.NormRMS
+				}
+				return nm.Encode(enc, kernels.NormProblem{Kind: kind, Rows: rows, Length: cols, Eps: 1e-5},
+					kernels.NormOperands{X: kernels.Span{Buffer: x, Type: kernels.Float32}, Scale: kernels.Span{Buffer: scale, Type: kernels.Float32}, Out: kernels.Span{Buffer: out, Type: kernels.Float32}})
 			})
 			want := make([]float64, rows*cols)
 			for i := 0; i < rows; i++ {
@@ -598,8 +604,8 @@ func TestElementwiseTransposeLayout(t *testing.T) {
 		defer ew.Close()
 		out := zeroBuf(t, d, 4*4*33)
 		run(t, d, func(enc *onegpu.Encoder) error {
-			return ew.Binary(enc, kernels.BinaryAdd, kernels.Tensor{Buffer: a, Type: kernels.Float32, Shape: []int{4, 33}},
-				kernels.Tensor{Buffer: b, Type: kernels.Float32, Shape: []int{33}}, kernels.Span{Buffer: out, Type: kernels.Float32}, nil)
+			return ew.Binary(enc, kernels.BinaryProblem{Op: kernels.BinaryAdd, A: kernels.Tensor{Buffer: a, Type: kernels.Float32, Shape: []int{4, 33}},
+				B: kernels.Tensor{Buffer: b, Type: kernels.Float32, Shape: []int{33}}, Out: kernels.Span{Buffer: out, Type: kernels.Float32}})
 		})
 		got := readF32(t, d, out, 4*33)
 		for i := range got {
@@ -634,7 +640,7 @@ func TestElementwiseTransposeLayout(t *testing.T) {
 		defer ly.Close()
 		sout := zeroBuf(t, d, 4*2*10)
 		run(t, d, func(enc *onegpu.Encoder) error {
-			return ly.Slice(enc, kernels.Tensor{Buffer: a, Type: kernels.Float32, Shape: []int{4, 33}}, []int64{1, 3}, []int64{3, 13}, []int{0, 1}, nil, kernels.Span{Buffer: sout, Type: kernels.Float32})
+			return ly.Slice(enc, kernels.Tensor{Buffer: a, Type: kernels.Float32, Shape: []int{4, 33}}, kernels.SliceProblem{Starts: []int64{1, 3}, Ends: []int64{3, 13}, Axes: []int{0, 1}}, kernels.Span{Buffer: sout, Type: kernels.Float32})
 		})
 		sg := readF32(t, d, sout, 20)
 		for i := 0; i < 2; i++ {
@@ -749,25 +755,25 @@ func TestBadCallsRecordNothing(t *testing.T) {
 	eachDevice(t, func(t *testing.T, d *onegpu.Device) {
 		small := zeroBuf(t, d, 16)
 		sp := kernels.Span{Buffer: small, Type: kernels.Float32}
-		g, err := kernels.NewGemm(d, kernels.Float32, kernels.Fast)
+		g, err := kernels.NewGemm(d, kernels.Fast, kernels.Float32)
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer g.Close()
-		rd, _ := kernels.NewReduce(d)
+		rd, _ := kernels.NewReduce(d, kernels.Fast)
 		defer rd.Close()
 		cases := []struct {
 			op   string
 			call func(enc *onegpu.Encoder) error
 		}{
 			{"Gemm", func(enc *onegpu.Encoder) error {
-				return g.Encode(enc, kernels.NewGemmProblem(16, 16, 16), small, small, small, kernels.GemmEpilogue{})
+				return g.Encode(enc, kernels.NewGemmProblem(16, 16, 16), sp, sp, sp, kernels.GemmEpilogue{})
 			}},
 			{"Gemm", func(enc *onegpu.Encoder) error {
-				return g.Encode(enc, kernels.NewGemmProblem(-1, 4, 4), small, small, small, kernels.GemmEpilogue{})
+				return g.Encode(enc, kernels.NewGemmProblem(-1, 4, 4), sp, sp, sp, kernels.GemmEpilogue{})
 			}},
 			{"Reduce", func(enc *onegpu.Encoder) error {
-				return rd.Reduce(enc, kernels.ReduceSum, kernels.Tensor{Buffer: small, Type: kernels.Float32, Shape: []int{2, 2}}, []int{2}, sp, nil, kernels.Fast)
+				return rd.Encode(enc, kernels.ReduceProblem{Op: kernels.ReduceSum, X: kernels.Tensor{Buffer: small, Type: kernels.Float32, Shape: []int{2, 2}}, Axes: []int{2}, Out: sp})
 			}},
 		}
 		for _, c := range cases {
@@ -798,7 +804,7 @@ func TestBindGroupsAreCached(t *testing.T) {
 		x, y := zeroBuf(t, d, 64), zeroBuf(t, d, 64)
 		for i := 0; i < 3; i++ {
 			run(t, d, func(enc *onegpu.Encoder) error {
-				return ew.Unary(enc, kernels.UnaryNeg, kernels.Span{Buffer: x, Type: kernels.Float32}, kernels.Span{Buffer: y, Type: kernels.Float32}, 16, 0, 0)
+				return ew.Unary(enc, kernels.UnaryProblem{Op: kernels.UnaryNeg, X: kernels.Span{Buffer: x, Type: kernels.Float32}, Y: kernels.Span{Buffer: y, Type: kernels.Float32}, Count: 16})
 			})
 		}
 		if n := ew.Bindings().Created(); n != 1 {
@@ -806,7 +812,7 @@ func TestBindGroupsAreCached(t *testing.T) {
 		}
 		ew.ReleaseBindings()
 		run(t, d, func(enc *onegpu.Encoder) error {
-			return ew.Unary(enc, kernels.UnaryNeg, kernels.Span{Buffer: x, Type: kernels.Float32}, kernels.Span{Buffer: y, Type: kernels.Float32}, 16, 0, 0)
+			return ew.Unary(enc, kernels.UnaryProblem{Op: kernels.UnaryNeg, X: kernels.Span{Buffer: x, Type: kernels.Float32}, Y: kernels.Span{Buffer: y, Type: kernels.Float32}, Count: 16})
 		})
 		if n := ew.Bindings().Created(); n != 2 {
 			t.Errorf("after ReleaseBindings the next call built %d groups in all", n)

@@ -149,13 +149,14 @@ func (v ConvVariant) String() string {
 }
 
 // ConvArgs are the operands of a convolution call. X, W and Y are float32 or float16 ranges of one type; Bias (one
-// value per output channel) and Residual (the output's shape) are optional and of the same type. Columns and
+// value per output channel) and Residual (the output's shape) are optional (a Span with no Buffer means absent) and of
+// the same type. Columns and
 // Accumulators are optional caller scratch: this package's kernels need none (see [Conv.Scratch]), so they are only
 // checked to be usable and left untouched.
 type ConvArgs struct {
 	X, W, Y               Span
-	Bias, Residual        *Span
-	Columns, Accumulators *Span
+	Bias, Residual        Span
+	Columns, Accumulators Span
 }
 
 // ScratchNeed is the scratch a device needs to run a problem, in elements.
@@ -240,25 +241,23 @@ func classify(p ConvProblem, g ConvGeometry) ConvVariant {
 }
 
 // DescribeVariant returns a sentence naming the algorithm that runs the problem, for logs.
-func (c *Conv) DescribeVariant(p ConvProblem, half bool) (string, error) {
+//
+// The text is a diagnostic, not an API: its wording may change.
+func (c *Conv) DescribeVariant(p ConvProblem, elem Type) (string, error) {
 	v, err := c.ChooseVariant(p)
 	if err != nil {
 		return "", err
 	}
-	typ := "float32"
-	if half {
-		typ = "float16"
-	}
+	typ := elem.String()
 	return "direct " + typ + " kernel with float32 block sums, one output element per thread (" + v.String() + " problem)", nil
 }
 
 // GemmVariant describes the matrix-product kernel the family's unfolded and 1x1 classes would use; this package has
 // none, so the text says so.
-func (c *Conv) GemmVariant(half bool) string {
-	if half {
-		return "none: float16 convolutions run the direct kernel"
-	}
-	return "none: float32 convolutions run the direct kernel"
+//
+// The text is a diagnostic, not an API: its wording may change.
+func (c *Conv) GemmVariant(elem Type) string {
+	return "none: " + elem.String() + " convolutions run the direct kernel"
 }
 
 // ScratchStatic returns the scratch the problem's class is documented to need: the column matrix of an unfolded
@@ -292,7 +291,7 @@ func (c *Conv) ScratchStaticTranspose(p ConvTransposeProblem) (columns int, err 
 
 // Scratch returns what this device needs to run the problem. This package's direct kernels need none, so every field is
 // zero; the relation Columns = Batch x ColumnsPerImage holds, as does Accumulators = 0 for float32.
-func (c *Conv) Scratch(p ConvProblem, half bool) (ScratchNeed, error) {
+func (c *Conv) Scratch(p ConvProblem, elem Type) (ScratchNeed, error) {
 	if _, err := p.geometry("Conv.Scratch"); err != nil {
 		return ScratchNeed{}, err
 	}
@@ -321,6 +320,7 @@ type convOperands struct {
 // element type's float32 form before the next. y must not overlap x, w or bias; it may be the residual range itself.
 // Argument errors record nothing.
 func (c *Conv) Encode(enc *onegpu.Encoder, p ConvProblem, a ConvArgs) error {
+	defer c.e.lock()()
 	const name = "Conv.Encode"
 	g, err := p.geometry(name)
 	if err != nil {
@@ -333,6 +333,7 @@ func (c *Conv) Encode(enc *onegpu.Encoder, p ConvProblem, a ConvArgs) error {
 
 // EncodeTranspose records y = activation(convTranspose(x, w) + bias) for the problem into enc. Residual must be nil.
 func (c *Conv) EncodeTranspose(enc *onegpu.Encoder, p ConvTransposeProblem, a ConvArgs) error {
+	defer c.e.lock()()
 	const name = "Conv.EncodeTranspose"
 	g, err := p.geometry(name)
 	if err != nil {
@@ -372,33 +373,33 @@ func (c *Conv) run(enc *onegpu.Encoder, o convOperands, a ConvArgs) error {
 	}
 	flags := uint32(0)
 	bias, res := a.X, a.X
-	if a.Bias != nil {
+	if a.Bias.Buffer != nil {
 		if a.Bias.Type != t {
 			return shapeErr(name, "bias", "must hold "+t.String()+" elements like x")
 		}
-		if err := e.span(name, "bias", *a.Bias, o.cout); err != nil {
+		if err := e.span(name, "bias", a.Bias, o.cout); err != nil {
 			return err
 		}
-		bias, flags = *a.Bias, flags|1
+		bias, flags = a.Bias, flags|1
 	}
-	if a.Residual != nil {
+	if a.Residual.Buffer != nil {
 		if !o.allowResidue {
 			return shapeErr(name, "residual", "a transposed convolution takes no residual")
 		}
 		if a.Residual.Type != t {
 			return shapeErr(name, "residual", "must hold "+t.String()+" elements like x")
 		}
-		if err := e.span(name, "residual", *a.Residual, yCount); err != nil {
+		if err := e.span(name, "residual", a.Residual, yCount); err != nil {
 			return err
 		}
-		res, flags = *a.Residual, flags|2
+		res, flags = a.Residual, flags|2
 	}
 	for _, s := range []struct {
 		arg  string
-		span *Span
+		span Span
 	}{{"columns", a.Columns}, {"accumulators", a.Accumulators}} {
-		if s.span != nil {
-			if err := e.span(name, s.arg, *s.span, 0); err != nil {
+		if s.span.Buffer != nil {
+			if err := e.span(name, s.arg, s.span, 0); err != nil {
 				return err
 			}
 		}
@@ -411,7 +412,7 @@ func (c *Conv) run(enc *onegpu.Encoder, o convOperands, a ConvArgs) error {
 			return err
 		}
 	}
-	if a.Residual != nil {
+	if a.Residual.Buffer != nil {
 		if err := outOverlap(name, a.Y, yCount, res, yCount, true); err != nil {
 			return err
 		}

@@ -3,6 +3,7 @@ package kernels
 import (
 	"encoding/binary"
 	"math"
+	"sync"
 
 	"recursiveai.org/go/onegpu"
 	"recursiveai.org/go/oneshader/shader"
@@ -12,7 +13,10 @@ import (
 type Bindings struct{ e *engine }
 
 // Created returns how many bind groups the family has built since it was made; it is never reset.
-func (b Bindings) Created() int { return b.e.created }
+func (b Bindings) Created() int {
+	defer b.e.lock()()
+	return b.e.created
+}
 
 // step is one dispatch of a call: the entry point, the buffers by binding number, the push block and the grid.
 type step struct {
@@ -39,6 +43,7 @@ type cachedGroup struct {
 
 // engine is what every family shares: its device, the pipelines built so far, the bind-group cache and the checks.
 type engine struct {
+	mu        sync.Mutex // serialises the family: its caches and scratch are shared by every caller
 	dev       *onegpu.Device
 	caps      onegpu.Capabilities
 	cfg       config
@@ -52,6 +57,14 @@ type engine struct {
 }
 
 func newEngine(dev *onegpu.Device, opts []Option) (*engine, error) {
+	fs := make([]func(*config), len(opts))
+	for i, o := range opts {
+		fs[i] = o
+	}
+	return newEngineFuncs(dev, fs)
+}
+
+func newEngineFuncs(dev *onegpu.Device, opts []func(*config)) (*engine, error) {
 	if dev == nil {
 		return nil, shapeErr("kernels.New", "device", "is nil")
 	}
@@ -61,6 +74,12 @@ func newEngine(dev *onegpu.Device, opts []Option) (*engine, error) {
 		e.maxGroups = 65535
 	}
 	return e, nil
+}
+
+// lock takes the family's mutex and returns the function that releases it: defer e.lock()().
+func (e *engine) lock() func() {
+	e.mu.Lock()
+	return e.mu.Unlock
 }
 
 func (e *engine) bindings() Bindings { return Bindings{e} }
@@ -83,6 +102,12 @@ func (e *engine) reapRetired(all bool) {
 
 // releaseBindings drops every cached bind group now; pipelines stay.
 func (e *engine) releaseBindings() {
+	defer e.lock()()
+	e.dropGroups()
+}
+
+// dropGroups is releaseBindings with the mutex held.
+func (e *engine) dropGroups() {
 	for k, g := range e.groups {
 		e.retired = append(e.retired, retired{g.group, g.enc})
 		delete(e.groups, k)
@@ -91,6 +116,12 @@ func (e *engine) releaseBindings() {
 }
 
 func (e *engine) close() error {
+	defer e.lock()()
+	return e.closeLocked()
+}
+
+// closeLocked is close with the mutex held.
+func (e *engine) closeLocked() error {
 	if e.closed {
 		return nil
 	}
@@ -130,7 +161,7 @@ func (e *engine) group(k *onegpu.Kernel, en *shader.Entry, bufs [8]*onegpu.Buffe
 		return g.group, nil
 	}
 	if len(e.groups) >= e.cfg.maxCached {
-		e.releaseBindings()
+		e.dropGroups()
 	}
 	var entries []onegpu.BindEntry
 	for _, b := range k.Layout().Bindings() {

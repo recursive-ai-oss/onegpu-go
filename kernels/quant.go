@@ -7,11 +7,11 @@ import (
 )
 
 // QuantParams are the scale and zero point of [Quant.Dequantize] and [Quant.Quantize]. Scale is a float32 range: one
-// value, or with PerAxis one per element of Axis (negative counts from the end). Zero is optional (default 0) and has
+// value, or with PerAxis one per element of Axis (negative counts from the end). Zero is optional (default 0; a Span with no Buffer means absent) and has
 // as many elements as Scale; its type is the quantized type.
 type QuantParams struct {
 	Scale   Span
-	Zero    *Span
+	Zero    Span
 	PerAxis bool
 	Axis    int
 }
@@ -61,11 +61,11 @@ func (q *Quant) quantCommon(name string, x Tensor, p QuantParams, quantType Type
 	if err := e.span(name, "scale", p.Scale, count); err != nil {
 		return 0, 0, err
 	}
-	if p.Zero != nil {
+	if p.Zero.Buffer != nil {
 		if p.Zero.Type != quantType {
 			return 0, 0, shapeErr(name, "zero", "must hold "+quantType.String()+" elements like the quantized tensor")
 		}
-		if err := e.span(name, "zero", *p.Zero, count); err != nil {
+		if err := e.span(name, "zero", p.Zero, count); err != nil {
 			return 0, 0, err
 		}
 	}
@@ -91,8 +91,8 @@ func (q *Quant) quantRecord(name string, enc *onegpu.Encoder, entry stepEntry, x
 		return err
 	}
 	zero, has := p.Scale, uint32(0)
-	if p.Zero != nil {
-		zero, has = *p.Zero, 1
+	if p.Zero.Buffer != nil {
+		zero, has = p.Zero, 1
 	}
 	per := uint32(0)
 	if p.PerAxis {
@@ -107,6 +107,7 @@ func (q *Quant) quantRecord(name string, enc *onegpu.Encoder, entry stepEntry, x
 // Dequantize records out = float(x - zero) * scale for the quantized tensor x ([Uint8], [Int8] or [Int32]) into a
 // [Float32] or [Float16] range, with the subtraction wrapping in 32 bits.
 func (q *Quant) Dequantize(enc *onegpu.Encoder, x Tensor, p QuantParams, out Span) error {
+	defer q.e.lock()()
 	const name = "Quant.Dequantize"
 	if x.Type != Uint8 && x.Type != Int8 && x.Type != Int32 {
 		return shapeErr(name, "type", "x must hold uint8, int8 or int32 elements")
@@ -125,6 +126,7 @@ func (q *Quant) Dequantize(enc *onegpu.Encoder, x Tensor, p QuantParams, out Spa
 // [Uint8] or [Int8] range. The division is a correctly rounded float32 division, the zero point is added in float32,
 // NaN goes to the lowest value of the output type and an infinity or a zero scale saturates.
 func (q *Quant) Quantize(enc *onegpu.Encoder, x Tensor, p QuantParams, out Span) error {
+	defer q.e.lock()()
 	const name = "Quant.Quantize"
 	if x.Type != Float32 && x.Type != Float16 {
 		return shapeErr(name, "type", "x must hold float32 or float16 elements")
@@ -139,14 +141,20 @@ func (q *Quant) Quantize(enc *onegpu.Encoder, x Tensor, p QuantParams, out Span)
 	return q.quantRecord(name, enc, shaders.QtQuantQtQuant, x, p, inner, axisLen, out)
 }
 
+// DynamicQuantOutputs are the outputs of [Quant.Dynamic]: Y a [Uint8] range of count elements, Scale one [Float32]
+// element and Zero one [Uint8] element.
+type DynamicQuantOutputs struct{ Y, Scale, Zero Span }
+
 // Dynamic records ONNX DynamicQuantizeLinear for count float32 elements of x: lo = min(0, min x), hi = max(0, max x),
 // scale = (hi - lo) / 255, zero = clamp(round_half_even(-(lo / scale)), 0, 255) and y = clamp(round_half_even(x / scale) +
 // zero, 0, 255), NaN elements being ignored for the range and quantized to 0. An all-zero input gives scale 1 and
 // zero point 0. y is a [Uint8] range of count elements, scale a [Float32] element and zero a [Uint8] element; none of
 // the ranges may overlap.
-func (q *Quant) Dynamic(enc *onegpu.Encoder, x Span, count int, y, scale, zero Span) error {
+func (q *Quant) Dynamic(enc *onegpu.Encoder, x Span, count int, o DynamicQuantOutputs) error {
 	const name = "Quant.Dynamic"
 	e := q.e
+	defer e.lock()()
+	y, scale, zero := o.Y, o.Scale, o.Zero
 	if x.Type != Float32 || y.Type != Uint8 || scale.Type != Float32 || zero.Type != Uint8 {
 		return shapeErr(name, "type", "x and scale must hold float32 elements, y and zero uint8")
 	}

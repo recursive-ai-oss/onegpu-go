@@ -9,18 +9,29 @@ import (
 // per row fix the order of every sum. A row with a NaN, a +infinity or only -infinity gives NaN for every element;
 // -infinity beside finite values gives 0 (log: -infinity), so additive masks work. Half and bfloat16 tensors need the
 // axis last, an even row length and an even output offset, because rows are written as 32-bit words.
-type Softmax struct{ e *engine }
+type Softmax struct {
+	e    *engine
+	mode Mode
+}
 
-// NewSoftmax creates the family for a device.
-func NewSoftmax(dev *onegpu.Device, opts ...Option) (*Softmax, error) {
+// NewSoftmax creates the family for a device. Both modes give the same bits.
+func NewSoftmax(dev *onegpu.Device, mode Mode, opts ...Option) (*Softmax, error) {
+	if mode > Deterministic {
+		return nil, shapeErr("NewSoftmax", "mode", "unknown mode")
+	}
 	e, err := newEngine(dev, opts)
 	if err != nil {
 		return nil, err
 	}
-	return &Softmax{e}, nil
+	return &Softmax{e: e, mode: mode}, nil
 }
 
+// Mode returns the family's mode.
+func (k *Softmax) Mode() Mode { return k.mode }
+
 // Variant names the kernel variant in use: "shared", the workgroup-memory tree.
+//
+// The text is a diagnostic, not an API: its wording may change.
 func (k *Softmax) Variant() string { return "shared" }
 
 // Bindings returns the family's bind-group cache report.
@@ -32,13 +43,20 @@ func (k *Softmax) ReleaseBindings() { k.e.releaseBindings() }
 // Close releases the family's pipelines and bind groups.
 func (k *Softmax) Close() error { return k.e.close() }
 
-// Encode records out = softmax(x) along axis (log-softmax when log is true). out has x's type and the same shape,
-// dense from out.Offset; it may be the same range as x.
-func (k *Softmax) Encode(enc *onegpu.Encoder, x Tensor, axis int, out Span, log bool, mode Mode) error {
-	const name = "Softmax"
-	if mode > Deterministic {
-		return shapeErr(name, "mode", "unknown mode")
-	}
+// Encode records out = softmax(x) along axis. out has x's type and the same shape, dense from out.Offset; it may be the
+// same range as x.
+func (k *Softmax) Encode(enc *onegpu.Encoder, x Tensor, axis int, out Span) error {
+	return k.encode("Softmax", enc, x, axis, out, false)
+}
+
+// EncodeLog records out = log(softmax(x)) along axis, computed as x - max - log(sum(exp(x - max))); the operands are as
+// for [Softmax.Encode].
+func (k *Softmax) EncodeLog(enc *onegpu.Encoder, x Tensor, axis int, out Span) error {
+	return k.encode("Softmax", enc, x, axis, out, true)
+}
+
+func (k *Softmax) encode(name string, enc *onegpu.Encoder, x Tensor, axis int, out Span, log bool) error {
+	defer k.e.lock()()
 	if !x.Type.isFloat() || out.Type != x.Type {
 		return shapeErr(name, "type", "x and the output must be float32, float16 or bfloat16 of one type")
 	}

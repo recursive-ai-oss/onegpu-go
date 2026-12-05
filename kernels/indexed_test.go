@@ -61,7 +61,7 @@ func TestGatherIndexStatus(t *testing.T) {
 			if err := st.Reset(enc); err != nil {
 				return err
 			}
-			return g.Axis(enc, kernels.Tensor{Buffer: data, Type: kernels.Float32, Shape: shape}, 0, sp(idx, kernels.Int32, 0), 6, sp(out, kernels.Float32, 0), st)
+			return g.EncodeAxis(enc, kernels.GatherProblem{Data: kernels.Tensor{Buffer: data, Type: kernels.Float32, Shape: shape}, Indices: sp(idx, kernels.Int32, 0), Count: 6}, sp(out, kernels.Float32, 0), st)
 		})
 		want := []float32{9, 10, 11, 9, 10, 11, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 1, 2} // -4 is the first row
 		got := readF32(t, d, out, 18)
@@ -81,7 +81,7 @@ func TestGatherIndexStatus(t *testing.T) {
 		}
 		// Without a status a bad index is silent.
 		run(t, d, func(enc *onegpu.Encoder) error {
-			return g.Axis(enc, kernels.Tensor{Buffer: data, Type: kernels.Float32, Shape: shape}, 0, sp(idx, kernels.Int32, 0), 6, sp(out, kernels.Float32, 0), nil)
+			return g.EncodeAxis(enc, kernels.GatherProblem{Data: kernels.Tensor{Buffer: data, Type: kernels.Float32, Shape: shape}, Indices: sp(idx, kernels.Int32, 0), Count: 6}, sp(out, kernels.Float32, 0), nil)
 		})
 		if err := st.Err(context.Background()); err != nil {
 			t.Fatalf("nil status recorded: %v", err)
@@ -100,8 +100,8 @@ func TestGatherND(t *testing.T) {
 		g, _ := kernels.NewGather(d)
 		defer g.Close()
 		run(t, d, func(enc *onegpu.Encoder) error {
-			return g.ND(enc, kernels.Tensor{Buffer: data, Type: kernels.Float32, Shape: []int{2, 3, 4}}, 1,
-				kernels.Tensor{Buffer: idx, Type: kernels.Int64, Shape: []int{2, 3, 1}}, sp(out, kernels.Float32, 0), nil)
+			return g.EncodeND(enc, kernels.GatherNDProblem{Data: kernels.Tensor{Buffer: data, Type: kernels.Float32, Shape: []int{2, 3, 4}}, BatchDims: 1,
+				Indices: kernels.Tensor{Buffer: idx, Type: kernels.Int64, Shape: []int{2, 3, 1}}}, sp(out, kernels.Float32, 0), nil)
 		})
 		got := readF32(t, d, out, 24)
 		ix := []int{2, -1, 5, 0, 1, 2}
@@ -140,8 +140,8 @@ func TestScatterReductionOrder(t *testing.T) {
 			s, _ := kernels.NewScatter(d)
 			st, _ := kernels.NewIndexStatus(context.Background(), d)
 			run(t, d, func(enc *onegpu.Encoder) error {
-				return s.Elements(enc, kernels.Tensor{Buffer: data, Type: kernels.Float32, Shape: []int{8}}, 0,
-					kernels.Tensor{Buffer: idx, Type: kernels.Int32, Shape: []int{n}}, sp(upd, kernels.Float32, 0), sp(out, kernels.Float32, 0), red, false, st)
+				return s.EncodeElements(enc, kernels.ScatterElementsProblem{Data: kernels.Tensor{Buffer: data, Type: kernels.Float32, Shape: []int{8}},
+					Indices: kernels.Tensor{Buffer: idx, Type: kernels.Int32, Shape: []int{n}}, Updates: sp(upd, kernels.Float32, 0), Reduction: red}, sp(out, kernels.Float32, 0), st)
 			})
 			want := append([]float32(nil), dataV...)
 			firstBad := -1
@@ -204,8 +204,8 @@ func TestScatterHalfSharedWords(t *testing.T) {
 				// Only the first eight updates have distinct targets.
 				ib2 := newBuf(t, d, idx[:32])
 				run(t, d, func(enc *onegpu.Encoder) error {
-					return s.Elements(enc, kernels.Tensor{Buffer: data, Type: kernels.Float16, Shape: []int{8}}, 0,
-						kernels.Tensor{Buffer: ib2, Type: kernels.Int32, Shape: []int{8}}, sp(upds, kernels.Float16, 0), sp(out, kernels.Float16, 0), kernels.ScatterAdd, true, nil)
+					return s.EncodeElements(enc, kernels.ScatterElementsProblem{Data: kernels.Tensor{Buffer: data, Type: kernels.Float16, Shape: []int{8}},
+						Indices: kernels.Tensor{Buffer: ib2, Type: kernels.Int32, Shape: []int{8}}, Updates: sp(upds, kernels.Float16, 0), Reduction: kernels.ScatterAdd, Distinct: true}, sp(out, kernels.Float16, 0), nil)
 				})
 				raw := readBytes(t, d, out)
 				for i := 0; i < 8; i++ {
@@ -216,8 +216,8 @@ func TestScatterHalfSharedWords(t *testing.T) {
 				continue
 			}
 			run(t, d, func(enc *onegpu.Encoder) error {
-				return s.Elements(enc, kernels.Tensor{Buffer: data, Type: kernels.Float16, Shape: []int{8}}, 0,
-					kernels.Tensor{Buffer: ib, Type: kernels.Int32, Shape: []int{12}}, sp(upds, kernels.Float16, 0), sp(out, kernels.Float16, 0), kernels.ScatterAdd, false, nil)
+				return s.EncodeElements(enc, kernels.ScatterElementsProblem{Data: kernels.Tensor{Buffer: data, Type: kernels.Float16, Shape: []int{8}},
+					Indices: kernels.Tensor{Buffer: ib, Type: kernels.Int32, Shape: []int{12}}, Updates: sp(upds, kernels.Float16, 0), Reduction: kernels.ScatterAdd}, sp(out, kernels.Float16, 0), nil)
 			})
 			raw := readBytes(t, d, out)
 			want := []float64{1, 2, 3, 4, 5, 6, 7, 8}
@@ -282,7 +282,7 @@ func TestConvMatchesReference(t *testing.T) {
 		c, _ := kernels.NewConv(d)
 		defer c.Close()
 		bs, rs := sp(bb, kernels.Float32, 0), sp(br, kernels.Float32, 0)
-		args := kernels.ConvArgs{X: sp(bx, kernels.Float32, 0), W: sp(bw, kernels.Float32, 0), Y: sp(by, kernels.Float32, 0), Bias: &bs, Residual: &rs}
+		args := kernels.ConvArgs{X: sp(bx, kernels.Float32, 0), W: sp(bw, kernels.Float32, 0), Y: sp(by, kernels.Float32, 0), Bias: bs, Residual: rs}
 		run(t, d, func(enc *onegpu.Encoder) error { return c.Encode(enc, p, args) })
 		if e := scaledErr(readF32(t, d, by, len(want)), want); e > 1e-6 {
 			t.Fatalf("scaled error %g", e)
@@ -356,8 +356,8 @@ func TestConvIntegerExact(t *testing.T) {
 		defer c.Close()
 		xz := sp(bzx, kernels.Uint8, 0)
 		run(t, d, func(enc *onegpu.Encoder) error {
-			return c.Encode(enc, p, kernels.ConvIntegerArgs{X: sp(bx, kernels.Uint8, 0), W: sp(bw, kernels.Int8, 0), Y: sp(by, kernels.Int32, 0), XZero: &xz,
-				WZero: &kernels.Operand{Span: sp(bzw, kernels.Int8, 0), Vector: true}})
+			return c.Encode(enc, p, kernels.ConvIntegerArgs{X: sp(bx, kernels.Uint8, 0), W: sp(bw, kernels.Int8, 0), Y: sp(by, kernels.Int32, 0), XZero: xz,
+				WZero: kernels.Operand{Span: sp(bzw, kernels.Int8, 0), Vector: true}})
 		})
 		got := readI32(t, d, by, 4*6*5)
 		for o := 0; o < 4; o++ {
@@ -399,7 +399,7 @@ func TestPoolResizeQuant(t *testing.T) {
 			t.Fatalf("max pool %v (a NaN tap is skipped)", got)
 		}
 		run(t, d, func(enc *onegpu.Encoder) error {
-			return pl.Global(enc, kernels.PoolMax, 1, 16, sp(x, kernels.Float32, 0), sp(y, kernels.Float32, 0))
+			return pl.Global(enc, kernels.GlobalPoolProblem{Kind: kernels.PoolMax, Planes: 1, PlaneSize: 16}, sp(x, kernels.Float32, 0), sp(y, kernels.Float32, 0))
 		})
 		if got := readF32(t, d, y, 1); got[0] != 16 {
 			t.Fatalf("global max %v", got)
@@ -474,14 +474,20 @@ func TestBadIndexedCallsRecordNothing(t *testing.T) {
 			return kernels.Tensor{Buffer: buf, Type: kernels.Int32, Shape: shape}
 		}
 		calls := map[string]func(enc *onegpu.Encoder) error{
-			"Gather.Axis":     func(e *onegpu.Encoder) error { return g.Axis(e, tn(4, 4), 2, sp(buf, kernels.Int32, 0), 2, fSpan, nil) },
-			"Gather.Elements": func(e *onegpu.Encoder) error { return g.Elements(e, tn(4, 4), 0, it(2, 5), fSpan, nil) },
-			"Gather.ND":       func(e *onegpu.Encoder) error { return g.ND(e, tn(4, 4), 0, it(2, 3), fSpan, nil) },
+			"Gather.Axis": func(e *onegpu.Encoder) error {
+				return g.EncodeAxis(e, kernels.GatherProblem{Data: tn(4, 4), Axis: 2, Indices: sp(buf, kernels.Int32, 0), Count: 2}, fSpan, nil)
+			},
+			"Gather.Elements": func(e *onegpu.Encoder) error {
+				return g.EncodeElements(e, kernels.GatherElementsProblem{Data: tn(4, 4), Indices: it(2, 5)}, fSpan, nil)
+			},
+			"Gather.ND": func(e *onegpu.Encoder) error {
+				return g.EncodeND(e, kernels.GatherNDProblem{Data: tn(4, 4), Indices: it(2, 3)}, fSpan, nil)
+			},
 			"Scatter.Elements": func(e *onegpu.Encoder) error {
-				return sc.Elements(e, kernels.Tensor{Buffer: buf, Type: kernels.Uint32, Shape: []int{4}}, 0, it(2), uSpan, uSpan, kernels.ScatterNone, false, nil)
+				return sc.EncodeElements(e, kernels.ScatterElementsProblem{Data: kernels.Tensor{Buffer: buf, Type: kernels.Uint32, Shape: []int{4}}, Indices: it(2), Updates: uSpan, Reduction: kernels.ScatterNone}, uSpan, nil)
 			},
 			"Scatter.ND": func(e *onegpu.Encoder) error {
-				return sc.ND(e, tn(4), it(2, 2), fSpan, fSpan, kernels.ScatterAdd, false, nil)
+				return sc.EncodeND(e, kernels.ScatterNDProblem{Data: tn(4), Indices: it(2, 2), Updates: fSpan, Reduction: kernels.ScatterAdd}, fSpan, nil)
 			},
 			"Conv.Encode": func(e *onegpu.Encoder) error {
 				return cv.Encode(e, withGroups(kernels.NewConvProblem(1, 3, 4, 4, 4, 3, 3), 2), kernels.ConvArgs{X: fSpan, W: fSpan, Y: fSpan})
@@ -568,7 +574,7 @@ func TestConvMatrixKernelMatchesReference(t *testing.T) {
 		bx, bw, bb, br := newBuf(t, d, floatBytes(x...)), newBuf(t, d, floatBytes(w...)), newBuf(t, d, floatBytes(bias...)), newBuf(t, d, floatBytes(res...))
 		bs, rs := sp(bb, kernels.Float32, 0), sp(br, kernels.Float32, 0)
 		args := func(y *onegpu.Buffer) kernels.ConvArgs {
-			return kernels.ConvArgs{X: sp(bx, kernels.Float32, 0), W: sp(bw, kernels.Float32, 0), Y: sp(y, kernels.Float32, 0), Bias: &bs, Residual: &rs}
+			return kernels.ConvArgs{X: sp(bx, kernels.Float32, 0), W: sp(bw, kernels.Float32, 0), Y: sp(y, kernels.Float32, 0), Bias: bs, Residual: rs}
 		}
 		var got [2][]float32
 		for i, opts := range [][]kernels.Option{nil, {kernels.WithoutMatrixHardware()}} {
