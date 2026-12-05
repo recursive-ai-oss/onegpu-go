@@ -36,7 +36,7 @@ const (
 	// hardware (two passes over the keys, 16 x 16 x 16 matrices; on Metal the shader compiler lowers each to 2 x 2
 	// simdgroup matrices); float32 and wider heads keep "rows". A device
 	// without 32-wide subgroups, full subgroups and 16-bit matrices refuses it with an [*onegpu.UnsupportedError].
-	// It takes outputs whose offset and strides are even; others run on "rows". Unlike the scalar kernels it multiplies a hidden key's V by a zero weight, so NaN or infinity there reaches
+	// It takes outputs whose offset and strides are even, and at least 16 keys; others run on "rows". Unlike the scalar kernels it multiplies a hidden key's V by a zero weight, so NaN or infinity there reaches
 	// every row of its workgroup.
 	AttentionCooperative
 )
@@ -150,6 +150,8 @@ type Attention struct {
 	mode  Mode
 	pairs bool
 	coop  bool
+	// simd: Apple matrix kernels are allowed (not forced onto the scalar variants).
+	simd  bool
 	own   *onegpu.Buffer
 	ownLn int
 	old   []*onegpu.Buffer
@@ -173,6 +175,7 @@ func NewAttention(dev *onegpu.Device, mode Mode, opts ...AttentionOption) (*Atte
 	a := &Attention{e: e, mode: mode}
 	c := e.caps.Compute
 	shuffle := c.SubgroupOps&driver.SubgroupShuffle != 0 && c.SubgroupMinSize >= 2 && !e.cfg.noSubgroups
+	a.simd = !e.cfg.noMatrixHW && (e.cfg.attnVariant == AttentionAuto || e.cfg.attnVariant == AttentionCooperative)
 	switch e.cfg.attnVariant {
 	case AttentionPairs:
 		if !shuffle {
@@ -213,7 +216,8 @@ func coopShape(backend onegpu.Backend, s driver.CooperativeMatrixShape, t driver
 // attnCoopDevice reports whether the device runs the cooperative kernels for 16-bit elements of scalar type t: 16 x 16 x 16
 // matrices with float32 accumulation, full 32-wide subgroups (pinned where the device offers several widths).
 func attnCoopDevice(backend onegpu.Backend, c driver.ComputeCapabilities, t driver.ScalarType) bool {
-	if !c.CooperativeMatrix || !c.FullSubgroups || c.SubgroupMinSize > 32 || c.SubgroupMaxSize < 32 ||
+	// The matrix kernels declare 16-bit shader values; a device (or a profile) without them runs the scalar kernels.
+	if c.ShaderFeatures&driver.FeatureFloat16 == 0 || !c.CooperativeMatrix || !c.FullSubgroups || c.SubgroupMinSize > 32 || c.SubgroupMaxSize < 32 ||
 		(c.SubgroupMinSize != c.SubgroupMaxSize && !c.SubgroupSizeControl) {
 		return false
 	}
@@ -226,7 +230,8 @@ func attnCoopDevice(backend onegpu.Backend, c driver.ComputeCapabilities, t driv
 }
 
 // Variant names the kernel float16 tensors run: "rows", "pairs" or "cooperative-matrix". [Auto] picks the matrix
-// kernel for float16 and bfloat16 where the device runs it, otherwise "pairs" on Apple GPUs and "rows" elsewhere.
+// kernel for float16 and bfloat16 where the device runs it (Vulkan: 16 x 16 x 16 matrices; Metal: simdgroup matrices,
+// with a direct-load form for head dimensions 32 and 64), otherwise "pairs" on Apple GPUs and "rows" elsewhere.
 //
 // The text is a diagnostic, not an API: its wording may change.
 func (a *Attention) Variant() string {
@@ -239,10 +244,15 @@ func (a *Attention) Variant() string {
 	return "rows"
 }
 
-// FloatVariant names the kernel float32 tensors run: "rows" or "pairs".
+// FloatVariant names the kernel float32 tensors run: "rows", "pairs", or "cooperative-matrix" on Apple GPUs with
+// simdgroup matrices, where head dimensions 32 and 64 with at least 16 queries and 16 keys take the matrix kernel and
+// other shapes the "pairs" kernel.
 //
 // The text is a diagnostic, not an API: its wording may change.
 func (a *Attention) FloatVariant() string {
+	if a.e.dev.Backend() == "metal" && a.simd && attnCoopDevice("metal", a.e.caps.Compute, driver.ScalarF32) {
+		return "cooperative-matrix"
+	}
 	if a.pairs {
 		return "pairs"
 	}
@@ -555,9 +565,19 @@ func (a *Attention) Encode(enc *onegpu.Encoder, p AttentionProblem, ops Attentio
 		entry = attnPairs[pd]
 	}
 	rowsPer = 64
-	if a.coop && ops.Type != Float32 && p.HeadDim <= MaxAttentionMatrixHeadDim && (lo.Offset|lo.BatchStride|lo.HeadStride|lo.RowStride)&1 == 0 && attnCoopDevice(a.e.dev.Backend(), a.e.caps.Compute, scalarOf(ops.Type)) {
-		entry, coopRows := attnCoop[ops.Type == BFloat16][min(pd, 2)], int64(64)
-		if a.e.dev.Backend() == "metal" {
+	// Apple GPUs run float32 and float16 tensors on the direct-load matrix kernel when every fragment can be read in bounds.
+	simdOK := a.e.dev.Backend() == "metal" && a.simd && (ops.Type == Float32 || ops.Type == Float16) &&
+		(p.HeadDim == 32 || p.HeadDim == 64) && p.QLen >= 16 && p.KLen >= 16 && attnCoopDevice("metal", a.e.caps.Compute, driver.ScalarF32) &&
+		(ops.Type == Float32 || (lo.Offset|lo.BatchStride|lo.HeadStride|lo.RowStride)&1 == 0)
+	// The matrix kernels multiply a hidden key's V by a zero weight, so a NaN there reaches rows that cannot see that
+	// key; under one tile of keys the scalar kernels cost the same and keep hidden keys out of the product.
+	if simdOK || a.coop && p.KLen >= 16 && ops.Type != Float32 && p.HeadDim <= MaxAttentionMatrixHeadDim && (lo.Offset|lo.BatchStride|lo.HeadStride|lo.RowStride)&1 == 0 && attnCoopDevice(a.e.dev.Backend(), a.e.caps.Compute, scalarOf(ops.Type)) {
+		// entry is the outer variable: a new one here would leave the pairs or rows kernel running with this block's grid.
+		var coopRows int64
+		entry, coopRows = attnCoop[ops.Type == BFloat16][min(pd, 2)], 64
+		if simdOK {
+			entry, coopRows = attnSimd[ops.Type == Float16][pd], 32
+		} else if a.e.dev.Backend() == "metal" {
 			// Metal's form declares less workgroup memory (shader validation counts it twice against 32 KB): 32 rows
 			// per group up to head dimension 64, 16 above.
 			entry, coopRows = attnCoopMetal[ops.Type == BFloat16][min(pd, 2)], int64(32)
@@ -632,4 +652,11 @@ var attnCoopMetal = map[bool][3]*shader.Entry{
 }
 
 var attnRows = [4]*shader.Entry{shaders.AtRows32AttnMain, shaders.AtRows64AttnMain, shaders.AtRows128AttnMain, shaders.AtRows256AttnMain}
+
+// attnSimd holds the direct-load matrix kernels of Apple GPUs by element type (float32, float16) and head dimension.
+var attnSimd = map[bool][2]*shader.Entry{
+	false: {shaders.CoopmSimdF3232AttnSimdF32, shaders.CoopmSimdF3264AttnSimdF32},
+	true:  {shaders.CoopmSimdF1632AttnSimdF16, shaders.CoopmSimdF1664AttnSimdF16},
+}
+
 var attnPairs = [4]*shader.Entry{shaders.AtPairs32AttnMain, shaders.AtPairs64AttnMain, shaders.AtPairs128AttnMain, shaders.AtPairs256AttnMain}
