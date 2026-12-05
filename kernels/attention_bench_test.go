@@ -59,14 +59,15 @@ func BenchmarkAttention(b *testing.B) {
 // BenchmarkRecurrent times a bidirectional LSTM of the shape a text-line recognizer uses (indicative; needs a Vulkan device).
 func BenchmarkRecurrent(b *testing.B) {
 	d := benchDevice(b)
-	for _, batch := range []int{1, 8} {
-		b.Run(fmt.Sprintf("BiLSTM-seq80-in256-h256-b%d", batch), func(b *testing.B) {
+	for _, bs := range [][3]int{{1, 80, 256}, {8, 80, 256}, {1, 1, 256}, {1, 40, 256}, {1, 80, 32}} {
+		batch, seqLen, hidden := bs[0], bs[1], bs[2]
+		b.Run(fmt.Sprintf("BiLSTM-seq%d-in256-h%d-b%d", seqLen, hidden, batch), func(b *testing.B) {
 			c := rnnCase{cell: kernels.CellLSTM, seq: 20, b: 2, in: 32, hid: 24, dir: kernels.DirectionBidirectional, bias: true}
 			y, wy, _, _, _, _ := runRecurrent(&testing.T{}, d, c)
 			if e := f64Err(y, wy); e > 1e-5 {
 				b.Fatalf("scaled error %.3g before timing", e)
 			}
-			const seq, in, hid = 80, 256, 256
+			seq, in, hid := seqLen, 256, hidden
 			p := kernels.RecurrentProblem{Cell: kernels.CellLSTM, Seq: seq, Batch: batch, Input: in, Hid: hid, Direction: kernels.DirectionBidirectional}
 			fam, err := kernels.NewRecurrent(d, kernels.Fast)
 			if err != nil {
