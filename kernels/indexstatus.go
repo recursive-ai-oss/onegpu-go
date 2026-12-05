@@ -72,6 +72,7 @@ type IndexError struct {
 	AxisLength int
 }
 
+// Error names the operation and the position of the bad index; with Detailed set it also gives the index and the axis length.
 func (e *IndexError) Error() string {
 	if e.Detailed {
 		return "kernels: " + e.Op + ": index " + strconv.FormatInt(e.Index, 10) + " at position " + strconv.Itoa(e.Position) + " is outside an axis of length " + strconv.Itoa(e.AxisLength)
