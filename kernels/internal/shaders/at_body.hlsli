@@ -63,7 +63,13 @@ void StoreHalfLane(uint ty, uint idx, float v) {
     AO.InterlockedOr(w, (bits & 0xFFFFu) << sh, old);
 }
 
-#define OUTV(a) (bad ? asfloat(0x7FC00000u) : (l == 0.0f ? (zeroRows ? 0.0f : asfloat(0x7FC00000u)) : (a) / l))
+float OutVal(float a, float l, bool bad, bool zeroRows) {
+    if (bad) return asfloat(0x7FC00000u);
+    if (l == 0.0f) return zeroRows ? 0.0f : asfloat(0x7FC00000u);
+    precise float q = a / l;
+    return q;
+}
+#define OUTV(a) OutVal((a), l, bad, zeroRows)
 
 [shader("compute")][numthreads(64, 1, 1)]
 void AttnMain(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID) {
@@ -140,7 +146,8 @@ void AttnMain(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID) {
             uint kb = j * PD + dbase;
             [unroll] for (uint d = 0; d < HP; d++) {
                 precise float pr = qv[d] * Ks[kb + d];
-                part = part + pr;
+                precise float np = part + pr;
+                part = np;
             }
 #if PAIRS
             float other = WaveReadLaneAt(part, WaveGetLaneIndex() ^ 1u);
@@ -157,17 +164,25 @@ void AttnMain(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID) {
             if (IsNaNBits(sb) || sb == 0x7F800000u) { bad = true; continue; }
             if (sb == 0xFF800000u) continue;
             if (s > m) {
-                float c = exp(m - s);
-                [unroll] for (uint d = 0; d < HP; d++) acc[d] = acc[d] * c;
-                l = l * c;
+                precise float dm = m - s;
+                float c = exp(dm);
+                [unroll] for (uint d = 0; d < HP; d++) {
+                    precise float sc = acc[d] * c;
+                    acc[d] = sc;
+                }
+                precise float lc = l * c;
+                l = lc;
                 m = s;
             }
-            float p = exp(s - m);
-            l = l + p;
+            precise float ds = s - m;
+            float p = exp(ds);
+            precise float ln = l + p;
+            l = ln;
             uint vb = j * PD + dbase;
             [unroll] for (uint d = 0; d < HP; d++) {
                 precise float pv = p * Vs[vb + d];
-                acc[d] = acc[d] + pv;
+                precise float an = acc[d] + pv;
+                acc[d] = an;
             }
         }
         GroupMemoryBarrierWithGroupSync();

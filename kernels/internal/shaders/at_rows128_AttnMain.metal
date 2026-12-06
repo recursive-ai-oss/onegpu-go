@@ -539,12 +539,11 @@ kernel void AttnMain(
     bool v_378;
     uint v_379;
     uint v_380;
-    float cond_2;
-    bool v_381;
-    float cond_3;
-    float cond_4;
     uint t_8;
-    float v_382;
+    float v_381;
+    float OutVal_ret;
+    bool v_382;
+    float cond_2;
     float v_383;
     uint v_384;
     uint v_385;
@@ -556,12 +555,11 @@ kernel void AttnMain(
     uint v_390;
     uint v_391;
     uint v_392;
-    float cond_5;
-    bool v_393;
-    float cond_6;
-    float cond_7;
     uint t_9;
-    float v_394;
+    float v_393;
+    float OutVal_ret_1;
+    bool v_394;
+    float cond_3;
     float v_395;
     bool v_396;
     uint v_397;
@@ -629,11 +627,10 @@ kernel void AttnMain(
     uint v_449;
     uint v_450;
     uint v_451;
-    float cond_8;
-    bool v_452;
-    float cond_9;
-    float cond_10;
-    float v_453;
+    float v_452;
+    float OutVal_ret_2;
+    bool v_453;
+    float cond_4;
     float v_454;
     uint v_455;
     uint v_456;
@@ -702,12 +699,11 @@ kernel void AttnMain(
     uint v_509;
     uint v_510;
     uint v_511;
-    float cond_11;
-    bool v_512;
-    float cond_12;
-    float cond_13;
     uint t_10;
-    float v_513;
+    float v_512;
+    float OutVal_ret_3;
+    bool v_513;
+    float cond_5;
     float v_514;
     bool v_515;
     uint v_516;
@@ -787,12 +783,11 @@ kernel void AttnMain(
     uint v_580;
     uint v_581;
     bool v_582;
-    float cond_14;
-    bool v_583;
-    float cond_15;
-    float cond_16;
     uint t_11;
-    float v_584;
+    float v_583;
+    float OutVal_ret_4;
+    bool v_584;
+    float cond_6;
     float v_585;
     bool v_586;
     uint v_587;
@@ -1662,26 +1657,28 @@ kernel void AttnMain(
                 if (v_378) {
                     v_379 = v_377 * 4u;
                     v_380 = v_379 >> 2u;
-                    if (bad) {
-                        cond_2 = as_type<float>(2143289344u);
-                    } else {
-                        v_381 = l == 0.0f;
-                        if (v_381) {
-                            if (v_33) {
-                                cond_3 = 0.0f;
-                            } else {
-                                cond_3 = as_type<float>(2143289344u);
-                            }
-                            cond_4 = cond_3;
-                        } else {
-                            t_8 = d_6;
-                            v_382 = acc[t_8];
-                            v_383 = v_382 / l;
-                            cond_4 = v_383;
+                    t_8 = d_6;
+                    v_381 = acc[t_8];
+                    while (true) {
+                        if (bad) {
+                            OutVal_ret = as_type<float>(2143289344u);
+                            break;
                         }
-                        cond_2 = cond_4;
+                        v_382 = l == 0.0f;
+                        if (v_382) {
+                            if (v_33) {
+                                cond_2 = 0.0f;
+                            } else {
+                                cond_2 = as_type<float>(2143289344u);
+                            }
+                            OutVal_ret = cond_2;
+                            break;
+                        }
+                        v_383 = precise::divide(v_381, l);
+                        OutVal_ret = v_383;
+                        break;
                     }
-                    v_384 = as_type<uint>(cond_2);
+                    v_384 = as_type<uint>(OutVal_ret);
                     AO.data[v_380] = v_384;
                 } else {
                     v_385 = v_377 & 1u;
@@ -1699,30 +1696,32 @@ kernel void AttnMain(
                             v_390 = v_377 >> 1u;
                             v_391 = v_390 * 4u;
                             v_392 = v_391 >> 2u;
-                            if (bad) {
-                                cond_5 = as_type<float>(2143289344u);
-                            } else {
-                                v_393 = l == 0.0f;
-                                if (v_393) {
-                                    if (v_33) {
-                                        cond_6 = 0.0f;
-                                    } else {
-                                        cond_6 = as_type<float>(2143289344u);
-                                    }
-                                    cond_7 = cond_6;
-                                } else {
-                                    t_9 = d_6;
-                                    v_394 = acc[t_9];
-                                    v_395 = v_394 / l;
-                                    cond_7 = v_395;
+                            t_9 = d_6;
+                            v_393 = acc[t_9];
+                            while (true) {
+                                if (bad) {
+                                    OutVal_ret_1 = as_type<float>(2143289344u);
+                                    break;
                                 }
-                                cond_5 = cond_7;
+                                v_394 = l == 0.0f;
+                                if (v_394) {
+                                    if (v_33) {
+                                        cond_3 = 0.0f;
+                                    } else {
+                                        cond_3 = as_type<float>(2143289344u);
+                                    }
+                                    OutVal_ret_1 = cond_3;
+                                    break;
+                                }
+                                v_395 = precise::divide(v_393, l);
+                                OutVal_ret_1 = v_395;
+                                break;
                             }
                             while (true) {
                                 v_396 = v_25 == 1u;
                                 if (v_396) {
                                     while (true) {
-                                        v_397 = as_type<uint>(cond_5);
+                                        v_397 = as_type<uint>(OutVal_ret_1);
                                         v_398 = v_397 >> 16u;
                                         v_399 = v_398 & 32768u;
                                         v_400 = v_397 & 2147483647u;
@@ -1817,7 +1816,7 @@ kernel void AttnMain(
                                 v_437 = v_25 == 2u;
                                 if (v_437) {
                                     while (true) {
-                                        v_438 = as_type<uint>(cond_5);
+                                        v_438 = as_type<uint>(OutVal_ret_1);
                                         v_439 = v_438 & 2139095040u;
                                         v_440 = v_439 == 2139095040u;
                                         if (v_440) {
@@ -1845,32 +1844,34 @@ kernel void AttnMain(
                                     FloatToBits_ret = FloatToBF16_ret;
                                     break;
                                 }
-                                v_451 = as_type<uint>(cond_5);
+                                v_451 = as_type<uint>(OutVal_ret_1);
                                 FloatToBits_ret = v_451;
                                 break;
                             }
-                            if (bad) {
-                                cond_8 = as_type<float>(2143289344u);
-                            } else {
-                                v_452 = l == 0.0f;
-                                if (v_452) {
-                                    if (v_33) {
-                                        cond_9 = 0.0f;
-                                    } else {
-                                        cond_9 = as_type<float>(2143289344u);
-                                    }
-                                    cond_10 = cond_9;
-                                } else {
-                                    v_453 = acc[v_387];
-                                    v_454 = v_453 / l;
-                                    cond_10 = v_454;
+                            v_452 = acc[v_387];
+                            while (true) {
+                                if (bad) {
+                                    OutVal_ret_2 = as_type<float>(2143289344u);
+                                    break;
                                 }
-                                cond_8 = cond_10;
+                                v_453 = l == 0.0f;
+                                if (v_453) {
+                                    if (v_33) {
+                                        cond_4 = 0.0f;
+                                    } else {
+                                        cond_4 = as_type<float>(2143289344u);
+                                    }
+                                    OutVal_ret_2 = cond_4;
+                                    break;
+                                }
+                                v_454 = precise::divide(v_452, l);
+                                OutVal_ret_2 = v_454;
+                                break;
                             }
                             while (true) {
                                 if (v_396) {
                                     while (true) {
-                                        v_455 = as_type<uint>(cond_8);
+                                        v_455 = as_type<uint>(OutVal_ret_2);
                                         v_456 = v_455 >> 16u;
                                         v_457 = v_456 & 32768u;
                                         v_458 = v_455 & 2147483647u;
@@ -1965,7 +1966,7 @@ kernel void AttnMain(
                                 v_495 = v_25 == 2u;
                                 if (v_495) {
                                     while (true) {
-                                        v_496 = as_type<uint>(cond_8);
+                                        v_496 = as_type<uint>(OutVal_ret_2);
                                         v_497 = v_496 & 2139095040u;
                                         v_498 = v_497 == 2139095040u;
                                         if (v_498) {
@@ -1993,7 +1994,7 @@ kernel void AttnMain(
                                     FloatToBits_ret_1 = FloatToBF16_ret_1;
                                     break;
                                 }
-                                v_509 = as_type<uint>(cond_8);
+                                v_509 = as_type<uint>(OutVal_ret_2);
                                 FloatToBits_ret_1 = v_509;
                                 break;
                             }
@@ -2001,30 +2002,32 @@ kernel void AttnMain(
                             v_511 = FloatToBits_ret | v_510;
                             AO.data[v_392] = v_511;
                         } else {
-                            if (bad) {
-                                cond_11 = as_type<float>(2143289344u);
-                            } else {
-                                v_512 = l == 0.0f;
-                                if (v_512) {
-                                    if (v_33) {
-                                        cond_12 = 0.0f;
-                                    } else {
-                                        cond_12 = as_type<float>(2143289344u);
-                                    }
-                                    cond_13 = cond_12;
-                                } else {
-                                    t_10 = d_6;
-                                    v_513 = acc[t_10];
-                                    v_514 = v_513 / l;
-                                    cond_13 = v_514;
+                            t_10 = d_6;
+                            v_512 = acc[t_10];
+                            while (true) {
+                                if (bad) {
+                                    OutVal_ret_3 = as_type<float>(2143289344u);
+                                    break;
                                 }
-                                cond_11 = cond_13;
+                                v_513 = l == 0.0f;
+                                if (v_513) {
+                                    if (v_33) {
+                                        cond_5 = 0.0f;
+                                    } else {
+                                        cond_5 = as_type<float>(2143289344u);
+                                    }
+                                    OutVal_ret_3 = cond_5;
+                                    break;
+                                }
+                                v_514 = precise::divide(v_512, l);
+                                OutVal_ret_3 = v_514;
+                                break;
                             }
                             while (true) {
                                 v_515 = v_25 == 1u;
                                 if (v_515) {
                                     while (true) {
-                                        v_516 = as_type<uint>(cond_11);
+                                        v_516 = as_type<uint>(OutVal_ret_3);
                                         v_517 = v_516 >> 16u;
                                         v_518 = v_517 & 32768u;
                                         v_519 = v_516 & 2147483647u;
@@ -2119,7 +2122,7 @@ kernel void AttnMain(
                                 v_556 = v_25 == 2u;
                                 if (v_556) {
                                     while (true) {
-                                        v_557 = as_type<uint>(cond_11);
+                                        v_557 = as_type<uint>(OutVal_ret_3);
                                         v_558 = v_557 & 2139095040u;
                                         v_559 = v_558 == 2139095040u;
                                         if (v_559) {
@@ -2147,7 +2150,7 @@ kernel void AttnMain(
                                     FloatToBits_ret_2 = FloatToBF16_ret_2;
                                     break;
                                 }
-                                v_570 = as_type<uint>(cond_11);
+                                v_570 = as_type<uint>(OutVal_ret_3);
                                 FloatToBits_ret_2 = v_570;
                                 break;
                             }
@@ -2166,30 +2169,32 @@ kernel void AttnMain(
                     } else {
                         v_582 = d_6 == 0u;
                         if (v_582) {
-                            if (bad) {
-                                cond_14 = as_type<float>(2143289344u);
-                            } else {
-                                v_583 = l == 0.0f;
-                                if (v_583) {
-                                    if (v_33) {
-                                        cond_15 = 0.0f;
-                                    } else {
-                                        cond_15 = as_type<float>(2143289344u);
-                                    }
-                                    cond_16 = cond_15;
-                                } else {
-                                    t_11 = d_6;
-                                    v_584 = acc[t_11];
-                                    v_585 = v_584 / l;
-                                    cond_16 = v_585;
+                            t_11 = d_6;
+                            v_583 = acc[t_11];
+                            while (true) {
+                                if (bad) {
+                                    OutVal_ret_4 = as_type<float>(2143289344u);
+                                    break;
                                 }
-                                cond_14 = cond_16;
+                                v_584 = l == 0.0f;
+                                if (v_584) {
+                                    if (v_33) {
+                                        cond_6 = 0.0f;
+                                    } else {
+                                        cond_6 = as_type<float>(2143289344u);
+                                    }
+                                    OutVal_ret_4 = cond_6;
+                                    break;
+                                }
+                                v_585 = precise::divide(v_583, l);
+                                OutVal_ret_4 = v_585;
+                                break;
                             }
                             while (true) {
                                 v_586 = v_25 == 1u;
                                 if (v_586) {
                                     while (true) {
-                                        v_587 = as_type<uint>(cond_14);
+                                        v_587 = as_type<uint>(OutVal_ret_4);
                                         v_588 = v_587 >> 16u;
                                         v_589 = v_588 & 32768u;
                                         v_590 = v_587 & 2147483647u;
@@ -2284,7 +2289,7 @@ kernel void AttnMain(
                                 v_627 = v_25 == 2u;
                                 if (v_627) {
                                     while (true) {
-                                        v_628 = as_type<uint>(cond_14);
+                                        v_628 = as_type<uint>(OutVal_ret_4);
                                         v_629 = v_628 & 2139095040u;
                                         v_630 = v_629 == 2139095040u;
                                         if (v_630) {
@@ -2312,7 +2317,7 @@ kernel void AttnMain(
                                     FloatToBits_ret_3 = FloatToBF16_ret_3;
                                     break;
                                 }
-                                v_641 = as_type<uint>(cond_14);
+                                v_641 = as_type<uint>(OutVal_ret_4);
                                 FloatToBits_ret_3 = v_641;
                                 break;
                             }
