@@ -110,6 +110,16 @@ type group struct {
 	stop     *atomic.Bool
 }
 
+// nextCheck is the branch count after steps at which over must run: the next multiple of 1024, or the one past the
+// budget, whichever comes first.
+func (g *group) nextCheck(steps uint64) uint64 {
+	lim := (steps | 0x3ff) + 1
+	if g.maxSteps != 0 && g.maxSteps < lim-1 {
+		lim = g.maxSteps + 1
+	}
+	return lim
+}
+
 // over reports whether the invocation t must end now, and records why. The interpreter calls it only when t.steps
 // is a multiple of 1024 or over the budget, so the stop flag is read once per 1024 branches.
 func (g *group) over(t *thread, in *inst) bool {
@@ -443,9 +453,8 @@ func (t *thread) fail(in *inst, f string, a ...any) {
 
 // ---- the interpreter ----
 
-func (t *thread) take(e *edge) {
-	t.steps++
-	t.pc = int(e.pc)
+// moves performs the register moves of a taken edge; the caller has counted the branch and set the pc.
+func (t *thread) moves(e *edge) {
 	switch len(e.moves) {
 	case 0:
 		return
@@ -453,6 +462,14 @@ func (t *thread) take(e *edge) {
 		m := e.moves[0]
 		copy(t.regs[m.dst:m.dst+m.n], t.regs[m.src:m.src+m.n])
 		return
+	case 2:
+		// The common loop back edge: two scalar phis. Read both before writing either.
+		m0, m1 := e.moves[0], e.moves[1]
+		if m0.n == 1 && m1.n == 1 {
+			v0, v1 := t.regs[m0.src], t.regs[m1.src]
+			t.regs[m0.dst], t.regs[m1.dst] = v0, v1
+			return
+		}
 	}
 	t.tmp = t.tmp[:0]
 	for _, m := range e.moves {
@@ -470,6 +487,10 @@ func (t *thread) run(g *group) uint8 {
 	code := t.code
 	regs := t.regs
 	pc := t.pc
+	// steps counts the branches taken; lim is the count at which over must look again (a stop poll or the budget), so
+	// a branch pays one compare.
+	steps := t.steps
+	lim := g.nextCheck(steps)
 	for {
 		in := &code[pc]
 		switch in.op {
@@ -715,11 +736,19 @@ func (t *thread) run(g *group) uint8 {
 			t.fn, code, regs, pc, t.fp = f.fn, f.fn.code, f.regs, f.pc, f.fp
 			continue
 		case xBr:
-			t.pc, t.regs = pc, regs
-			t.take(in.e[0])
-			pc = t.pc
-			if (t.steps&0x3ff == 0 || (g.maxSteps != 0 && t.steps > g.maxSteps)) && g.over(t, in) {
-				return stDone
+			pc = int(in.e[0].pc)
+			if len(in.e[0].moves) != 0 {
+				t.regs = regs
+				t.moves(in.e[0])
+			}
+			steps++
+			t.steps = steps
+			if steps >= lim {
+				t.pc, t.regs = pc, regs
+				if g.over(t, in) {
+					return stDone
+				}
+				lim = g.nextCheck(steps)
 			}
 			continue
 		case xCondBr:
@@ -727,11 +756,19 @@ func (t *thread) run(g *group) uint8 {
 			if regs[in.a]&1 != 0 {
 				e = in.e[0]
 			}
-			t.pc, t.regs = pc, regs
-			t.take(e)
-			pc = t.pc
-			if (t.steps&0x3ff == 0 || (g.maxSteps != 0 && t.steps > g.maxSteps)) && g.over(t, in) {
-				return stDone
+			pc = int(e.pc)
+			if len(e.moves) != 0 {
+				t.regs = regs
+				t.moves(e)
+			}
+			steps++
+			t.steps = steps
+			if steps >= lim {
+				t.pc, t.regs = pc, regs
+				if g.over(t, in) {
+					return stDone
+				}
+				lim = g.nextCheck(steps)
 			}
 			continue
 		case xSwitch:
@@ -743,11 +780,19 @@ func (t *thread) run(g *group) uint8 {
 					break
 				}
 			}
-			t.pc, t.regs = pc, regs
-			t.take(e)
-			pc = t.pc
-			if (t.steps&0x3ff == 0 || (g.maxSteps != 0 && t.steps > g.maxSteps)) && g.over(t, in) {
-				return stDone
+			pc = int(e.pc)
+			if len(e.moves) != 0 {
+				t.regs = regs
+				t.moves(e)
+			}
+			steps++
+			t.steps = steps
+			if steps >= lim {
+				t.pc, t.regs = pc, regs
+				if g.over(t, in) {
+					return stDone
+				}
+				lim = g.nextCheck(steps)
 			}
 			continue
 		case xEnd:
