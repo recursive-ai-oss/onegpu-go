@@ -7,7 +7,7 @@
 //
 // Keys come through workgroup memory in tiles of TK. A thread sums every dot product in increasing element order and
 // folds keys into its row one at a time, so the bits depend on the shapes only, never on scheduling; Fast and
-// Deterministic run this same code. Every product is `precise`, so a driver cannot fuse it with the following add.
+// Deterministic run this same code. Every product, sum, rescale and division is `precise`: a driver may recompile a pipeline after its first dispatch, and without it the new code could fuse or reassociate them and change the last bits.
 // A row that sees no key gives NaN (or zero when the caller asks); a NaN or +infinity score gives NaN; a score of
 // -infinity (a hidden key) has weight zero and its V is never read as a factor.
 //
