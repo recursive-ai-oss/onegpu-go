@@ -14,7 +14,7 @@ var cmpKernelName = regexp.MustCompile(`kernel\s+void\s+(\w+)\s*\(`)
 // workgroup size, the resources with their Vulkan slots, the push block and the features the compiler reports.
 func cmpShader(t testing.TB, src, entry string) *shader.Entry {
 	t.Helper()
-	res, err := oneshader.Compile([]byte(src), oneshader.WithName("test.hlsl"), oneshader.WithTargets(oneshader.TargetSPIRV, oneshader.TargetIR, oneshader.TargetMSL),
+	res, err := oneshader.Compile([]byte(src), oneshader.WithName("test.hlsl"), oneshader.WithTargets(oneshader.TargetSPIRV, oneshader.TargetIR, oneshader.TargetMSL, oneshader.TargetDXIL),
 		oneshader.WithEntryPoints(oneshader.EntryRequest{Name: entry, Stage: oneshader.StageCompute}))
 	if err != nil {
 		t.Fatalf("compile: %v", err)
@@ -36,6 +36,10 @@ func cmpShader(t testing.TB, src, entry string) *shader.Entry {
 		e.Blobs[shader.IR] = b.Data
 	}
 	// The same entry point for Metal, so a test that runs on every backend has code for each.
+	// And for Direct3D 12.
+	if b, ok := res.Find(entry, oneshader.TargetDXIL); ok {
+		e.Blobs[shader.DXIL] = b.Data
+	}
 	if b, ok := res.Find(entry, oneshader.TargetMSL); ok {
 		e.Blobs[shader.MSL] = b.Data
 		if m := cmpKernelName.FindSubmatch(b.Data); m != nil {
@@ -47,7 +51,7 @@ func cmpShader(t testing.TB, src, entry string) *shader.Entry {
 			if r.Name == used {
 				sr := shader.Resource{Name: r.Name, Kind: r.Kind, Count: r.Count, Stages: shader.StagesCompute}
 				for _, sl := range r.Slots {
-					if sl.Target == oneshader.TargetSPIRV || sl.Target == oneshader.TargetMSL {
+					if sl.Target == oneshader.TargetSPIRV || sl.Target == oneshader.TargetMSL || sl.Target == oneshader.TargetDXIL {
 						sr.Slots[sl.Target] = shader.Slot{Valid: true, Set: sl.Set, Binding: sl.Binding}
 					}
 				}
@@ -62,6 +66,9 @@ func cmpShader(t testing.TB, src, entry string) *shader.Entry {
 				for _, sl := range p.Slots {
 					if sl.Target == oneshader.TargetMSL {
 						e.Push.Slots[shader.MSL] = shader.Slot{Valid: true, Binding: sl.Binding}
+					}
+					if sl.Target == oneshader.TargetDXIL {
+						e.Push.Slots[shader.DXIL] = shader.Slot{Valid: true, Set: sl.Set, Binding: sl.Binding}
 					}
 				}
 			}
