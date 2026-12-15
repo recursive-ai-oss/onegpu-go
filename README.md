@@ -1,5 +1,7 @@
 # onegpu
 
+[Website](https://recursiveai.org/onegpu/) · [Docs](https://recursiveai.org/onegpu/go/docs/) · [Cookbook](https://recursiveai.org/onegpu/go/cookbook/)
+
 **GPU compute and rendering for Go, with no cgo.** One API runs on Vulkan, Metal, Direct3D 12 and WebGPU and falls back to a
 CPU backend when there is no GPU, so the same program also runs on machines without one. Each GPU backend reaches the
 platform's driver through this library's own foreign-function layer instead of cgo, so `CGO_ENABLED=0` builds work and no C
