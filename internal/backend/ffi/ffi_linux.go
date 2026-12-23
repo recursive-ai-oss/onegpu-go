@@ -25,6 +25,7 @@ import (
 //go:cgo_import_dynamic libc_pthread_sigmask pthread_sigmask "libpthread.so.0"
 //go:cgo_import_dynamic libc_write write "libc.so.6"
 //go:cgo_import_dynamic libc_abort abort "libc.so.6"
+//go:cgo_import_dynamic libc_nanosleep nanosleep "libc.so.6"
 //go:cgo_import_dynamic libc_clearenv clearenv "libc.so.6"
 //go:cgo_import_dynamic libc_malloc malloc "libc.so.6"
 //go:cgo_import_dynamic libc_free free "libc.so.6"
