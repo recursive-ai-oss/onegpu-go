@@ -5,6 +5,7 @@ All notable changes to `recursiveai.org/go/onegpu`. Versions follow [Semantic Ve
 ## [1.0.1]
 
 - Fixed: Linux programs built without cgo (amd64 and arm64) that change their user or group crashed as soon as they imported this package: `syscall.Setuid`, `Setgid`, `Setgroups`, the `Setre*` and `Setres*` calls, the other `set*id` calls and `syscall.AllThreadsSyscall` panicked with "doAllThreadsSyscall not supported with cgo enabled", whether or not the program used a GPU. 1.0.0 is affected. The identity calls now work as in a cgo program, and `AllThreadsSyscall` returns `ENOTSUP`, as it does there.
+- Fixed: Linux programs on arm64 built without cgo could crash with a segmentation fault if their user or group was changed (by `syscall.Setuid` and the calls like it, or by a C library in the process) while a thread was starting or ending.
 
 ## [1.0.0] - Unreleased
 
