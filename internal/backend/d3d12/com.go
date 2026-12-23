@@ -7,7 +7,7 @@ import (
 	"runtime"
 	"unsafe"
 
-	"recursiveai.org/go/onegpu/internal/backend/ffi"
+	"recursiveai.org/go/internal/ffi"
 )
 
 // guid is a GUID as the Microsoft headers lay it out (16 bytes).

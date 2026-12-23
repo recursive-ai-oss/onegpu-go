@@ -93,6 +93,8 @@
 //
 // # Build tags
 //
+// Android and iOS have no GPU backend: a program built for either has the CPU backend only.
+//
 // A program that imports this package on Linux links dynamically against glibc, because the Vulkan backend reaches the
 // system driver through the C library without cgo; it does not run on musl or in an empty container image. The build
 // tag onegpu_nogpu drops every GPU backend and the foreign-function layer, leaving the CPU backend in a static executable.
@@ -104,7 +106,8 @@
 //	ONEGPU_VALIDATION             1 or true turns the platform's validation layer on, as [WithValidation] does
 //	ONEGPU_VALIDATION_OPTIONAL    1 or true lets [WithRequireValidation] fall back to no layer when it is not installed
 //	ONEGPU_DEVICE_LOST_TIMEOUT    seconds without progress before a device counts as lost; 0 or inf: never; used when neither [WithLostTimeout] nor [WithoutLostTimeout] is given
-//	ONEGPU_VULKAN_LIBRARY         a path or name of a Vulkan loader to try before the system's (libvulkan.so.1, vulkan-1.dll, libvulkan.1.dylib)
+//	ONEGPU_VULKAN_LIBRARY         a path or name of a Vulkan loader to try before the system's (libvulkan.so.1, vulkan-1.dll, libvulkan.1.dylib).
+//	                              On Windows a name is looked for in System32 only, and a path must be absolute.
 //	ONEGPU_D3D12_GPU_VALIDATION   1 adds GPU-based validation to the Direct3D 12 debug layer when validation is on
 //
 // The backends themselves are internal to this module; [WithBackend] and the ONEGPU_BACKEND variable choose among the

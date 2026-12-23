@@ -10,8 +10,8 @@ import (
 	"unicode/utf16"
 	"unsafe"
 
+	"recursiveai.org/go/internal/ffi"
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/backend/ffi"
 )
 
 func init() { driver.Register(backend{}) }

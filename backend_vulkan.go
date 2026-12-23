@@ -1,4 +1,4 @@
-//go:build (linux || windows) && !onegpu_nogpu
+//go:build ((linux && !android) || windows) && !onegpu_nogpu
 
 package onegpu
 

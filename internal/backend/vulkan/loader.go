@@ -1,4 +1,4 @@
-//go:build (linux && (amd64 || arm64)) || windows
+//go:build (linux && !android && (amd64 || arm64)) || windows
 
 package vulkan
 
@@ -10,8 +10,8 @@ import (
 	"sync"
 	"unsafe"
 
+	"recursiveai.org/go/internal/ffi"
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/backend/ffi"
 	"recursiveai.org/go/onegpu/internal/backend/vulkan/internal/vk"
 )
 

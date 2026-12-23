@@ -6,5 +6,5 @@
 // handler ends the process, and drivers presenting to a window that was destroyed provoke such errors). A program whose
 // window toolkit installs its own handler should not use this package.
 //
-// It exists only on linux/amd64 and linux/arm64; elsewhere every function returns [ErrNoX11].
+// It exists only on linux/amd64 and linux/arm64 (not Android); elsewhere every function returns [ErrNoX11].
 package x11

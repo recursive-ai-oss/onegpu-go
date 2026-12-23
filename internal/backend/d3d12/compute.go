@@ -7,8 +7,8 @@ import (
 	"sort"
 	"unsafe"
 
+	"recursiveai.org/go/internal/ffi"
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/backend/ffi"
 )
 
 // layout is a pipeline layout: the bindings every pipeline and bind group of it shares.

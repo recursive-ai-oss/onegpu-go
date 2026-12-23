@@ -1,4 +1,4 @@
-//go:build darwin && arm64 && !onegpu_nogpu
+//go:build darwin && !ios && arm64 && !onegpu_nogpu
 
 package onegpu
 

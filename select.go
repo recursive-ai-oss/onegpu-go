@@ -30,7 +30,7 @@ const (
 type Backend string
 
 // The backends. A program contains the ones its platform and build tags allow: the CPU backend always, Vulkan on
-// Linux and Windows, Metal on Apple systems, Direct3D 12 on Windows, WebGPU in a browser (GOOS=js).
+// Linux and Windows, Metal on macOS, Direct3D 12 on Windows, WebGPU in a browser (GOOS=js).
 const (
 	BackendCPU    Backend = "cpu"
 	BackendVulkan Backend = "vulkan"
@@ -243,7 +243,7 @@ func Adapters(ctx context.Context, backends ...Backend) ([]AdapterInfo, error) {
 }
 
 // Selected names the backend an [Open] without [WithBackend] tries first: the one ONEGPU_BACKEND names (any case), else the platform's own among the backends built into the program (Vulkan on Linux, Metal on
-// Apple systems, Direct3D 12 then Vulkan on Windows, WebGPU in a browser), else [BackendCPU]. The error is nil when that
+// macOS, Direct3D 12 then Vulkan on Windows, WebGPU in a browser), else [BackendCPU]. The error is nil when that
 // backend can be used and otherwise says why not (no loader, no driver). Open falls back to the CPU backend when the
 // platform's choice is unavailable or has no adapter; Selected reports the choice itself, so a program can tell its
 // users why it runs on the CPU. An ONEGPU_BACKEND value that names no backend is ignored, as if unset.

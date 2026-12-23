@@ -1,4 +1,4 @@
-//go:build darwin && arm64
+//go:build darwin && !ios && arm64
 
 package metal
 
@@ -11,8 +11,8 @@ import (
 	"unicode/utf8"
 	"unsafe"
 
+	"recursiveai.org/go/internal/ffi"
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/backend/ffi"
 	"recursiveai.org/go/onegpu/internal/backend/metal/internal/objc"
 )
 

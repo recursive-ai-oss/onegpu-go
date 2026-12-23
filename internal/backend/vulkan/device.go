@@ -1,4 +1,4 @@
-//go:build (linux && (amd64 || arm64)) || windows
+//go:build (linux && !android && (amd64 || arm64)) || windows
 
 package vulkan
 
@@ -11,8 +11,9 @@ import (
 	"time"
 	"unsafe"
 
+	"recursiveai.org/go/internal/ffi"
 	"recursiveai.org/go/onegpu/driver"
-	"recursiveai.org/go/onegpu/internal/backend/ffi"
+	"recursiveai.org/go/onegpu/internal/backend/vulkan/internal/debugring"
 	"recursiveai.org/go/onegpu/internal/backend/vulkan/internal/vk"
 )
 
@@ -139,7 +140,7 @@ func vkSeverityName(s uint32) string {
 func vkDrainMessages() {
 	vkOwnMu.Lock()
 	defer vkOwnMu.Unlock()
-	ffi.DrainDebug(func(sev uint32, obj uint64, msg string) {
+	debugring.Drain(func(sev uint32, obj uint64, msg string) {
 		line := vkSeverityName(sev) + ": " + msg
 		if d := vkOwners[obj]; d != nil && obj != 0 {
 			d.addMessage(line)

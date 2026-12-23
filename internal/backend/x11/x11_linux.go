@@ -1,4 +1,4 @@
-//go:build linux && (amd64 || arm64)
+//go:build linux && !android && (amd64 || arm64)
 
 package x11
 
@@ -10,7 +10,7 @@ import (
 	"time"
 	"unsafe"
 
-	"recursiveai.org/go/onegpu/internal/backend/ffi"
+	"recursiveai.org/go/internal/ffi"
 )
 
 // ErrNoX11 is returned on platforms without libX11 support.
