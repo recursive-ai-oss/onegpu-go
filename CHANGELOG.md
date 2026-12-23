@@ -4,6 +4,7 @@ All notable changes to `recursiveai.org/go/onegpu`. Versions follow [Semantic Ve
 
 ## [1.0.1]
 
+- Security: on Windows, `vulkan-1.dll`, `d3d12.dll` and `dxgi.dll` now load from System32 only. 1.0.0 loaded them by bare name in the default search order, so a DLL with one of these names in the program's folder was loaded in place of the system's, and on a PC without Vulkan a `vulkan-1.dll` in the current directory or on `PATH` was loaded too when a program asked for Vulkan.
 - Changed: Android and iOS builds now have only the CPU backend. An Android program built with 1.0.0 asked for the file names of the Linux C library, which Android does not have, and could not start.
 - Changed: the code that calls into the platform's libraries without cgo is now the module `recursiveai.org/go/internal/ffi`, which other `recursiveai.org/go` modules use too, so that one program can use several of them. No API change.
 - Changed: on Windows, a bare file name in `ONEGPU_VULKAN_LIBRARY` now loads from System32 only, no longer from the program's folder or `PATH`, and a relative path is refused: give a full path. The DLLs such a loader needs are looked for in its own folder, the program's folder, added DLL folders and System32, not in the current directory or `PATH`.
