@@ -50,7 +50,8 @@ Go 1.24 or newer.
 ## Why onegpu
 
 - **Pure Go.** No cgo, no bindings to a C library: each GPU backend calls the platform's own driver through a
-  foreign-function layer written for this library. The module requires only `oneshader`.
+  foreign-function layer written for this library. The module requires only two others, both ours: `oneshader`
+  and `internal/ffi`.
 - **One program, every backend.** The same code runs on Vulkan (Linux, Windows), Metal (macOS), Direct3D 12 (Windows), WebGPU
   (in the browser, built with `GOOS=js GOARCH=wasm`) and a CPU backend, so tests and machines without a GPU need no special
   path. GPU builds on Linux are dynamically linked against glibc (no musl or `scratch` images); `-tags onegpu_nogpu` gives a

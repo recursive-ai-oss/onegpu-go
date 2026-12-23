@@ -1,6 +1,6 @@
 # onegpu: guide
 
-GPU compute and rendering for Go, in pure Go. Module `recursiveai.org/go/onegpu`. No cgo: every package builds with `CGO_ENABLED=0` on Go 1.24 or later, and the module requires only `recursiveai.org/go/oneshader`.
+GPU compute and rendering for Go, in pure Go. Module `recursiveai.org/go/onegpu`. No cgo: every package builds with `CGO_ENABLED=0` on Go 1.24 or later, and the module requires only `recursiveai.org/go/oneshader` and `recursiveai.org/go/internal/ffi`.
 
 It creates devices and buffers, textures and samplers, compute and graphics pipelines, command encoders, readback, timestamps and window presentation, on Vulkan (Linux, Windows), Metal (macOS), Direct3D 12 (Windows) and WebGPU (browsers). Each GPU backend calls the platform's own driver through a foreign-function layer written for this library. A CPU backend sits behind the same interface for machines with no GPU, so one program runs everywhere. Shaders are HLSL compiled by [`recursiveai.org/go/oneshader`](https://recursiveai.org/go/oneshader); a pipeline is built from its output and checked against its reflection. Package `kernels` holds ready-made compute kernels (GEMM, convolution, attention, reductions and more) with a fast and a deterministic mode.
 
