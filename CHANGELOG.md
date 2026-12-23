@@ -2,7 +2,7 @@
 
 All notable changes to `recursiveai.org/go/onegpu`. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [1.0.1]
+## [1.0.1] - 2026-12-24
 
 - Security: on Windows, `vulkan-1.dll`, `d3d12.dll` and `dxgi.dll` now load from System32 only. 1.0.0 loaded them by bare name in the default search order, so a DLL with one of these names in the program's folder was loaded in place of the system's, and on a PC without Vulkan a `vulkan-1.dll` in the current directory or on `PATH` was loaded too when a program asked for Vulkan.
 - Changed: Android and iOS builds now have only the CPU backend. An Android program built with 1.0.0 asked for the file names of the Linux C library, which Android does not have, and could not start.
