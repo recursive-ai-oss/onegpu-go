@@ -132,6 +132,10 @@ func TestAcquireWithContext(t *testing.T) {
 	if _, err := sc.Acquire(short); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("Acquire past the deadline: %v", err)
 	}
+	// The deadline counts even before the context's own timer has canceled it.
+	if _, err := sc.Acquire(overdue{context.Background()}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Acquire past a deadline not yet canceled: %v", err)
+	}
 	long, stop2 := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer stop2()
 	if _, err := sc.Acquire(long); err != nil && !errors.Is(err, onegpu.ErrFrameSkipped) {
@@ -141,6 +145,11 @@ func TestAcquireWithContext(t *testing.T) {
 		t.Fatalf("the platform was given a wait of %v; want at most the 500ms deadline", time.Duration(got))
 	}
 }
+
+// overdue is a context whose deadline has passed and whose Err is still nil.
+type overdue struct{ context.Context }
+
+func (overdue) Deadline() (time.Time, bool) { return time.Now().Add(-time.Millisecond), true }
 
 // slowBackend wraps the CPU backend. Its Write waits until the context ends (as the Vulkan backend's does when staging
 // memory is full) and its reads finish only when the test lets them.

@@ -259,7 +259,7 @@ func (s *Swapchain) enter(op string) error {
 // Errors: [*SurfaceLostError] when the window is gone; [*MisuseError] when a backbuffer is already acquired.
 func (s *Swapchain) Acquire(ctx context.Context) (*Texture, error) {
 	const op = "Swapchain.Acquire"
-	if err := ctx.Err(); err != nil {
+	if err := contextOver(ctx); err != nil {
 		return nil, err
 	}
 	t, st, err := s.acquire(op, ctx)
@@ -267,12 +267,24 @@ func (s *Swapchain) Acquire(ctx context.Context) (*Texture, error) {
 		return nil, err
 	}
 	if st != driver.AcquireReady {
-		if cerr := ctx.Err(); cerr != nil {
+		if cerr := contextOver(ctx); cerr != nil {
 			return nil, cerr
 		}
 		return nil, ErrFrameSkipped
 	}
 	return t, nil
+}
+
+// contextOver is ctx.Err, except that a deadline which has passed counts at once: the context is canceled by a timer
+// that may not have run yet when a wait that ends at the deadline returns.
+func contextOver(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if dl, ok := ctx.Deadline(); ok && !time.Now().Before(dl) {
+		return context.DeadlineExceeded
+	}
+	return nil
 }
 
 func (s *Swapchain) acquire(op string, ctx context.Context) (*Texture, driver.AcquireStatus, error) {

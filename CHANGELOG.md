@@ -9,6 +9,7 @@ All notable changes to `recursiveai.org/go/onegpu`. Versions follow [Semantic Ve
 - Changed: on Windows, a bare file name in `ONEGPU_VULKAN_LIBRARY` now loads from System32 only, no longer from the program's folder or `PATH`, and a relative path is refused: give a full path. The DLLs such a loader needs are looked for in its own folder, the program's folder, added DLL folders and System32, not in the current directory or `PATH`.
 - Fixed: Linux programs built without cgo (amd64 and arm64) that change their user or group crashed as soon as they imported this package: `syscall.Setuid`, `Setgid`, `Setgroups`, the `Setre*` and `Setres*` calls, the other `set*id` calls and `syscall.AllThreadsSyscall` panicked with "doAllThreadsSyscall not supported with cgo enabled", whether or not the program used a GPU. 1.0.0 is affected. The identity calls now work as in a cgo program, and `AllThreadsSyscall` returns `ENOTSUP`, as it does there.
 - Fixed: Linux programs on arm64 built without cgo could crash with a segmentation fault if their user or group was changed (by `syscall.Setuid` and the calls like it, or by a C library in the process) while a thread was starting or ending.
+- Fixed: `Swapchain.Acquire` returns `context.DeadlineExceeded`, not `ErrFrameSkipped`, when the deadline has passed but the context has not yet been canceled.
 
 ## [1.0.0] - 2026-12-06
 
