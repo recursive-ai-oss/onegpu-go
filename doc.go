@@ -1,4 +1,8 @@
-// Package onegpu runs compute and rendering work on the GPU from pure Go, with a CPU backend when no GPU exists.
+// Package onegpu is GPU compute and rendering for Go, with no cgo. One API runs on Vulkan, Metal, Direct3D 12 and WebGPU
+// and falls back to a CPU backend when there is no GPU, so the same program also runs on machines without one. Each GPU
+// backend reaches the platform driver through the library's own foreign-function layer, so CGO_ENABLED=0 builds work and
+// no C toolchain is needed. Shaders are written once in HLSL (compiled by recursiveai.org/go/oneshader), and package
+// kernels has ready-made matrix, convolution, attention and reduction kernels for machine-learning inference.
 //
 // # Quick start
 //
