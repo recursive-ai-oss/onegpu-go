@@ -47,7 +47,7 @@ func vkLoad() (*vkLoader, error) {
 			vkLoaderErr = errors.New("vulkan is not supported on this platform")
 			return
 		}
-		lib, err := ffi.Open(vkLoaderNames()...)
+		lib, err := vkOpenLoader(vkLoaderNames()...)
 		if err != nil {
 			vkLoaderErr = fmt.Errorf("no Vulkan loader library was found: %w", err)
 			return

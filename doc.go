@@ -112,6 +112,7 @@
 //	ONEGPU_DEVICE_LOST_TIMEOUT    seconds without progress before a device counts as lost; 0 or inf: never; used when neither [WithLostTimeout] nor [WithoutLostTimeout] is given
 //	ONEGPU_VULKAN_LIBRARY         a path or name of a Vulkan loader to try before the system's (libvulkan.so.1, vulkan-1.dll, libvulkan.1.dylib).
 //	                              On Windows a name is looked for in System32 only, and a path must be absolute.
+//	                              The DLLs a loader given by path needs are looked for in its folder and System32 only.
 //	ONEGPU_D3D12_GPU_VALIDATION   1 adds GPU-based validation to the Direct3D 12 debug layer when validation is on
 //
 // The backends themselves are internal to this module; [WithBackend] and the ONEGPU_BACKEND variable choose among the
