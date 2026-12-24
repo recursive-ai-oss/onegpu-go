@@ -199,7 +199,9 @@ func (d *device) CreateGraphicsPipeline(desc driver.GraphicsPipelineDesc) (drive
 			switch {
 			case o.BuiltIn == ir.BuiltInFragDepth:
 				pl.depthOut = o.Off
-			case o.Location >= 0 && o.Location < maxTargets:
+			// Vulkan 1.3, Fragment Output Interface: "If an output variable is declared, but there is no color
+			// attachment at that Location, any values written to it are discarded."
+			case o.Location >= 0 && o.Location < len(desc.Colors):
 				pl.colorOut[o.Location] = outInfo{off: o.Off, n: o.N, kind: o.Kind, ok: true}
 			}
 		}

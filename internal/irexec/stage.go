@@ -70,13 +70,13 @@ func CompileStage(mod *ir.Module, entry string, stage ir.Stage, lim Limits) (*St
 	return &Stage{p: p}, nil
 }
 
-// Inputs lists the stage's input variables, in module order.
+// Inputs lists the input variables the stage uses, in module order.
 func (s *Stage) Inputs() []IO { return s.p.ioIn }
 
-// Outputs lists the stage's output variables, in module order.
+// Outputs lists the output variables the stage uses, in module order.
 func (s *Stage) Outputs() []IO { return s.p.ioOut }
 
-// Resources lists the bindings the entry point reads.
+// Resources lists the bindings the entry point uses.
 func (s *Stage) Resources() []ResourceInfo { return s.p.resources }
 
 // EarlyTests is not tracked: the rasterizer always runs the depth test after the shader when the shader writes depth

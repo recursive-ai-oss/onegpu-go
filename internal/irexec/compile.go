@@ -217,7 +217,7 @@ type Program struct {
 // Workgroup returns the workgroup size of the entry point.
 func (p *Program) Workgroup() [3]uint32 { return p.wg }
 
-// Resources lists the bindings the module declares, in a fixed order.
+// Resources lists the bindings the entry point uses, itself or through the functions it calls, in module order.
 func (p *Program) Resources() []ResourceInfo { return p.resources }
 
 // WorkgroupMemoryBytes returns the declared workgroup memory in bytes.
@@ -280,7 +280,7 @@ func compileEntry(mod *ir.Module, entry string, stage ir.Stage, lim Limits) (*Pr
 	if n := uint64(p.wg[0]) * uint64(p.wg[1]) * uint64(p.wg[2]); stage == ir.StageCompute && n > uint64(lim.MaxInvocations) {
 		return nil, unsup("a workgroup of %d invocations (limit %d)", n, lim.MaxInvocations)
 	}
-	if err := c.layoutGlobals(); err != nil {
+	if err := c.layoutGlobals(usedGlobals(ep.Func)); err != nil {
 		return nil, err
 	}
 	f, err := c.compileFunc(ep.Func)
@@ -386,11 +386,41 @@ func (c *compiler) mustSlots(t *ir.Type) int {
 	return n
 }
 
-// layoutGlobals assigns resources, workgroup, private and input memory and builds the pointer constant of every global.
-func (c *compiler) layoutGlobals() error {
+// usedGlobals returns the globals that entry, or a function it calls, names in an operand. A module holds every
+// entry point of one compilation, so the other variables belong to other entry points and are no part of this one's
+// interface or bindings. The SPIR-V a GPU backend gets declares the same set.
+func usedGlobals(entry *ir.Func) map[*ir.Global]bool {
+	used := map[*ir.Global]bool{}
+	seen := map[*ir.Func]bool{entry: true}
+	for todo := []*ir.Func{entry}; len(todo) > 0; {
+		f := todo[len(todo)-1]
+		todo = todo[:len(todo)-1]
+		for _, b := range f.Blocks {
+			for _, in := range b.Insts {
+				if in.Op == ir.OpCall && !seen[in.Callee] {
+					seen[in.Callee] = true
+					todo = append(todo, in.Callee)
+				}
+				for _, a := range in.Args {
+					if g, ok := a.(*ir.Global); ok {
+						used[g] = true
+					}
+				}
+			}
+		}
+	}
+	return used
+}
+
+// layoutGlobals assigns resources, workgroup, private and input memory to the used globals and builds the pointer
+// constant of each.
+func (c *compiler) layoutGlobals(used map[*ir.Global]bool) error {
 	p := c.p
 	var shared, priv, in, out int
 	for _, g := range c.mod.Globals {
+		if !used[g] {
+			continue
+		}
 		pt := g.Pointee
 		switch g.Space {
 		case ir.SpaceStorage, ir.SpaceUniform:

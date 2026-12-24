@@ -13,11 +13,26 @@ import (
 // rdShader compiles one vertex or pixel entry point of HLSL source into the value a pipeline takes.
 func rdShader(t testing.TB, src, entry string, stage oneshader.Stage) *shader.Entry {
 	t.Helper()
+	return rdEntries(t, src, oneshader.EntryRequest{Name: entry, Stage: stage})[0]
+}
+
+// rdEntries compiles the entry points together, in one Compile call, and returns them in the order asked for.
+func rdEntries(t testing.TB, src string, reqs ...oneshader.EntryRequest) []*shader.Entry {
+	t.Helper()
 	res, err := oneshader.Compile([]byte(src), oneshader.WithName("test.hlsl"), oneshader.WithDXILPixelPosition(true), oneshader.WithTargets(oneshader.TargetSPIRV, oneshader.TargetIR, oneshader.TargetMSL, oneshader.TargetDXIL),
-		oneshader.WithEntryPoints(oneshader.EntryRequest{Name: entry, Stage: stage}))
+		oneshader.WithEntryPoints(reqs...))
 	if err != nil {
 		t.Fatalf("compile: %v", err)
 	}
+	out := make([]*shader.Entry, len(reqs))
+	for i, r := range reqs {
+		out[i] = rdEntry(t, res, r.Name, r.Stage)
+	}
+	return out
+}
+
+func rdEntry(t testing.TB, res *oneshader.Result, entry string, stage oneshader.Stage) *shader.Entry {
+	t.Helper()
 	var ep *oneshader.EntryPoint
 	for i := range res.Reflection.EntryPoints {
 		if res.Reflection.EntryPoints[i].Name == entry {
@@ -28,10 +43,16 @@ func rdShader(t testing.TB, src, entry string, stage oneshader.Stage) *shader.En
 		t.Fatal("no entry point")
 	}
 	st := shader.Pixel
-	if stage == oneshader.StageVertex {
+	switch stage {
+	case oneshader.StageVertex:
 		st = shader.Vertex
+	case oneshader.StageCompute:
+		st = shader.Compute
 	}
 	e := &shader.Entry{Name: entry, Stage: st, Features: shader.Features(ep.RequiredFeatures), Subgroups: shader.SubgroupOps(ep.SubgroupOperations)}
+	if st == shader.Compute {
+		e.Workgroup = ep.WorkgroupSize
+	}
 	if b, ok := res.Find(entry, oneshader.TargetSPIRV); ok {
 		e.Blobs[shader.SPIRV] = b.Data
 	}
