@@ -2,7 +2,7 @@
 
 All notable changes to `recursiveai.org/go/onegpu`. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.0.2] - 2026-12-24
 
 - Fixed: the CPU backend gave a shader the variables and resources of every entry point compiled with it. With a vertex and a pixel entry point from one `oneshader.Compile` call, a draw could crash the program with "index out of range" (when the vertex shader passed values at location 1 or higher to the pixel shader) or write the vertex shader's value where the pixel shader's color belongs, without an error. A pipeline or kernel could also be refused with "has no matching binding" because of a resource that only another entry point uses, and a compute entry point beside a vertex or pixel shader was refused with "stage outputs in a compute shader". 1.0.0 and 1.0.1 are affected; other backends are not.
 - Fixed: on the CPU backend, a pixel shader that writes more color outputs than the pipeline has targets crashed the program. The outputs without a target are now discarded, as on a GPU. 1.0.0 and 1.0.1 are affected.
