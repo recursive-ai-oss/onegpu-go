@@ -49,7 +49,7 @@ Drawing is as short: `dev.NewRenderPipeline(vertexShader, pixelShader, colorTarg
 | `webgpu` | browsers (`GOOS=js GOARCH=wasm`) | yes | yes | yes | canvas | no |
 | `cpu` | everywhere | yes | yes | yes (a software rasterizer) | no | no |
 
-`Open` tries the platform's backend first (Vulkan on Linux, Metal on macOS, Direct3D 12 then Vulkan on Windows, WebGPU in a browser) and falls back to the CPU backend when there is no adapter. Choose another with `WithBackend` or the `ONEGPU_BACKEND` variable (`cpu`, `vulkan`, `metal`, `d3d12`, `webgpu`), or leave out the GPU backends altogether with the `onegpu_nogpu` build tag (see Limits); `Adapters` lists what is there, `Selected` says what `Open` would pick and why it may not work.
+`Open` tries the platform's backend first (Vulkan on Linux, Metal on macOS, Direct3D 12 then Vulkan on Windows, WebGPU in a browser) and falls back to the CPU backend when there is no adapter. Choose another with `WithBackend` or the `ONEGPU_BACKEND` variable (`cpu`, `vulkan`, `metal`, `d3d12`, `webgpu`), or leave out the GPU backends altogether with the `onegpu_nogpu` build tag (see [Limits](limits.md)); `Adapters` lists what is there, `Selected` says what `Open` would pick and why it may not work.
 
 ## Kernels
 

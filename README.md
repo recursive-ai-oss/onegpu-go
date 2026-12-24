@@ -18,7 +18,7 @@ void Main(uint3 id : SV_DispatchThreadID) { Data[id.x] *= 2; }
 ```
 
 ```go
-//go:generate go run recursiveai.org/go/oneshader/cmd/oneshader gen -pkg shaders -targets spirv,msl,dxil,ir double.hlsl
+//go:generate go run recursiveai.org/go/oneshader/cmd/oneshader gen -pkg shaders -targets spirv,msl,dxil,wgsl,ir double.hlsl
 ```
 
 `go generate` writes `shaders.DoubleMain`, the compiled entry point for every backend. Running it:
@@ -65,7 +65,6 @@ Go 1.24 or newer.
 
 - [Guide](docs/guide.md): the two API layers, backends, kernels
 - [Limits and platform notes](docs/limits.md)
-- [Performance](docs/performance.md)
 - API reference: `go doc recursiveai.org/go/onegpu` and [pkg.go.dev](https://pkg.go.dev/recursiveai.org/go/onegpu)
 
 ## Licence
