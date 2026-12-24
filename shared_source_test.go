@@ -171,9 +171,11 @@ Out ps() { Out o; o.a = float4(0, 1, 0, 1); o.b = float4(1, 0, 0, 1); o.c = floa
 				ssCheck(t, "target 1", px[1], color([4]int{255, 0, 0, 255}))
 			}
 		}
-		// Vulkan's validation layer warns about exactly what this test does; anything else it says is a failure.
+		// The validation layers of Vulkan and Direct3D 12 warn about exactly what this test does; anything else they say
+		// is a failure.
 		for _, m := range d.TakeValidationMessages() {
-			if !strings.Contains(m, "this write is unused") && !strings.Contains(m, "OutputNotConsumed") {
+			if !strings.Contains(m, "this write is unused") && !strings.Contains(m, "OutputNotConsumed") &&
+				!strings.Contains(m, "writes of an unbound Render Target View are discarded") {
 				t.Errorf("validation message: %s", m)
 			}
 		}
